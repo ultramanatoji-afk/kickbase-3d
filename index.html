@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v0.6</title>
+<title>KICK BASE 3D — Arena v0.7</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -29,7 +29,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — structure-corrected rebuild v0.6</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — photo-aligned structure rebuild v0.7</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -38,7 +38,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br>Tile floor ends at low wall
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 0.7</b><br>Tile floor ends exactly at low wall
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -178,17 +178,19 @@ function grassRect(x0,z0,x1,z1){
   }
 }
 function plantCluster(cx,cz,s=1){
-  // Dense shrub mass: roughly 1.5–2.5m high when 1 tile ≈ 0.30m.
-  box(cx,.25,cz,1.65*s,.35,1.25*s,'#415331','#334328','plant-base');
-  const leaves=[
-    [-.58,2.45,-.18, .34,4.9,.34],
-    [-.28,3.05,.02,  .32,6.1,.32],
-    [.08,3.45,-.06,  .34,6.9,.34],
-    [.42,2.85,.12,   .34,5.7,.34],
-    [.68,2.15,-.10,  .30,4.3,.30],
+  // Dense shrub mass, roughly 1.5–2.5 m high (1 tile ≈ 0.30 m).
+  // Wide overlapping foliage blocks make this read as a bush rather than thin posts.
+  box(cx,.28,cz,2.2*s,.42,1.8*s,'#40522f','#304226','plant-base');
+  const foliage=[
+    [-.75,2.35,-.10, 1.55,4.2,1.35],
+    [-.25,3.15, .12, 1.75,5.6,1.55],
+    [ .35,3.55,-.05, 1.85,6.5,1.55],
+    [ .82,2.75, .18, 1.45,4.8,1.30],
+    [-.55,4.55, .02, 1.40,3.2,1.25],
+    [ .25,5.15, .10, 1.55,3.5,1.35],
   ];
-  for(const [ox,oy,oz,w,h,d] of leaves){
-    box(cx+ox*s,oy*s,cz+oz*s,w*s,h*s,d*s,'#557b42','#3e6034','plant');
+  for(const [ox,oy,oz,w,h,d] of foliage){
+    box(cx+ox*s,oy*s,cz+oz*s,w*s,h*s,d*s,'#557b42','#3d6232','plant');
   }
 }
 function windowSet(cx,y,z){
@@ -202,101 +204,115 @@ function windowSet(cx,y,z){
 function buildScene(){
   faces=[]; lines=[]; labels=[];
 
-  // The tile floor ends at the low wall. It must not continue into the grass area.
   const tileEndZ=geom.low_wall_provisional.start[1];
+  const pA=pillars[0], pB=pillars[1], pC=pillars[2], pD=pillars[3], pE=pillars[4];
+
+  // ---- FLOOR ----
+  // Tile court stops at the low wall. No tile polygon exists behind it.
   const tilePoly=[
     {x:poly[0].x,z:poly[0].z},
     {x:poly[1].x,z:poly[1].z},
     {x:poly[2].x,z:poly[2].z},
     {x:poly[3].x,z:poly[3].z},
     {x:poly[4].x,z:poly[4].z},
-    {x:poly[4].x,z:tileEndZ},
-    {x:poly[6].x,z:tileEndZ}
+    {x:poly[4].x,z:tileEndZ-.30},
+    {x:poly[6].x,z:tileEndZ-.30}
   ];
-  face(tilePoly.map(p=>v(p.x,0,p.z)), colors.tile, colors.grout, 1, 'floor');
+  face(tilePoly.map(p=>v(p.x,0,p.z)), colors.tile, colors.grout, 1, 'tile-floor');
 
-  // Tile grid is clipped to tilePoly, so no grout/tile lines invade the lawn.
   let minX=Math.floor(Math.min(...tilePoly.map(p=>p.x))), maxX=Math.ceil(Math.max(...tilePoly.map(p=>p.x)));
-  let minZ=Math.floor(Math.min(...tilePoly.map(p=>p.z))), maxZ=Math.ceil(tileEndZ);
-  for(let x=minX;x<=maxX;x++){
-    for(let z=minZ;z<maxZ;z++){
-      if(pointInPolygon(x+.01,z+.5,tilePoly) || pointInPolygon(x-.01,z+.5,tilePoly))
-        line(v(x,.015,z),v(x,.015,z+1),colors.grout,.55,.65);
-    }
+  let minZ=Math.floor(Math.min(...tilePoly.map(p=>p.z))), maxZ=Math.ceil(tileEndZ-.30);
+  for(let x=minX;x<=maxX;x++) for(let z=minZ;z<maxZ;z++){
+    if(pointInPolygon(x+.01,z+.5,tilePoly)||pointInPolygon(x-.01,z+.5,tilePoly))
+      line(v(x,.016,z),v(x,.016,Math.min(z+1,tileEndZ-.30)),colors.grout,.58,.68);
   }
-  for(let z=minZ;z<=maxZ;z++){
-    for(let x=minX;x<maxX;x++){
-      if(pointInPolygon(x+.5,z+.01,tilePoly) || pointInPolygon(x+.5,z-.01,tilePoly))
-        line(v(x,.015,z),v(x+1,.015,z),colors.grout,.55,.65);
-    }
+  for(let z=minZ;z<=maxZ;z++) for(let x=minX;x<maxX;x++){
+    if(pointInPolygon(x+.5,z+.01,tilePoly)||pointInPolygon(x+.5,z-.01,tilePoly))
+      line(v(x,.016,z),v(x+1,.016,z),colors.grout,.58,.68);
   }
 
-  // Beyond the low wall: real grass area, with the home-run plant zone growing on it.
-  const hrA=geom.hr_zone_A_labelled_2BH_provisional;
+  // ---- 2BH GRASS + HR PLANT ZONE ----
+  // Grass starts immediately behind the low wall (no blank strip and no tile underneath).
+  const grassX0=poly[6].x+.25, grassX1=poly[4].x-.25;
+  const grassZ0=tileEndZ+.30, grassZ1=poly[5].z-.30;
+  grassRect(grassX0,grassZ0,grassX1,grassZ1);
+
   const hrB=geom.hr_zone_B_labelled_HOMERUN_provisional;
-  grassRect(hrA.top_left[0],hrA.top_left[1],hrA.bottom_right[0],hrA.bottom_right[1]);
-
-  // Plant zone occupies the rear portion of the grass area; no separate dark-green "floor".
-  for(let z=hrB.top_left[1]+.8; z<hrB.bottom_right[1]-.4; z+=2.0){
-    for(let x=hrB.top_left[0]+1.2; x<hrB.bottom_right[0]-1.0; x+=2.7){
-      const jitter=((Math.round(x*10)+Math.round(z*10))%3)*.18;
-      plantCluster(x+jitter,z-jitter,.88+(((Math.round(x+z))%4)*.08));
+  // Tall, dense planting occupies the rear portion of the lawn.
+  for(let z=Math.max(hrB.top_left[1],52.7); z<grassZ1-.8; z+=2.35){
+    for(let x=grassX0+1.5; x<grassX1-1.3; x+=3.05){
+      const k=(Math.round(x*7)+Math.round(z*5))%4;
+      plantCluster(x+(k-1.5)*.16,z+((k%2)-.5)*.18,.88+k*.05);
     }
   }
   if(showCoords){
-    label(v((hrA.top_left[0]+hrA.bottom_right[0])/2,.08,49.0),'2ベースエリア（芝生）',
-          {size:11,bg:'#25451fdd',color:'#fff',bold:true});
-    label(v((hrB.top_left[0]+hrB.bottom_right[0])/2,7.3,57.2),'ホームランゾーン（植物）',
-          {size:11,bg:'#1d3b1bdd',color:'#fff',bold:true});
+    label(v((grassX0+grassX1)/2,.08,48.8),'2ベースエリア（芝生）',{size:11,bg:'#25451fdd',color:'#fff',bold:true});
+    label(v((grassX0+grassX1)/2,7.7,57.2),'ホームランゾーン（高い植栽）',{size:11,bg:'#1d3b1bdd',color:'#fff',bold:true});
   }
 
-  // Structural walls rebuilt as separate segments rather than extruding the whole blue outline.
-  // Home wall
+  // ---- WALLS / OPENINGS ----
+  // Home wall: full wall behind the strike zone.
   wallAlong(poly[0],poly[1],wallH,wallT,true);
-  // Right upper wall and angled step
+
+  // Upper-right full walls following the plan notch.
   wallAlong(poly[1],poly[2],wallH,wallT,true);
   wallAlong(poly[2],poly[3],wallH,wallT,true);
   wallAlong(poly[3],poly[4],wallH,wallT,true);
 
-  // Right wall down to the low-wall line, but leave the real stair/corridor opening.
-  const rightX=poly[4].x, stairZ0=35.0, stairZ1=41.6;
+  // Right-side wall contains the actual stair/corridor opening.
+  // Make the opening visibly framed rather than a mysterious black object.
+  const rightX=poly[4].x;
+  const stairZ0=34.3, stairZ1=41.3;
   wallAlong({x:rightX,z:poly[4].z},{x:rightX,z:stairZ0},wallH,wallT,true);
-  wallAlong({x:rightX,z:stairZ1},{x:rightX,z:tileEndZ},wallH,wallT,true);
+  wallAlong({x:rightX,z:stairZ1},{x:rightX,z:tileEndZ-.30},wallH,wallT,true);
+  // lintel over opening
+  box(rightX,8.05,(stairZ0+stairZ1)/2,.38,2.35,stairZ1-stairZ0,colors.cream,colors.creamSide,'opening-lintel');
 
-  // Left side is waist wall + net. It ends at the low-wall line.
-  wallAlong({x:poly[0].x,z:poly[0].z},{x:poly[6].x,z:tileEndZ},wallH,wallT,false);
+  // Left edge: waist wall + net, interrupted by the attached columns.
+  wallAlong({x:poly[0].x,z:poly[0].z},{x:poly[6].x,z:tileEndZ-.30},wallH,wallT,false);
 
-  // Short wall connectors make the left-side pillars part of the wall structure.
-  const pA=pillars[0], pB=pillars[1], pC=pillars[2], pD=pillars[3], pE=pillars[4];
-  wallAlong({x:poly[0].x,z:pA.z},{x:pA.x,z:pA.z},4.1,.42,false);
-  wallAlong({x:poly[6].x,z:pC.z},{x:pC.x,z:pC.z},4.1,.42,false);
+  // Pillar A and C are visibly tied to the left wall; short connectors remove the fake gaps.
+  wallAlong({x:poly[0].x,z:pA.z},{x:pA.x-.15,z:pA.z},4.1,.48,false);
+  wallAlong({x:poly[6].x,z:pC.z},{x:pC.x-.15,z:pC.z},4.1,.48,false);
 
-  // Pillars: B is the clearly independent interior pillar; C/D/E merge into the low wall.
+  // ---- PILLARS ----
+  // B is the clear freestanding interior column. A/C touch side walls; C/D/E touch the low wall.
   for(const p of pillars){
     box(p.x,ceilingH/2,p.z,pillarW,ceilingH,pillarW,colors.cream,colors.creamSide,'pillar');
-    if(showCoords) label(v(p.x,ceilingH+.55,p.z), p.name.replace(/柱/g,'柱 '), {size:10,bg:'#111c',color:'#fff',bold:true});
+    if(showCoords) label(v(p.x,ceilingH+.52,p.z),p.name.replace(/柱/g,'柱 '),{size:10,bg:'#111c',color:'#fff',bold:true});
   }
 
-  // Dark baseboards only along actual solid / waist walls, not around the lawn.
+  // ---- LOW WALL ----
+  // Build it in segments through the three attached pillars, so wall and columns visibly merge.
+  const lowZ=tileEndZ;
+  const wallY=lowWallH/2;
+  const segs=[
+    [poly[6].x+.15,pC.x-pillarW/2],
+    [pC.x+pillarW/2,pD.x-pillarW/2],
+    [pD.x+pillarW/2,pE.x-pillarW/2],
+    [pE.x+pillarW/2,poly[4].x-.15]
+  ];
+  for(const [x0,x1] of segs){
+    if(x1>x0) box((x0+x1)/2,wallY,lowZ,x1-x0,lowWallH,.62,colors.cream,colors.creamSide,'low-wall');
+  }
+  // small overlap into columns so there is no visual daylight gap
+  for(const p of [pC,pD,pE]) box(p.x,wallY,lowZ,pillarW+.18,lowWallH,.64,colors.cream,colors.creamSide,'low-wall-joint');
+  label(v((poly[6].x+poly[4].x)/2,lowWallH+.35,lowZ),'低い壁 / 2BH境界',{size:11,bg:'#111c',color:'#fff',bold:true});
+
+  // ---- BASEBOARDS ----
   const baseSegments=[
     [poly[0],poly[1]],[poly[1],poly[2]],[poly[2],poly[3]],[poly[3],poly[4]],
     [{x:rightX,z:poly[4].z},{x:rightX,z:stairZ0}],
-    [{x:rightX,z:stairZ1},{x:rightX,z:tileEndZ}],
-    [{x:poly[0].x,z:poly[0].z},{x:poly[6].x,z:tileEndZ}]
+    [{x:rightX,z:stairZ1},{x:rightX,z:tileEndZ-.30}],
+    [{x:poly[0].x,z:poly[0].z},{x:poly[6].x,z:tileEndZ-.30}]
   ];
   for(const [a,b] of baseSegments){
     const dx=b.x-a.x,dz=b.z-a.z,Lb=Math.hypot(dx,dz),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
-    if(Math.abs(dx)>=Math.abs(dz)) box(mx,.14,mz,Lb,.28,.10,'#2d2925','#211e1b','baseboard');
-    else box(mx,.14,mz,.10,.28,Lb,'#2d2925','#211e1b','baseboard');
+    if(Math.abs(dx)>=Math.abs(dz)) box(mx,.14,mz,Lb,.28,.11,'#2d2925','#211e1b','baseboard');
+    else box(mx,.14,mz,.11,.28,Lb,'#2d2925','#211e1b','baseboard');
   }
 
-  // Low wall — home run boundary
-  const lw=geom.low_wall_provisional;
-  const mx=(lw.start[0]+lw.end[0])/2, L=lw.end[0]-lw.start[0], z=lw.start[1];
-  box(mx,lowWallH/2,z,L,lowWallH,.55,colors.cream,colors.creamSide,'low-wall');
-  label(v(mx,lowWallH+.35,z),'低い壁 / HR境界',{size:11,bg:'#111c',color:'#fff',bold:true});
-
-  // Strike zone: the real floor remains normal tile. Crocs alone define the 10-tile width.
+  // ---- STRIKE ZONE / CROCS ----
   const sx0=strike.left[0], sx1=strike.right[0], sz=strike.left[1];
   addCroc(sx0-.48,sz,'L'); addCroc(sx1+.48,sz,'R');
   if(showCoords){
@@ -304,33 +320,28 @@ function buildScene(){
     label(v((sx0+sx1)/2,.08,sz-1.05),'CROCS間 = 10 TILES',{size:10,bg:'#fffddd',color:'#111',bold:true});
   }
 
-  // Nearest-pillar line (game rule helper; dashed)
+  // Minimum hit distance line.
   const nz=geom.nearest_pillar_line_provisional_z;
   line(v(-1.2,.05,nz),v(33.5,.05,nz),'#d44646',1.4,.85,[7,5]);
   if(showCoords) label(v(16,.1,nz+.9),'最低到達ライン Z≈17.7',{size:10,bg:'#8c2525dd',color:'#fff',bold:true});
 
-  // Position labels from the plan. Red plan marker and black-plan rectangle are not physical field objects.
   const objs=geom.objects.filter(o=>o.type==='fielder');
-  for(const o of objs){
-    if(showCoords) label(v(o.tile_x,.12,o.tile_z),o.name,{size:12,bg:'#111c',color:'#fff',bold:true});
-  }
+  for(const o of objs) if(showCoords) label(v(o.tile_x,.12,o.tile_z),o.name,{size:12,bg:'#111c',color:'#fff',bold:true});
 
-  // Home-side wall details from the real photos.
-  // The two window groups are centered on the strike-zone centerline.
+  // ---- HOME WALL DETAILS ----
+  // Two 2-pane window groups centered as a set directly behind the strike zone.
   const strikeCenter=(sx0+sx1)/2;
-  windowSet(strikeCenter-3.55,5.25,-3.05);
-  windowSet(strikeCenter+3.55,5.25,-3.05);
-  box(3.0,3.0,-3.05,2.3,6.0,.22,'#6f7778','#555c5d','door');
+  const winSep=3.25;
+  windowSet(strikeCenter-winSep,5.22,-3.05);
+  windowSet(strikeCenter+winSep,5.22,-3.05);
+  // Grey door left of the windows, matching the photographs.
+  box(3.0,3.0,-3.05,2.25,6.0,.22,'#727a7a','#555d5d','door');
 
-  // Stair/corridor opening is a real gap in the right wall (no black placeholder object).
-  if(showCoords) label(v(rightX-.7,5.8,(stairZ0+stairZ1)/2),'開口部',{size:9,bg:'#111c',color:'#fff'});
+  if(showCoords) label(v(rightX-.65,6.1,(stairZ0+stairZ1)/2),'階段側の開口部',{size:9,bg:'#111c',color:'#fff'});
 
-  // Ceiling
-  if(showRoof){
-    face(tilePoly.map(p=>v(p.x,ceilingH,p.z)), '#e4dacb',null,.92,'roof');
-  }
+  // Ceiling only over the tiled court, not over the outdoor grass/plant zone.
+  if(showRoof) face(tilePoly.map(p=>v(p.x,ceilingH,p.z)),'#e4dacb',null,.92,'roof');
 
-  // Axis helper
   if(showCoords){
     line(v(0,.12,0),v(7,.12,0),'#d13e3e',2,1);
     line(v(0,.12,0),v(0,.12,7),'#2d71c7',2,1);
@@ -338,7 +349,6 @@ function buildScene(){
     label(v(0,.12,7.7),'Z+ HR',{size:10,bg:'#fffddd',color:'#111',bold:true});
   }
 }
-
 function setCameraView(name){
   currentView=name;
   document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
