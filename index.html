@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.0.4</title>
+<title>KICK BASE 3D — Arena v1.0.6</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -29,7 +29,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — wall classification rebuild v1.0.4</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — wall classification rebuild v1.0.6</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -38,7 +38,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.0.4</b><br>2BH low wall split at C/D/E • no wall through columns
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.0.6</b><br>2BH wall/column rear faces flush • split at C/D/E
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -63,7 +63,7 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const DPR = Math.min(window.devicePixelRatio || 1, 2);
 
-const geom = {"coordinate_system": {"origin_pixel": [99.0, 355.0], "axis": {"x": "right", "z": "down/toward HR zone"}, "units": "tile", "pixels_per_tile": 16.0, "note": "Derived from the 10-tile strike-zone span (~160 px) in the supplied plan."}, "outer_blue_boundary_vertices_tile": [[-2.44, -3.31], [34.5, -3.31], [34.56, 28.81], [37.25, 31.44], [46.44, 31.62], [46.38, 62.75], [-2.56, 62.75]], "strike_zone": {"left": [11.12, 5.56], "right": [21.12, 5.56], "width_tiles": 10.0, "crocs_toe_direction": "+z (toward pitcher)"}, "nearest_pillar_line_provisional_z": 17.7, "low_wall_provisional": {"start": [0.25, 44.5], "end": [44.5, 44.5]}, "hr_zone_A_labelled_2BH_provisional": {"top_left": [0.31, 45.62], "bottom_right": [44.31, 61.25]}, "hr_zone_B_labelled_HOMERUN_provisional": {"top_left": [1.31, 53.06], "bottom_right": [43.44, 60.56]}, "objects": [{"name": "柱A（上左）", "type": "pillar", "pixel_x": 112.57, "pixel_y": 638.41, "tile_x": 0.85, "tile_z": 17.71}, {"name": "柱B（上右）", "type": "pillar", "pixel_x": 558.24, "pixel_y": 637.96, "tile_x": 28.7, "tile_z": 17.69}, {"name": "柱C（下左）", "type": "pillar", "pixel_x": 111.08, "pixel_y": 1048.47, "tile_x": 0.75, "tile_z": 43.34}, {"name": "柱D（下中央）", "type": "pillar", "pixel_x": 551.42, "pixel_y": 1048.17, "tile_x": 28.28, "tile_z": 43.32}, {"name": "柱E（下右）", "type": "pillar", "pixel_x": 744.71, "pixel_y": 1046.61, "tile_x": 40.36, "tile_z": 43.23}, {"name": "P", "type": "fielder", "pixel_x": 355.1, "pixel_y": 880.99, "tile_x": 16.01, "tile_z": 32.87}, {"name": "1B", "type": "fielder", "pixel_x": 147.7, "pixel_y": 949.74, "tile_x": 3.04, "tile_z": 37.17}, {"name": "RF", "type": "fielder", "pixel_x": 294.69, "pixel_y": 994.93, "tile_x": 12.23, "tile_z": 40.0}, {"name": "SS", "type": "fielder", "pixel_x": 547.0, "pixel_y": 941.78, "tile_x": 28.0, "tile_z": 36.67}, {"name": "3B", "type": "fielder", "pixel_x": 528.54, "pixel_y": 718.26, "tile_x": 26.85, "tile_z": 22.7}, {"name": "赤いボール位置", "type": "marker", "pixel_x": 356.05, "pixel_y": 420.51, "tile_x": 16.07, "tile_z": 4.09}, {"name": "ストライクゾーン左端", "type": "strike_zone", "pixel_x": 277.0, "pixel_y": 444.0, "tile_x": 11.12, "tile_z": 5.56}, {"name": "ストライクゾーン右端", "type": "strike_zone", "pixel_x": 437.0, "pixel_y": 444.0, "tile_x": 21.12, "tile_z": 5.56}, {"name": "右側黒オブジェクト中心", "type": "obstacle", "pixel_x": 787.97, "pixel_y": 968.45, "tile_x": 43.06, "tile_z": 38.34}]};
+const geom = {"coordinate_system": {"origin_pixel": [99.0, 355.0], "axis": {"x": "right", "z": "down/toward HR zone"}, "units": "tile", "pixels_per_tile": 16.0, "note": "Derived from the 10-tile strike-zone span (~160 px) in the supplied plan."}, "outer_blue_boundary_vertices_tile": [[-2.44, -3.31], [34.5, -3.31], [34.56, 28.81], [37.25, 31.44], [46.44, 31.62], [46.38, 62.75], [-2.56, 62.75]], "strike_zone": {"left": [11.12, 5.56], "right": [21.12, 5.56], "width_tiles": 10.0, "crocs_toe_direction": "+z (toward pitcher)"}, "nearest_pillar_line_provisional_z": 17.7, "low_wall_provisional": {"start": [0.25, 44.5], "end": [44.5, 44.5]}, "hr_zone_A_labelled_2BH_provisional": {"top_left": [0.31, 45.62], "bottom_right": [44.31, 61.25]}, "hr_zone_B_labelled_HOMERUN_provisional": {"top_left": [1.31, 53.06], "bottom_right": [43.44, 60.56]}, "objects": [{"name": "柱A（上左）", "type": "pillar", "pixel_x": 114.5, "pixel_y": 636.0, "tile_x": 0.96875, "tile_z": 17.5625}, {"name": "柱B（上右）", "type": "pillar", "pixel_x": 559.5, "pixel_y": 638.0, "tile_x": 28.78125, "tile_z": 17.6875}, {"name": "柱C（下左）", "type": "pillar", "pixel_x": 112.5, "pixel_y": 1046.0, "tile_x": 0.84375, "tile_z": 43.1875}, {"name": "柱D（下中央）", "type": "pillar", "pixel_x": 550.0, "pixel_y": 1047.0, "tile_x": 28.1875, "tile_z": 43.25}, {"name": "柱E（下右）", "type": "pillar", "pixel_x": 745.0, "pixel_y": 1047.5, "tile_x": 40.375, "tile_z": 43.28125}, {"name": "P", "type": "fielder", "pixel_x": 355.1, "pixel_y": 880.99, "tile_x": 16.01, "tile_z": 32.87}, {"name": "1B", "type": "fielder", "pixel_x": 147.7, "pixel_y": 949.74, "tile_x": 3.04, "tile_z": 37.17}, {"name": "RF", "type": "fielder", "pixel_x": 294.69, "pixel_y": 994.93, "tile_x": 12.23, "tile_z": 40.0}, {"name": "SS", "type": "fielder", "pixel_x": 547.0, "pixel_y": 941.78, "tile_x": 28.0, "tile_z": 36.67}, {"name": "3B", "type": "fielder", "pixel_x": 528.54, "pixel_y": 718.26, "tile_x": 26.85, "tile_z": 22.7}, {"name": "赤いボール位置", "type": "marker", "pixel_x": 356.05, "pixel_y": 420.51, "tile_x": 16.07, "tile_z": 4.09}, {"name": "ストライクゾーン左端", "type": "strike_zone", "pixel_x": 277.0, "pixel_y": 444.0, "tile_x": 11.12, "tile_z": 5.56}, {"name": "ストライクゾーン右端", "type": "strike_zone", "pixel_x": 437.0, "pixel_y": 444.0, "tile_x": 21.12, "tile_z": 5.56}, {"name": "右側黒オブジェクト中心", "type": "obstacle", "pixel_x": 787.97, "pixel_y": 968.45, "tile_x": 43.06, "tile_z": 38.34}]};
 const poly = geom.outer_blue_boundary_vertices_tile.map(([x,z]) => ({x,z}));
 const pillars = geom.objects.filter(o => o.type === 'pillar').map(o => ({x:o.tile_x,z:o.tile_z,name:o.name}));
 const strike = geom.strike_zone;
@@ -276,11 +276,12 @@ function buildScene(){
 
   const [pA,pB,pC,pD,pE]=pillars;
   const dims={
-    '柱A（上左）':{w:2.30,d:1.80},
-    '柱B（上右）':{w:2.05,d:2.55},
-    '柱C（下左）':{w:2.35,d:2.32},
-    '柱D（下中央）':{w:2.20,d:2.36},
-    '柱E（下右）':{w:2.18,d:2.54}
+    // Measured directly from the yellow pillar rectangles in the supplied plan.
+    '柱A（上左）':{w:2.9375,d:3.2500},
+    '柱B（上右）':{w:2.3125,d:3.0000},
+    '柱C（下左）':{w:2.9375,d:3.1250},
+    '柱D（下中央）':{w:3.2500,d:3.0000},
+    '柱E（下右）':{w:2.2500,d:2.9375}
   };
   const dA=dims[pA.name], dC=dims[pC.name];
 
@@ -296,9 +297,13 @@ function buildScene(){
 
   // ---- TILE FLOOR ----
   // Orange playing floor follows the plan boundary and stops at the 2BH low wall.
-  const bottomLowZ=44.50;      // shared flush line: C/D/E rear faces + low-wall field face
-  const bottomLowCenter=bottomLowZ+lowT/2;
-  const bottomLowFront=bottomLowZ;
+  // C/D/E all share the same 2BH-facing rear face at Z=44.75.
+  // The low wall must sit BETWEEN the columns, not behind them.
+  // Therefore the wall's 2BH-facing face is exactly Z=44.75 and its body extends toward the field.
+  const bottomColumnRearZ=44.75;
+  const bottomLowCenter=bottomColumnRearZ-lowT/2;
+  const bottomLowFront=bottomColumnRearZ-lowT;   // field-facing wall face
+  const bottomLowBack=bottomColumnRearZ;        // 2BH-facing face, flush with column rear faces
   const tilePoly=[
     {x:leftWallX+highT/2,z:poly[0].z},
     {x:poly[1].x-highT/2,z:poly[1].z},
@@ -327,7 +332,7 @@ function buildScene(){
   // ---- 2BH / HOMERUN GRASS ----
   const grassX0=leftWallX+highT/2;
   const grassX1=poly[5].x-.25;
-  const grassZ0=bottomLowZ+lowT;
+  const grassZ0=bottomLowBack+.04;
   const grassZ1=poly[5].z-lowT/2;
   grassRect(grassX0,grassZ0,grassX1,grassZ1);
 
@@ -372,11 +377,14 @@ function buildScene(){
   // The wall is NOT continuous through columns C/D/E.
   // It is split into four independent segments and each segment ends exactly at a column side face.
   const dD=dims[pD.name], dE=dims[pE.name];
+  // Split wall at every column. A tiny 0.02-tile hidden overlap closes raster seams,
+  // but no visible wall passes through any column.
+  const seam=.02;
   const bottomWallSegments=[
-    [leftWallX+highT/2, pC.x-dC.w/2],
-    [pC.x+dC.w/2,     pD.x-dD.w/2],
-    [pD.x+dD.w/2,     pE.x-dE.w/2],
-    [pE.x+dE.w/2,     poly[4].x]
+    [leftWallX+highT/2, pC.x-dC.w/2+seam],
+    [pC.x+dC.w/2-seam, pD.x-dD.w/2+seam],
+    [pD.x+dD.w/2-seam, pE.x-dE.w/2+seam],
+    [pE.x+dE.w/2-seam, poly[4].x]
   ];
   for(const [x0,x1] of bottomWallSegments){
     if(x1>x0+.02){
@@ -384,7 +392,7 @@ function buildScene(){
     }
   }
   // C/D/E themselves occupy the missing wall sections.
-  // Their 2BH-facing faces remain flush with the field-side face of the low wall.
+  // The wall rear face and the C/D/E rear faces are the same Z plane (44.75).
   // rear outer low wall below HOMERUN
   prismAlong({x:leftWallX,z:poly[6].z},{x:poly[5].x,z:poly[5].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
 
