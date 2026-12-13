@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v0.9.3</title>
+<title>KICK BASE 3D — Arena v1.0</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -38,7 +38,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 0.9.3</b><br>A/C wall aligned • floor edge corrected • photo drain design
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.0</b><br>red=high wall • purple=low wall • plants outside field
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -159,6 +159,20 @@ function wallAlong(a,b,height=wallH,thickness=wallT, solid=true){
 }
 
 
+function prismAlong(a,b,height,thickness,top=colors.cream,side=colors.creamSide,tag='wall'){
+  const dx=b.x-a.x, dz=b.z-a.z, L=Math.hypot(dx,dz)||1;
+  const nx=-dz/L*thickness/2, nz=dx/L*thickness/2;
+  const p1=v(a.x+nx,0,a.z+nz), p2=v(b.x+nx,0,b.z+nz);
+  const p3=v(b.x-nx,0,b.z-nz), p4=v(a.x-nx,0,a.z-nz);
+  const q1=v(p1.x,height,p1.z), q2=v(p2.x,height,p2.z), q3=v(p3.x,height,p3.z), q4=v(p4.x,height,p4.z);
+  face([q1,q2,q3,q4],top,null,1,tag);
+  face([p1,p2,q2,q1],side,null,1,tag);
+  face([p2,p3,q3,q2],side,null,1,tag);
+  face([p3,p4,q4,q3],side,null,1,tag);
+  face([p4,p1,q1,q4],side,null,1,tag);
+}
+
+
 function addCroc(cx,cz,side){
   const g = [];
   // simple clog silhouette, toe points +Z
@@ -260,8 +274,7 @@ function windowSet(cx,y,z){
 function buildScene(){
   faces=[]; lines=[]; labels=[];
 
-  const tileEndZ=geom.low_wall_provisional.start[1];
-  const [pA,pB,pC,pD,pE] = pillars;
+  const [pA,pB,pC,pD,pE]=pillars;
   const dims={
     '柱A（上左）':{w:2.30,d:1.80},
     '柱B（上右）':{w:2.05,d:2.55},
@@ -269,98 +282,112 @@ function buildScene(){
     '柱D（下中央）':{w:2.20,d:2.35},
     '柱E（下右）':{w:2.18,d:2.30}
   };
-  const dA=dims[pA.name], dB=dims[pB.name], dC=dims[pC.name], dD=dims[pD.name], dE=dims[pE.name];
-  const leftWallX=((pA.x-dA.w/2)+(pC.x-dC.w/2))/2;  // wall runs directly into A/C column faces
+  const dA=dims[pA.name], dC=dims[pC.name];
 
-  // ---- FLOOR ----
-  const floorLeftX=leftWallX+wallT/2;
+  // User-marked wall classification:
+  // RED = ceiling-height wall; PURPLE = low wall.
+  const highH=ceilingH;
+  const highT=.42;
+  const lowH=2.45;          // roughly seated/waist height
+  const lowT=.72;
+  const transitionZ=22.25; // red-to-purple transition on the plan-right side
+  const outerRightX=poly[4].x;
+  const leftWallX=((pA.x-dA.w/2)+(pC.x-dC.w/2))/2;
+
+  // ---- TILE FLOOR ----
+  // Orange playing floor follows the plan boundary and stops at the 2BH low wall.
+  const bottomLowZ=45.15;
+  const bottomLowFront=bottomLowZ-lowT/2;
   const tilePoly=[
-    {x:floorLeftX,z:poly[0].z}, {x:poly[1].x,z:poly[1].z}, {x:poly[2].x,z:poly[2].z},
-    {x:poly[3].x,z:poly[3].z}, {x:poly[4].x,z:poly[4].z}, {x:poly[4].x,z:tileEndZ-.34}, {x:floorLeftX,z:tileEndZ-.34}
+    {x:leftWallX+highT/2,z:poly[0].z},
+    {x:poly[1].x-highT/2,z:poly[1].z},
+    {x:poly[1].x-highT/2,z:transitionZ},
+    {x:poly[2].x-.10,z:poly[2].z},
+    {x:poly[3].x-.10,z:poly[3].z},
+    {x:poly[4].x-.10,z:poly[4].z},
+    {x:poly[4].x-.10,z:bottomLowFront},
+    {x:leftWallX+highT/2,z:bottomLowFront}
   ];
-  face(tilePoly.map(p=>v(p.x,0,p.z)), colors.tile, colors.grout, 1, 'tile-floor');
+  face(tilePoly.map(p=>v(p.x,0,p.z)),colors.tile,colors.grout,1,'tile-floor');
+
   let minX=Math.floor(Math.min(...tilePoly.map(p=>p.x))), maxX=Math.ceil(Math.max(...tilePoly.map(p=>p.x)));
-  let minZ=Math.floor(Math.min(...tilePoly.map(p=>p.z))), maxZ=Math.ceil(tileEndZ-.34);
+  let minZ=Math.floor(Math.min(...tilePoly.map(p=>p.z))), maxZ=Math.ceil(bottomLowFront);
   for(let x=minX;x<=maxX;x++) for(let z=minZ;z<maxZ;z++){
     if(pointInPolygon(x+.01,z+.5,tilePoly)||pointInPolygon(x-.01,z+.5,tilePoly))
-      line(v(x,.016,z),v(x,.016,Math.min(z+1,tileEndZ-.34)),colors.grout,.58,.72);
+      line(v(x,.016,z),v(x,.016,Math.min(z+1,bottomLowFront)),colors.grout,.58,.70);
   }
   for(let z=minZ;z<=maxZ;z++) for(let x=minX;x<maxX;x++){
     if(pointInPolygon(x+.5,z+.01,tilePoly)||pointInPolygon(x+.5,z-.01,tilePoly))
-      line(v(x,.016,z),v(x+1,.016,z),colors.grout,.58,.72);
+      line(v(x,.016,z),v(x+1,.016,z),colors.grout,.58,.70);
   }
-  // subtle floor sheen / patching
-  face([v(-1.0,.024,8.0),v(17.2,.024,8.0),v(17.2,.024,12.4),v(-1.0,.024,12.4)],'#c68255',null,.12,'floor-glow');
-  face([v(8.8,.024,27.0),v(32.4,.024,27.0),v(32.4,.024,31.0),v(8.8,.024,31.0)],'#d99361',null,.08,'floor-glow');
-  face([v(20.2,.024,38.0),v(40.4,.024,38.0),v(40.4,.024,42.0),v(20.2,.024,42.0)],'#d08a5a',null,.09,'floor-glow');
+  face([v(-.5,.024,8),v(17,.024,8),v(17,.024,12),v(-.5,.024,12)],'#d08a5a',null,.09,'floor-glow');
+  face([v(10,.024,28),v(31,.024,28),v(31,.024,32),v(10,.024,32)],'#d99361',null,.07,'floor-glow');
 
-  // ---- 2BH GRASS + HR PLANT ZONE ----
-  const grassX0=floorLeftX, grassX1=poly[4].x-.25;
-  const grassZ0=tileEndZ+.42, grassZ1=poly[5].z-.30;
+  // ---- 2BH / HOMERUN GRASS ----
+  const grassX0=leftWallX+highT/2;
+  const grassX1=poly[5].x-.25;
+  const grassZ0=bottomLowZ+lowT/2;
+  const grassZ1=poly[5].z-lowT/2;
   grassRect(grassX0,grassZ0,grassX1,grassZ1);
+
+  // HR plants on the rear portion of the grass, approx 150 cm.
   const hrB=geom.hr_zone_B_labelled_HOMERUN_provisional;
-  for(let z=Math.max(hrB.top_left[1],52.6); z<grassZ1-.8; z+=2.28){
-    for(let x=grassX0+1.5; x<grassX1-1.2; x+=3.0){
-      const k=(Math.round(x*7)+Math.round(z*5))%4;
-      plantCluster(x+(k-1.5)*.16,z+((k%2)-.5)*.16,.88+k*.04);
+  for(let z=Math.max(hrB.top_left[1],53.2);z<grassZ1-1.0;z+=2.35){
+    for(let x=grassX0+1.6;x<grassX1-1.4;x+=3.0){
+      const k=(Math.round(x*5)+Math.round(z*7))%4;
+      plantCluster(x+(k-1.5)*.15,z+((k%2)-.5)*.16,.90+k*.035);
     }
   }
-  if(showCoords){
-    label(v((grassX0+grassX1)/2,.08,48.8),'2ベースエリア（芝生）',{size:11,bg:'#25451fdd',color:'#fff',bold:true});
-    label(v((grassX0+grassX1)/2,4.9,57.2),'ホームランゾーン（植栽 約150cm）',{size:11,bg:'#1d3b1bdd',color:'#fff',bold:true});
-  }
 
-  // ---- WALLS ----
-  wallAlong(poly[0],poly[1],wallH,wallT,true);        // home wall
-  wallAlong(poly[1],poly[2],wallH,wallT,true);        // upper-right walls remain
-  wallAlong(poly[2],poly[3],wallH,wallT,true);
-  wallAlong(poly[3],poly[4],wallH,wallT,true);
-
-  // Left side is not open: restore waist wall + fence, segmented around attached columns A/C.
-  const leftSegments=[
-    [poly[0].z, pA.z-dA.d/2-.15],
-    [pA.z+dA.d/2+.15, pC.z-dC.d/2-.18],
-    [pC.z+dC.d/2+.18, tileEndZ-.34]
+  // ---- SIDE PLANT AREA ----
+  // User-marked: plants are OUTSIDE the orange field, on the non-field side of the purple wall.
+  const sideGarden=[
+    v(poly[1].x+.40,.025,transitionZ+.35),
+    v(outerRightX-.55,.025,transitionZ+.35),
+    v(outerRightX-.55,.025,poly[4].z-.45),
+    v(poly[3].x+.35,.025,poly[3].z-.35),
+    v(poly[2].x+.38,.025,poly[2].z-.15)
   ];
-  for(const [z0,z1] of leftSegments){
-    if(z1>z0) wallAlong({x:leftWallX,z:z0},{x:leftWallX,z:z1},wallH,wallT,false);
-  }
-  // A/C are directly embedded in this wall line; no artificial connector blocks.
+  face(sideGarden,'#728f58','#557242',1,'side-garden');
+  for(const [x,z,sx] of [
+    [36.2,23.8,.74],[38.0,24.7,.83],[40.2,25.4,.88],[42.2,26.0,.82],[44.1,26.6,.74],
+    [36.4,26.8,.82],[38.5,28.0,.90],[40.6,29.0,.82],[42.8,29.5,.78],[44.5,29.8,.72]
+  ]) plantCluster(x,z,sx);
+
+  // ---- HIGH WALLS (RED IN USER PLAN) ----
+  prismAlong({x:leftWallX,z:poly[0].z},{x:poly[1].x,z:poly[1].z},highH,highT,colors.cream,colors.creamSide,'high-wall');
+  // entire left side is high wall per markup
+  prismAlong({x:leftWallX,z:poly[0].z},{x:leftWallX,z:poly[6].z},highH,highT,colors.cream,colors.creamSide,'high-wall');
+  // plan-right upper vertical high wall
+  prismAlong({x:poly[1].x,z:poly[1].z},{x:poly[1].x,z:transitionZ},highH,highT,colors.cream,colors.creamSide,'high-wall');
+  // short high wall extending outward to the right at transition
+  prismAlong({x:poly[1].x,z:transitionZ},{x:outerRightX,z:transitionZ},highH,highT,colors.cream,colors.creamSide,'high-wall');
+
+  // ---- LOW WALLS (PURPLE IN USER PLAN) ----
+  prismAlong({x:poly[1].x,z:transitionZ},{x:poly[2].x,z:poly[2].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
+  prismAlong(poly[2],poly[3],lowH,lowT,colors.cream,colors.creamSide,'low-wall');
+  prismAlong(poly[3],poly[4],lowH,lowT,colors.cream,colors.creamSide,'low-wall');
+  // orange field / 2BH boundary: separate from pillars
+  prismAlong({x:leftWallX+highT/2,z:bottomLowZ},{x:poly[4].x,z:bottomLowZ},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
+  // rear outer low wall below HOMERUN
+  prismAlong({x:leftWallX,z:poly[6].z},{x:poly[5].x,z:poly[5].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
 
   // ---- PILLARS ----
+  // Pillars remain separate objects; no low-wall joint blocks.
   for(const p of pillars){
     const d=dims[p.name];
-    box(p.x,.16,p.z,d.w+.42,.32,d.d+.42,'#bbb4aa','#9d978e','pillar-base');
+    box(p.x,.16,p.z,d.w+.40,.32,d.d+.40,'#bbb4aa','#9d978e','pillar-base');
     box(p.x,ceilingH/2,p.z,d.w,ceilingH,d.d,colors.cream,colors.creamSide,'pillar');
     if(showCoords) label(v(p.x,ceilingH+.52,p.z),p.name.replace(/柱/g,'柱 '),{size:10,bg:'#111c',color:'#fff',bold:true});
   }
 
-  // ---- LOW WALL ----
-  const lowZ=tileEndZ, lowH=2.55, lowD=.84;
-  const segs=[
-    [floorLeftX,pC.x-dC.w/2],
-    [pC.x+dC.w/2,pD.x-dD.w/2],
-    [pD.x+dD.w/2,pE.x-dE.w/2],
-    [pE.x+dE.w/2,poly[4].x-.15]
-  ];
-  for(const [x0,x1] of segs){
-    if(x1>x0) box((x0+x1)/2,lowH/2,lowZ,x1-x0,lowH,lowD,colors.cream,colors.creamSide,'low-wall');
-  }
-  for(const [p,d] of [[pC,dC],[pD,dD],[pE,dE]]) box(p.x,lowH/2,lowZ,d.w+.16,lowH,lowD+.02,colors.cream,colors.creamSide,'low-wall-joint');
-  if(showCoords) label(v((floorLeftX+poly[4].x)/2,lowH+.35,lowZ),'低い壁 / 2BH境界',{size:11,bg:'#111c',color:'#fff',bold:true});
-
-  // ---- BASEBOARDS ----
-  const baseSegments=[
-    [poly[0],poly[1]],[poly[1],poly[2]],[poly[2],poly[3]],[poly[3],poly[4]],
-    [{x:leftWallX,z:leftSegments[0][0]},{x:leftWallX,z:leftSegments[0][1]}],
-    [{x:leftWallX,z:leftSegments[1][0]},{x:leftWallX,z:leftSegments[1][1]}],
-    [{x:leftWallX,z:leftSegments[2][0]},{x:leftWallX,z:leftSegments[2][1]}]
-  ];
-  for(const [a,b] of baseSegments){
-    const dx=b.x-a.x,dz=b.z-a.z,Lb=Math.hypot(dx,dz),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
-    if(Math.abs(dx)>=Math.abs(dz)) box(mx,.14,mz,Lb,.28,.11,'#2d2925','#211e1b','baseboard');
-    else box(mx,.14,mz,.11,.28,Lb,'#2d2925','#211e1b','baseboard');
-  }
+  // ---- BASEBOARDS ON HIGH WALLS ----
+  for(const [a,b] of [
+    [{x:leftWallX,z:poly[0].z},{x:poly[1].x,z:poly[1].z}],
+    [{x:leftWallX,z:poly[0].z},{x:leftWallX,z:poly[6].z}],
+    [{x:poly[1].x,z:poly[1].z},{x:poly[1].x,z:transitionZ}],
+    [{x:poly[1].x,z:transitionZ},{x:outerRightX,z:transitionZ}]
+  ]) prismAlong(a,b,.28,.12,'#2d2925','#211e1b','baseboard');
 
   // ---- STRIKE ZONE / CROCS ----
   const sx0=strike.left[0], sx1=strike.right[0], sz=strike.left[1];
@@ -368,6 +395,9 @@ function buildScene(){
   if(showCoords){
     line(v(sx0,.055,sz),v(sx1,.055,sz),'#efe6c9',1.1,.85,[5,4]);
     label(v((sx0+sx1)/2,.08,sz-1.05),'CROCS間 = 10 TILES',{size:10,bg:'#fffddd',color:'#111',bold:true});
+    label(v(poly[1].x-.7,6.8,transitionZ-2.0),'高い壁 → 低い壁',{size:9,bg:'#111c',color:'#fff'});
+    label(v(40.6,1.0,27.4),'植栽（フィールド外）',{size:9,bg:'#25451fcc',color:'#fff'});
+    label(v(20,lowH+.35,bottomLowZ),'低い壁 / 2BH境界',{size:10,bg:'#111c',color:'#fff',bold:true});
   }
 
   // ---- PHYSICAL BASES ----
@@ -380,6 +410,8 @@ function buildScene(){
     label(v(FIRST.x,.16,FIRST.z-1.0),'1塁 = 丸型金属排水口',{size:10,bg:'#111c',color:'#fff',bold:true});
     label(v(26.85,.15,22.70),'3塁 = 壁タッチ',{size:9,bg:'#111c',color:'#fff'});
     label(v(28.28,.15,43.32),'2塁 = 壁タッチ',{size:9,bg:'#111c',color:'#fff'});
+    label(v((grassX0+grassX1)/2,.10,49.3),'2ベースエリア（芝生）',{size:11,bg:'#25451fdd',color:'#fff',bold:true});
+    label(v((grassX0+grassX1)/2,4.8,57.2),'ホームランゾーン（植栽 約150cm）',{size:11,bg:'#1d3b1bdd',color:'#fff',bold:true});
   }
 
   // Minimum hit distance line.
@@ -398,16 +430,15 @@ function buildScene(){
   box(3.0,3.0,-3.05,2.20,6.0,.22,'#676f71','#4f5658','door');
   box(3.0,3.0,-2.92,2.00,5.70,.05,'#7d8587','#666e70','door-sheen');
 
-  // ---- OPEN SIDE / PLANTER ----
-  planterBox(38.9,54.2,5.2,2.5);
-  if(showCoords) label(v(38.9,3.5,54.2),'造作プランター',{size:9,bg:'#111c',color:'#fff'});
-
   // ---- ROOF / CEILING ----
   if(showRoof){
-    face(tilePoly.map(p=>v(p.x,ceilingH,p.z)),'#e4dacb',null,.92,'roof');
-    // access panels
+    // Roof spans the main covered structure including the side plant nook.
+    const roofPoly=[
+      v(leftWallX,ceilingH,poly[0].z),v(outerRightX,ceilingH,poly[0].z),
+      v(outerRightX,ceilingH,bottomLowZ),v(leftWallX,ceilingH,bottomLowZ)
+    ];
+    face(roofPoly,'#e4dacb',null,.92,'roof');
     face([v(17.8,ceilingH+.03,10.2),v(20.5,ceilingH+.03,10.2),v(20.5,ceilingH+.03,12.9),v(17.8,ceilingH+.03,12.9)],'#ddd3c3','#c4b8a5',1,'ceiling-panel');
-    face([v(30.2,ceilingH+.03,6.2),v(32.8,ceilingH+.03,6.2),v(32.8,ceilingH+.03,8.6),v(30.2,ceilingH+.03,8.6)],'#ddd3c3','#c4b8a5',1,'ceiling-panel');
     for(const [x,z] of [[12,20],[25,24],[35,14],[8,36]]){
       const N=18, pts=[]; for(let i=0;i<N;i++){ const a=Math.PI*2*i/N; pts.push(v(x+Math.cos(a)*.45,ceilingH+.035,z+Math.sin(a)*.45)); }
       face(pts,'#efe7d6','#d0c5b1',1,'ceiling-light');
