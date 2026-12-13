@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.0.3</title>
+<title>KICK BASE 3D — Arena v1.0.4</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -29,7 +29,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — wall classification rebuild v1.0.3</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — wall classification rebuild v1.0.4</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -38,7 +38,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.0.3</b><br>red=high wall • purple=low wall • 2BH wall flush with column faces
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.0.4</b><br>2BH low wall split at C/D/E • no wall through columns
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -368,14 +368,28 @@ function buildScene(){
   prismAlong({x:poly[1].x,z:transitionZ},{x:poly[2].x,z:poly[2].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
   prismAlong(poly[2],poly[3],lowH,lowT,colors.cream,colors.creamSide,'low-wall');
   prismAlong(poly[3],poly[4],lowH,lowT,colors.cream,colors.creamSide,'low-wall');
-  // orange field / 2BH boundary: field-side wall face is flush with the 2BH-facing faces of C/D/E
-  prismAlong({x:leftWallX+highT/2,z:bottomLowCenter},{x:poly[4].x,z:bottomLowCenter},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
-  // C/D/E rear faces are flush with the field-side face of this wall; no extra overlap block needed.
+  // orange field / 2BH boundary:
+  // The wall is NOT continuous through columns C/D/E.
+  // It is split into four independent segments and each segment ends exactly at a column side face.
+  const dD=dims[pD.name], dE=dims[pE.name];
+  const bottomWallSegments=[
+    [leftWallX+highT/2, pC.x-dC.w/2],
+    [pC.x+dC.w/2,     pD.x-dD.w/2],
+    [pD.x+dD.w/2,     pE.x-dE.w/2],
+    [pE.x+dE.w/2,     poly[4].x]
+  ];
+  for(const [x0,x1] of bottomWallSegments){
+    if(x1>x0+.02){
+      prismAlong({x:x0,z:bottomLowCenter},{x:x1,z:bottomLowCenter},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
+    }
+  }
+  // C/D/E themselves occupy the missing wall sections.
+  // Their 2BH-facing faces remain flush with the field-side face of the low wall.
   // rear outer low wall below HOMERUN
   prismAlong({x:leftWallX,z:poly[6].z},{x:poly[5].x,z:poly[5].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
 
   // ---- PILLARS ----
-  // Pillars remain separate structural objects; C/D/E rear faces align exactly with the 2BH low-wall field face.
+  // Pillars remain separate structural objects; the 2BH low wall stops at each C/D/E side face.
   for(const p of pillars){
     const d=dims[p.name];
     box(p.x,.16,p.z,d.w+.40,.32,d.d+.40,'#bbb4aa','#9d978e','pillar-base');
