@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.0.6</title>
+<title>KICK BASE 3D — Arena v1.1.0</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -24,12 +24,24 @@
            font-size:12px; font-weight:650; }
   button.active { background:#e8a24a; color:#17120d; border-color:#e8a24a; }
   #note { flex-basis:100%; color:#8f9aa3; font-size:10px; padding:0 3px 2px; }
+  #gamehud { position:absolute; left:10px; bottom:10px; min-width:205px; background:#101317e8; border:1px solid #353c43;
+             border-radius:10px; padding:9px 11px; font-size:11px; line-height:1.45; pointer-events:none; }
+  #gamehud .call { font-size:14px; font-weight:800; letter-spacing:.04em; }
+  #gamehud .count { font-variant-numeric:tabular-nums; margin-top:3px; }
+  #pitchPanel { flex-basis:100%; display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:7px 3px 0; border-top:1px solid #2b3238; }
+  #pitchPanel label { display:flex; align-items:center; gap:6px; font-size:11px; color:#cbd2d8; }
+  #pitchPanel input[type=range] { width:126px; accent-color:#e8a24a; }
+  #pitchPanel .readout { min-width:50px; color:#f1c27d; font-variant-numeric:tabular-nums; font-size:11px; }
+  #pitchPanel .preset { padding:7px 10px; }
+  #pitchBtn { background:#e8a24a; color:#17120d; border-color:#e8a24a; min-width:72px; }
+  #pitchBtn:disabled { opacity:.55; }
+  @media (max-width:600px){ #pitchPanel input[type=range]{width:105px;} #gamehud{min-width:180px;} }
 </style>
 </head>
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — wall classification rebuild v1.0.6</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — pitching prototype v1.1.0</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -38,12 +50,17 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.0.6</b><br>2BH wall/column rear faces flush • split at C/D/E
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.1.0</b><br>Pitching prototype • 3-bounce strike rule
   </div>
   <div id="orientation">
     X＋ → 右<br>
     Z＋ → HR側<br>
     キッカー視点で左右固定
+  </div>
+  <div id="gamehud">
+    <div id="pitchCall" class="call">READY</div>
+    <div class="count">S <b id="strikeCount">0</b>　B <b id="ballCount">0</b>　OUT <b id="outCount">0</b></div>
+    <div>バウンド <b id="bounceCount">0</b>　<span id="pitchReason">投球待ち</span></div>
   </div>
 </div>
 <div id="controls">
@@ -54,6 +71,17 @@
   <button id="roof">天井 OFF</button>
   <button id="coords" class="active">座標表示 ON</button>
   <button id="reset">視点リセット</button>
+  <div id="pitchPanel">
+    <button id="pitchBtn">投球</button>
+    <button class="preset" data-aim="-4.0">左</button>
+    <button class="preset" data-aim="0">中央</button>
+    <button class="preset" data-aim="4.0">右</button>
+    <label>狙い <input id="aimSlider" type="range" min="-7" max="7" step="0.1" value="0"></label>
+    <span id="aimReadout" class="readout">中央</span>
+    <label>球速 <input id="speedSlider" type="range" min="70" max="300" step="5" value="100"></label>
+    <span id="speedReadout" class="readout">100%</span>
+    <button id="countReset">カウントリセット</button>
+  </div>
   <div id="note">ドラッグ：回転　／　ピンチ・ホイール：ズーム　／　平面図座標＋実物写真で補正</div>
 </div>
 </div>
@@ -87,6 +115,174 @@ let currentView='top';
 let dragging=false, lastX=0, lastY=0;
 let orbit = {yaw:0.0, pitch:1.2, dist:72, target:{x:22,y:0,z:28}};
 let pinchDist=0;
+
+
+// ---- PITCHING PROTOTYPE v1.1 ----
+const pitchGeom={
+  pitcher:{x:16.01,z:32.87},
+  strikeZ:strike.left[1],
+  strikeLeft:strike.left[0],
+  strikeRight:strike.right[0],
+  crocs:[
+    {x:strike.left[0]-.48,z:strike.left[1],w:.78,d:1.12},
+    {x:strike.right[0]+.48,z:strike.right[1],w:.78,d:1.12}
+  ]
+};
+const physicsPillars=[
+  {x:.96875,z:17.5625,w:2.9375,d:3.25},
+  {x:28.78125,z:17.6875,w:2.3125,d:3.0},
+  {x:.84375,z:43.1875,w:2.9375,d:3.125},
+  {x:28.1875,z:43.25,w:3.25,d:3.0},
+  {x:40.375,z:43.28125,w:2.25,d:2.9375}
+];
+const pitchBall={
+  r:.42, pos:v(16.01,.42,31.70), vel:v(0,0,0), active:false, visible:true,
+  bounces:0, age:0, lastZ:31.70, trail:[], result:'READY', reason:'投球待ち'
+};
+const countState={strikes:0,balls:0,outs:0};
+let pitchAnim=false, pitchLastTs=0;
+const PITCH_GRAVITY=24.0;
+
+function updatePitchReadouts(){
+  const aim=Number(document.getElementById('aimSlider').value);
+  const speed=Number(document.getElementById('speedSlider').value);
+  const aimText=Math.abs(aim)<.05?'中央':`${aim<0?'左':'右'} ${Math.abs(aim).toFixed(1)}t`;
+  document.getElementById('aimReadout').textContent=aimText;
+  document.getElementById('speedReadout').textContent=`${speed}%`;
+}
+function updateGameHud(){
+  document.getElementById('strikeCount').textContent=countState.strikes;
+  document.getElementById('ballCount').textContent=countState.balls;
+  document.getElementById('outCount').textContent=countState.outs;
+  document.getElementById('bounceCount').textContent=pitchBall.bounces;
+  document.getElementById('pitchCall').textContent=pitchBall.result;
+  document.getElementById('pitchReason').textContent=pitchBall.reason;
+}
+function resetPitchBall(){
+  pitchBall.pos=v(pitchGeom.pitcher.x,pitchBall.r,31.70);
+  pitchBall.vel=v(0,0,0); pitchBall.active=false; pitchBall.visible=true;
+  pitchBall.bounces=0; pitchBall.age=0; pitchBall.lastZ=pitchBall.pos.z; pitchBall.trail=[];
+}
+function resetCounts(){
+  countState.strikes=0; countState.balls=0; countState.outs=0;
+  pitchBall.result='READY'; pitchBall.reason='カウントをリセット';
+  resetPitchBall(); updateGameHud(); render();
+}
+function startPitch(){
+  if(pitchBall.active) return;
+  const aim=Number(document.getElementById('aimSlider').value);
+  const speedPct=Number(document.getElementById('speedSlider').value);
+  const center=(pitchGeom.strikeLeft+pitchGeom.strikeRight)/2;
+  const targetX=center+aim;
+  const startZ=31.70;
+  const speed=14.0*(speedPct/100);
+  const travel=Math.max(.7,(startZ-pitchGeom.strikeZ)/speed);
+  resetPitchBall();
+  pitchBall.pos=v(pitchGeom.pitcher.x,.55,startZ);
+  pitchBall.lastZ=startZ;
+  pitchBall.vel=v((targetX-pitchBall.pos.x)/travel,-.8,-speed);
+  pitchBall.active=true; pitchBall.result='PITCH'; pitchBall.reason='投球中…';
+  document.getElementById('pitchBtn').disabled=true;
+  updateGameHud();
+  if(!pitchAnim){ pitchAnim=true; pitchLastTs=0; requestAnimationFrame(pitchFrame); }
+}
+function finishPitch(call,reason){
+  if(!pitchBall.active) return;
+  pitchBall.active=false;
+  let finalCall=call, finalReason=reason;
+  if(call==='STRIKE'){
+    countState.strikes++;
+    if(countState.strikes>=3){
+      countState.strikes=0; countState.balls=0; countState.outs++;
+      finalCall='OUT'; finalReason=`三振アウト（${reason}）`;
+      if(countState.outs>=3){ countState.outs=0; finalCall='CHANGE'; finalReason='3アウト・攻守交代'; }
+    }
+  }else{
+    countState.balls++;
+    if(countState.balls>=4){
+      countState.strikes=0; countState.balls=0;
+      finalCall='WALK'; finalReason=`四球（${reason}）`;
+    }
+  }
+  pitchBall.result=finalCall; pitchBall.reason=finalReason;
+  document.getElementById('pitchBtn').disabled=false;
+  updateGameHud();
+}
+function ballHitsCroc(){
+  for(const c of pitchGeom.crocs){
+    if(Math.abs(pitchBall.pos.x-c.x)<=c.w/2+pitchBall.r &&
+       Math.abs(pitchBall.pos.z-c.z)<=c.d/2+pitchBall.r &&
+       pitchBall.pos.y-pitchBall.r<=.55) return true;
+  }
+  return false;
+}
+function collidePillars(){
+  for(const p of physicsPillars){
+    const dx=pitchBall.pos.x-p.x, dz=pitchBall.pos.z-p.z;
+    const px=p.w/2+pitchBall.r-Math.abs(dx), pz=p.d/2+pitchBall.r-Math.abs(dz);
+    if(px>0 && pz>0 && pitchBall.pos.y-pitchBall.r<ceilingH){
+      if(px<pz){
+        pitchBall.pos.x=p.x+Math.sign(dx||1)*(p.w/2+pitchBall.r+.01);
+        pitchBall.vel.x*=-.72;
+      }else{
+        pitchBall.pos.z=p.z+Math.sign(dz||1)*(p.d/2+pitchBall.r+.01);
+        pitchBall.vel.z*=-.72;
+      }
+    }
+  }
+}
+function updatePitch(dt){
+  if(!pitchBall.active) return;
+  dt=Math.min(dt,.025);
+  pitchBall.age+=dt;
+  pitchBall.lastZ=pitchBall.pos.z;
+  pitchBall.vel.y-=PITCH_GRAVITY*dt;
+  pitchBall.pos.x+=pitchBall.vel.x*dt;
+  pitchBall.pos.y+=pitchBall.vel.y*dt;
+  pitchBall.pos.z+=pitchBall.vel.z*dt;
+
+  if(pitchBall.pos.y<=pitchBall.r){
+    pitchBall.pos.y=pitchBall.r;
+    if(pitchBall.vel.y<0){
+      pitchBall.bounces++;
+      pitchBall.vel.y=Math.max(-pitchBall.vel.y*.52,4.0);
+      pitchBall.vel.x*=.997; pitchBall.vel.z*=.997;
+    }
+  }
+  if(pitchBall.pos.y+pitchBall.r>=ceilingH){
+    pitchBall.pos.y=ceilingH-pitchBall.r;
+    pitchBall.vel.y=-Math.abs(pitchBall.vel.y)*.65;
+  }
+  collidePillars();
+
+  pitchBall.trail.push({x:pitchBall.pos.x,y:pitchBall.pos.y,z:pitchBall.pos.z});
+  if(pitchBall.trail.length>34) pitchBall.trail.shift();
+
+  if(ballHitsCroc()){
+    finishPitch('BALL',`クロックス接触 / ${pitchBall.bounces}バウンド`);
+    return;
+  }
+
+  if(pitchBall.lastZ>pitchGeom.strikeZ && pitchBall.pos.z<=pitchGeom.strikeZ){
+    const inside=pitchBall.pos.x>=pitchGeom.strikeLeft && pitchBall.pos.x<=pitchGeom.strikeRight;
+    if(pitchBall.bounces<3) finishPitch('BALL',`${pitchBall.bounces}バウンド（3回未満）`);
+    else if(!inside) finishPitch('BALL',`ゾーン外 / ${pitchBall.bounces}バウンド`);
+    else finishPitch('STRIKE',`ゾーン通過 / ${pitchBall.bounces}バウンド`);
+    return;
+  }
+
+  if(pitchBall.age>5 || pitchBall.pos.z<-5 || Math.abs(pitchBall.pos.x)>60){
+    finishPitch('BALL',`ゾーン未通過 / ${pitchBall.bounces}バウンド`);
+  }
+  updateGameHud();
+}
+function pitchFrame(ts){
+  if(!pitchLastTs) pitchLastTs=ts;
+  const dt=(ts-pitchLastTs)/1000; pitchLastTs=ts;
+  updatePitch(dt); render();
+  if(pitchBall.active){ requestAnimationFrame(pitchFrame); }
+  else { pitchAnim=false; pitchLastTs=0; render(); }
+}
 
 function v(x,y,z){ return {x,y,z}; }
 function add(a,b){ return v(a.x+b.x,a.y+b.y,a.z+b.z); }
@@ -459,7 +655,7 @@ function buildScene(){
     // Roof spans the main covered structure including the side plant nook.
     const roofPoly=[
       v(leftWallX,ceilingH,poly[0].z),v(outerRightX,ceilingH,poly[0].z),
-      v(outerRightX,ceilingH,bottomLowZ),v(leftWallX,ceilingH,bottomLowZ)
+      v(outerRightX,ceilingH,bottomLowBack),v(leftWallX,ceilingH,bottomLowBack)
     ];
     face(roofPoly,'#e4dacb',null,.92,'roof');
     face([v(17.8,ceilingH+.03,10.2),v(20.5,ceilingH+.03,10.2),v(20.5,ceilingH+.03,12.9),v(17.8,ceilingH+.03,12.9)],'#ddd3c3','#c4b8a5',1,'ceiling-panel');
@@ -536,6 +732,37 @@ function depth(pts,b){
   return pts.reduce((s,p)=>s+camPoint(p,b).z,0)/pts.length;
 }
 
+function drawPitchBall(b,w,h){
+  if(!pitchBall.visible) return;
+  // trail
+  if(pitchBall.trail.length>1){
+    ctx.save(); ctx.lineWidth=1.5;
+    for(let i=1;i<pitchBall.trail.length;i++){
+      const a=project(pitchBall.trail[i-1],b,w,h), d=project(pitchBall.trail[i],b,w,h);
+      if(!a||!d) continue;
+      ctx.globalAlpha=.08+.30*i/pitchBall.trail.length;
+      ctx.strokeStyle='#f0b35e'; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(d.x,d.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const p=project(pitchBall.pos,b,w,h); if(!p) return;
+  const edge=project(v(pitchBall.pos.x+pitchBall.r,pitchBall.pos.y,pitchBall.pos.z),b,w,h);
+  const ground=project(v(pitchBall.pos.x,.025,pitchBall.pos.z),b,w,h);
+  let rad=edge?Math.abs(edge.x-p.x):7; rad=Math.max(3,Math.min(26,rad));
+  if(ground){
+    ctx.save(); ctx.globalAlpha=Math.max(.08,.30-pitchBall.pos.y*.018); ctx.fillStyle='#111';
+    ctx.beginPath(); ctx.ellipse(ground.x,ground.y,rad*1.15,rad*.38,0,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
+  const g=ctx.createRadialGradient(p.x-rad*.35,p.y-rad*.35,rad*.15,p.x,p.y,rad);
+  g.addColorStop(0,'#fff7df'); g.addColorStop(.68,'#e9cf9d'); g.addColorStop(1,'#b98249');
+  ctx.save(); ctx.fillStyle=g; ctx.strokeStyle='#5b4128'; ctx.lineWidth=Math.max(1,rad*.10);
+  ctx.beginPath(); ctx.arc(p.x,p.y,rad,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle='#9b5f35'; ctx.lineWidth=Math.max(.8,rad*.055); ctx.globalAlpha=.8;
+  ctx.beginPath(); ctx.arc(p.x,p.y,rad*.62,-.85,.85); ctx.stroke();
+  ctx.beginPath(); ctx.arc(p.x,p.y,rad*.62,2.30,3.95); ctx.stroke();
+  ctx.restore();
+}
+
 function render(){
   const r=canvas.getBoundingClientRect(), w=r.width,h=r.height;
   ctx.clearRect(0,0,w,h);
@@ -567,6 +794,8 @@ function render(){
     ctx.save(); ctx.globalAlpha=L.alpha; ctx.strokeStyle=L.color; ctx.lineWidth=L.width; ctx.setLineDash(L.dash||[]);
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.stroke();ctx.restore();
   }
+
+  drawPitchBall(b,w,h);
 
   if(showCoords || currentView!=='top'){
     const drawLabels=labels.map(l=>({l,p:project(l.p,b,w,h)})).filter(x=>x.p).sort((a,b)=>b.p.z-a.p.z);
@@ -620,8 +849,17 @@ document.getElementById('coords').onclick=()=>{
   buildScene(); render();
 };
 document.getElementById('reset').onclick=()=>setCameraView(currentView);
+document.getElementById('pitchBtn').onclick=startPitch;
+document.getElementById('countReset').onclick=resetCounts;
+document.getElementById('aimSlider').addEventListener('input',updatePitchReadouts);
+document.getElementById('speedSlider').addEventListener('input',updatePitchReadouts);
+document.querySelectorAll('.preset').forEach(btn=>btn.addEventListener('click',()=>{
+  document.getElementById('aimSlider').value=btn.dataset.aim; updatePitchReadouts();
+}));
 window.addEventListener('resize',resize);
 
+updatePitchReadouts();
+updateGameHud();
 buildScene();
 setCameraView('top');
 resize();
