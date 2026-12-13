@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.2.0</title>
+<title>KICK BASE 3D — Arena v1.2.1</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -41,13 +41,27 @@
   #kickPanel .readout { min-width:54px; color:#8fd6ff; font-variant-numeric:tabular-nums; font-size:11px; }
   #kickBtn { background:#327eaa; color:#fff; border-color:#5aaed8; min-width:86px; }
   #kickBtn:disabled { opacity:.40; }
-  @media (max-width:600px){ #pitchPanel input[type=range],#kickPanel input[type=range]{width:105px;} #gamehud{min-width:180px;} }
+  #timingHud { position:absolute; left:50%; top:10px; transform:translateX(-50%); width:min(390px,52vw); min-width:220px;
+               background:#101317e8; border:1px solid #353c43; border-radius:11px; padding:8px 10px 9px; pointer-events:none; }
+  #timingLabel { text-align:center; font-size:12px; font-weight:800; letter-spacing:.05em; margin-bottom:5px; }
+  #timingTrack { position:relative; height:13px; border-radius:8px; background:#30363b; overflow:visible; border:1px solid #515a61; }
+  #timingZone { position:absolute; top:0; bottom:0; background:#4eaf63; border-radius:7px; opacity:.88; }
+  #timingMarker { position:absolute; top:50%; width:16px; height:16px; border-radius:50%; background:#ffd166; border:2px solid #fff7da;
+                  transform:translate(-50%,-50%); box-shadow:0 0 0 2px #0007; left:0%; }
+  #timingHint { text-align:center; margin-top:5px; font-size:10px; color:#adb7be; }
+  #timingHud.ready { border-color:#63d979; box-shadow:0 0 18px #4bd86655; }
+  #timingHud.ready #timingLabel { color:#8cff9d; font-size:15px; }
+  #kickFlash { position:absolute; left:50%; top:43%; transform:translate(-50%,-50%) scale(.82); opacity:0; pointer-events:none;
+               font-size:34px; font-weight:900; letter-spacing:.08em; color:#fff; background:#28a94dcc; border:2px solid #aaffb8;
+               border-radius:14px; padding:9px 18px; text-shadow:0 2px 3px #0009; transition:opacity .07s,transform .07s; }
+  #kickFlash.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  @media (max-width:600px){ #pitchPanel input[type=range],#kickPanel input[type=range]{width:105px;} #gamehud{min-width:180px;} #timingHud{width:56vw;min-width:190px;} #kickFlash{font-size:28px;} }
 </style>
 </head>
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — kicking prototype v1.2.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — kicking prototype v1.2.1</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -56,13 +70,19 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.2.0</b><br>Kicking prototype • live-ball physics
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.2.0</b><br>Kicking prototype • wider views + timing guide
   </div>
   <div id="orientation">
     X＋ → 右<br>
     Z＋ → HR側<br>
     キッカー視点で左右固定
   </div>
+  <div id="timingHud">
+    <div id="timingLabel">投球待ち</div>
+    <div id="timingTrack"><div id="timingZone"></div><div id="timingMarker"></div></div>
+    <div id="timingHint">緑のゾーンに入ったらキック</div>
+  </div>
+  <div id="kickFlash">KICK!</div>
   <div id="gamehud">
     <div id="pitchCall" class="call">READY</div>
     <div class="count">S <b id="strikeCount">0</b>　B <b id="ballCount">0</b>　OUT <b id="outCount">0</b></div>
@@ -98,7 +118,7 @@
     <label>高さ <input id="kickLoftSlider" type="range" min="0" max="100" step="5" value="25"></label>
     <span id="kickLoftReadout" class="readout">25%</span>
   </div>
-  <div id="note">投球 → ボールがクロックス付近に来たら「キック！」　／　方向・強さ・高さを調整　／　ドラッグ：回転</div>
+  <div id="note">投球 → タイミングゲージのマーカーが緑に入ったら「キック！」　／　方向・強さ・高さを調整　／　ドラッグ：回転</div>
 </div>
 </div>
 <script>
@@ -161,6 +181,7 @@ let pitchAnim=false, pitchLastTs=0;
 const PITCH_GRAVITY=24.0;
 const MIN_HIT_Z=geom.nearest_pillar_line_provisional_z;
 const KICK_WINDOW={zMin:4.0,zMax:7.4,yMax:2.6};
+const TIMING_TRACK={zStart:14.0,zEnd:3.2};
 const KICKER={x:(strike.left[0]+strike.right[0])/2,z:3.65};
 
 // Physics wall segments. Heights mirror the current v1.0.6 arena geometry.
@@ -200,6 +221,35 @@ function updateKickReadouts(){
   document.getElementById('kickPowerReadout').textContent=`${power}%`;
   document.getElementById('kickLoftReadout').textContent=`${loft}%`;
 }
+function updateTimingHud(){
+  const hud=document.getElementById('timingHud');
+  const label=document.getElementById('timingLabel');
+  const hint=document.getElementById('timingHint');
+  const marker=document.getElementById('timingMarker');
+  const zone=document.getElementById('timingZone');
+  const flash=document.getElementById('kickFlash');
+  const kb=document.getElementById('kickBtn');
+  const span=TIMING_TRACK.zStart-TIMING_TRACK.zEnd;
+  const zToPct=z=>Math.max(0,Math.min(1,(TIMING_TRACK.zStart-z)/span))*100;
+  const zoneLeft=zToPct(KICK_WINDOW.zMax), zoneRight=zToPct(KICK_WINDOW.zMin);
+  zone.style.left=`${zoneLeft}%`; zone.style.width=`${zoneRight-zoneLeft}%`;
+
+  if(pitchBall.phase==='pitch' && pitchBall.active){
+    const pct=zToPct(pitchBall.pos.z); marker.style.left=`${pct}%`;
+    const ready=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
+    hud.classList.toggle('ready',ready); flash.classList.toggle('show',ready);
+    if(kb) kb.disabled=!ready;
+    if(ready){ label.textContent='KICK NOW!'; hint.textContent='今キック！'; }
+    else if(pitchBall.pos.z>KICK_WINDOW.zMax){
+      label.textContent='ボール接近中';
+      hint.textContent=`あと ${(pitchBall.pos.z-KICK_WINDOW.zMax).toFixed(1)} タイル`;
+    } else { label.textContent='タイミング終了'; hint.textContent='次の投球へ'; }
+  }else{
+    hud.classList.remove('ready'); flash.classList.remove('show');
+    if(pitchBall.phase==='hit' || pitchBall.lastWasHit){ marker.style.left='100%'; label.textContent='KICKED'; hint.textContent='打球を追跡中'; }
+    else { marker.style.left='0%'; label.textContent='投球待ち'; hint.textContent='緑のゾーンに入ったらキック'; }
+  }
+}
 function updateGameHud(){
   document.getElementById('strikeCount').textContent=countState.strikes;
   document.getElementById('ballCount').textContent=countState.balls;
@@ -209,6 +259,7 @@ function updateGameHud(){
   document.getElementById('pitchReason').textContent=pitchBall.reason;
   document.getElementById('hitStatus').textContent=(pitchBall.phase==='hit'||pitchBall.lastWasHit)?(pitchBall.passedMinimum?'最低ライン通過':'最低ライン未通過'):'—';
   document.getElementById('maxZReadout').textContent=(pitchBall.phase==='hit'||pitchBall.lastWasHit)?pitchBall.maxZ.toFixed(1):'—';
+  updateTimingHud();
 }
 function resetPitchBall(){
   pitchBall.pos=v(pitchGeom.pitcher.x,pitchBall.r,31.70);
@@ -237,7 +288,7 @@ function startPitch(){
   pitchBall.vel=v((targetX-pitchBall.pos.x)/travel,-.8,-speed);
   pitchBall.active=true; pitchBall.phase='pitch'; pitchBall.lastWasHit=false; pitchBall.result='PITCH'; pitchBall.reason='投球中… キック可能範囲でキック！';
   document.getElementById('pitchBtn').disabled=true;
-  document.getElementById('kickBtn').disabled=false;
+  document.getElementById('kickBtn').disabled=true;
   updateGameHud();
   if(!pitchAnim){ pitchAnim=true; pitchLastTs=0; requestAnimationFrame(pitchFrame); }
 }
@@ -434,7 +485,8 @@ function updatePitch(dt){
   const kickNow=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
   const kickBtn=document.getElementById('kickBtn');
   kickBtn.classList.toggle('active',kickNow);
-  if(kickNow) pitchBall.reason='KICK NOW！ ボールがキック可能範囲';
+  kickBtn.disabled=!kickNow;
+  if(kickNow) pitchBall.reason='KICK NOW！ タイミングゲージが緑';
 
   if(ballHitsCroc()){
     finishPitch('BALL',`クロックス接触 / ${pitchBall.bounces}バウンド`);
@@ -862,13 +914,18 @@ function setCameraView(name){
   currentView=name;
   document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
   if(name==='top'){
+    camera.fov=43;
     orbit.target={x:22,y:0,z:28}; orbit.yaw=0; orbit.pitch=1.515; orbit.dist=71;
   } else if(name==='kicker'){
-    orbit.target={x:16.1,y:1.5,z:20}; orbit.yaw=0; orbit.pitch=.08; orbit.dist=20;
-    camera.pos={x:16.1,y:2.3,z:0.4}; camera.target={x:16.1,y:1.2,z:30}; syncOrbitFromCamera();
+    // Wider, slightly elevated view so the incoming pitch and more of the field stay visible.
+    camera.fov=58;
+    camera.pos={x:16.1,y:4.8,z:-1.0}; camera.target={x:16.1,y:1.0,z:23.0}; syncOrbitFromCamera();
   } else if(name==='pitcher'){
-    camera.pos={x:16.0,y:2.5,z:31.5}; camera.target={x:16.0,y:1.0,z:4.8}; syncOrbitFromCamera();
+    // Pull back behind the pitcher to show the pitcher, strike area and lateral context together.
+    camera.fov=58;
+    camera.pos={x:16.0,y:5.4,z:39.5}; camera.target={x:16.0,y:1.0,z:7.0}; syncOrbitFromCamera();
   } else if(name==='hr'){
+    camera.fov=48;
     camera.pos={x:22,y:4.0,z:61}; camera.target={x:18,y:1.3,z:25}; syncOrbitFromCamera();
   }
   if(name==='top') syncCameraFromOrbit();
@@ -946,6 +1003,11 @@ function drawPitchBall(b,w,h){
   ctx.strokeStyle='#9b5f35'; ctx.lineWidth=Math.max(.8,rad*.055); ctx.globalAlpha=.8;
   ctx.beginPath(); ctx.arc(p.x,p.y,rad*.62,-.85,.85); ctx.stroke();
   ctx.beginPath(); ctx.arc(p.x,p.y,rad*.62,2.30,3.95); ctx.stroke();
+  if(pitchBall.phase==='pitch' && currentView==='kicker'){
+    const ready=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
+    ctx.globalAlpha=1; ctx.strokeStyle=ready?'#79ff8d':'#ffe38a'; ctx.lineWidth=2.6;
+    ctx.beginPath(); ctx.arc(p.x,p.y,rad+6,0,Math.PI*2); ctx.stroke();
+  }
   ctx.restore();
 }
 
