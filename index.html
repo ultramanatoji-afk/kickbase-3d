@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.0</title>
+<title>KICK BASE 3D — Arena v1.0.2</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -29,7 +29,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — wall classification rebuild v1.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — wall classification rebuild v1.0.2</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -38,7 +38,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.0</b><br>red=high wall • purple=low wall • plants outside field
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.0.2</b><br>red=high wall • purple=low wall • 2BH wall overlaps columns
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -289,14 +289,14 @@ function buildScene(){
   const highH=ceilingH;
   const highT=.42;
   const lowH=2.45;          // roughly seated/waist height
-  const lowT=.72;
+  const lowT=.80;
   const transitionZ=22.25; // red-to-purple transition on the plan-right side
   const outerRightX=poly[4].x;
   const leftWallX=((pA.x-dA.w/2)+(pC.x-dC.w/2))/2;
 
   // ---- TILE FLOOR ----
   // Orange playing floor follows the plan boundary and stops at the 2BH low wall.
-  const bottomLowZ=45.15;
+  const bottomLowZ=44.50;
   const bottomLowFront=bottomLowZ-lowT/2;
   const tilePoly=[
     {x:leftWallX+highT/2,z:poly[0].z},
@@ -367,13 +367,18 @@ function buildScene(){
   prismAlong({x:poly[1].x,z:transitionZ},{x:poly[2].x,z:poly[2].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
   prismAlong(poly[2],poly[3],lowH,lowT,colors.cream,colors.creamSide,'low-wall');
   prismAlong(poly[3],poly[4],lowH,lowT,colors.cream,colors.creamSide,'low-wall');
-  // orange field / 2BH boundary: separate from pillars
+  // orange field / 2BH boundary: wall intentionally overlaps into pillars C/D/E as in the photo
   prismAlong({x:leftWallX+highT/2,z:bottomLowZ},{x:poly[4].x,z:bottomLowZ},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
+  // Reinforce the visible wall-to-column penetration at the three 2BH-boundary columns.
+  for(const p of [pC,pD,pE]){
+    const d=dims[p.name];
+    box(p.x,lowH/2,bottomLowZ,d.w+.28,lowH,lowT+.16,colors.cream,colors.creamSide,'low-wall-column-overlap');
+  }
   // rear outer low wall below HOMERUN
   prismAlong({x:leftWallX,z:poly[6].z},{x:poly[5].x,z:poly[5].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
 
   // ---- PILLARS ----
-  // Pillars remain separate objects; no low-wall joint blocks.
+  // Pillars remain their own structural objects, but the 2BH low wall physically penetrates their rear faces.
   for(const p of pillars){
     const d=dims[p.name];
     box(p.x,.16,p.z,d.w+.40,.32,d.d+.40,'#bbb4aa','#9d978e','pillar-base');
