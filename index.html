@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.1.0</title>
+<title>KICK BASE 3D — Arena v1.2.0</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -35,13 +35,19 @@
   #pitchPanel .preset { padding:7px 10px; }
   #pitchBtn { background:#e8a24a; color:#17120d; border-color:#e8a24a; min-width:72px; }
   #pitchBtn:disabled { opacity:.55; }
-  @media (max-width:600px){ #pitchPanel input[type=range]{width:105px;} #gamehud{min-width:180px;} }
+  #kickPanel { flex-basis:100%; display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:7px 3px 0; border-top:1px solid #2b3238; }
+  #kickPanel label { display:flex; align-items:center; gap:6px; font-size:11px; color:#cbd2d8; }
+  #kickPanel input[type=range] { width:126px; accent-color:#75c7ff; }
+  #kickPanel .readout { min-width:54px; color:#8fd6ff; font-variant-numeric:tabular-nums; font-size:11px; }
+  #kickBtn { background:#327eaa; color:#fff; border-color:#5aaed8; min-width:86px; }
+  #kickBtn:disabled { opacity:.40; }
+  @media (max-width:600px){ #pitchPanel input[type=range],#kickPanel input[type=range]{width:105px;} #gamehud{min-width:180px;} }
 </style>
 </head>
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — pitching prototype v1.1.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — kicking prototype v1.2.0</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -50,7 +56,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.1.0</b><br>Pitching prototype • 3-bounce strike rule
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.2.0</b><br>Kicking prototype • live-ball physics
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -61,6 +67,7 @@
     <div id="pitchCall" class="call">READY</div>
     <div class="count">S <b id="strikeCount">0</b>　B <b id="ballCount">0</b>　OUT <b id="outCount">0</b></div>
     <div>バウンド <b id="bounceCount">0</b>　<span id="pitchReason">投球待ち</span></div>
+    <div>打球 <b id="hitStatus">—</b>　最高到達Z <b id="maxZReadout">—</b></div>
   </div>
 </div>
 <div id="controls">
@@ -82,7 +89,16 @@
     <span id="speedReadout" class="readout">100%</span>
     <button id="countReset">カウントリセット</button>
   </div>
-  <div id="note">ドラッグ：回転　／　ピンチ・ホイール：ズーム　／　平面図座標＋実物写真で補正</div>
+  <div id="kickPanel">
+    <button id="kickBtn" disabled>キック！</button>
+    <label>方向 <input id="kickDirSlider" type="range" min="-55" max="55" step="1" value="0"></label>
+    <span id="kickDirReadout" class="readout">中央</span>
+    <label>強さ <input id="kickPowerSlider" type="range" min="60" max="150" step="5" value="100"></label>
+    <span id="kickPowerReadout" class="readout">100%</span>
+    <label>高さ <input id="kickLoftSlider" type="range" min="0" max="100" step="5" value="25"></label>
+    <span id="kickLoftReadout" class="readout">25%</span>
+  </div>
+  <div id="note">投球 → ボールがクロックス付近に来たら「キック！」　／　方向・強さ・高さを調整　／　ドラッグ：回転</div>
 </div>
 </div>
 <script>
@@ -117,7 +133,7 @@ let orbit = {yaw:0.0, pitch:1.2, dist:72, target:{x:22,y:0,z:28}};
 let pinchDist=0;
 
 
-// ---- PITCHING PROTOTYPE v1.1 ----
+// ---- PITCHING + KICKING PROTOTYPE v1.2 ----
 const pitchGeom={
   pitcher:{x:16.01,z:32.87},
   strikeZ:strike.left[1],
@@ -137,11 +153,37 @@ const physicsPillars=[
 ];
 const pitchBall={
   r:.42, pos:v(16.01,.42,31.70), vel:v(0,0,0), active:false, visible:true,
-  bounces:0, age:0, lastZ:31.70, trail:[], result:'READY', reason:'投球待ち'
+  bounces:0, age:0, lastZ:31.70, trail:[], result:'READY', reason:'投球待ち',
+  phase:'idle', maxZ:31.70, passedMinimum:false, wallTouches:0, ceilingTouches:0, hitBounces:0, lastWasHit:false
 };
 const countState={strikes:0,balls:0,outs:0};
 let pitchAnim=false, pitchLastTs=0;
 const PITCH_GRAVITY=24.0;
+const MIN_HIT_Z=geom.nearest_pillar_line_provisional_z;
+const KICK_WINDOW={zMin:4.0,zMax:7.4,yMax:2.6};
+const KICKER={x:(strike.left[0]+strike.right[0])/2,z:3.65};
+
+// Physics wall segments. Heights mirror the current v1.0.6 arena geometry.
+const PHYS_LEFT_X=-0.5625;
+const PHYS_LOW_H=2.45, PHYS_LOW_T=.80, PHYS_HIGH_T=.42;
+const PHYS_BOTTOM_REAR_Z=44.75, PHYS_BOTTOM_CENTER_Z=44.35;
+const physicsWalls=[
+  {a:{x:PHYS_LEFT_X,z:-3.31},b:{x:34.50,z:-3.31},h:ceilingH,t:PHYS_HIGH_T},
+  {a:{x:PHYS_LEFT_X,z:-3.31},b:{x:PHYS_LEFT_X,z:62.75},h:ceilingH,t:PHYS_HIGH_T},
+  {a:{x:34.50,z:-3.31},b:{x:34.50,z:22.25},h:ceilingH,t:PHYS_HIGH_T},
+  {a:{x:34.50,z:22.25},b:{x:46.44,z:22.25},h:ceilingH,t:PHYS_HIGH_T},
+  {a:{x:34.50,z:22.25},b:{x:34.56,z:28.81},h:PHYS_LOW_H,t:PHYS_LOW_T},
+  {a:{x:34.56,z:28.81},b:{x:37.25,z:31.44},h:PHYS_LOW_H,t:PHYS_LOW_T},
+  {a:{x:37.25,z:31.44},b:{x:46.44,z:31.62},h:PHYS_LOW_H,t:PHYS_LOW_T},
+  {a:{x:PHYS_LEFT_X,z:62.75},b:{x:46.38,z:62.75},h:PHYS_LOW_H,t:PHYS_LOW_T}
+];
+const bottomWallXSegments=[
+  [PHYS_LEFT_X+.21, .84375-2.9375/2],
+  [.84375+2.9375/2, 28.1875-3.25/2],
+  [28.1875+3.25/2, 40.375-2.25/2],
+  [40.375+2.25/2, 46.44]
+];
+for(const seg of bottomWallXSegments) physicsWalls.push({a:{x:seg[0],z:PHYS_BOTTOM_CENTER_Z},b:{x:seg[1],z:PHYS_BOTTOM_CENTER_Z},h:PHYS_LOW_H,t:PHYS_LOW_T});
 
 function updatePitchReadouts(){
   const aim=Number(document.getElementById('aimSlider').value);
@@ -150,18 +192,30 @@ function updatePitchReadouts(){
   document.getElementById('aimReadout').textContent=aimText;
   document.getElementById('speedReadout').textContent=`${speed}%`;
 }
+function updateKickReadouts(){
+  const dir=Number(document.getElementById('kickDirSlider').value);
+  const power=Number(document.getElementById('kickPowerSlider').value);
+  const loft=Number(document.getElementById('kickLoftSlider').value);
+  document.getElementById('kickDirReadout').textContent=Math.abs(dir)<1?'中央':`${dir<0?'左':'右'} ${Math.abs(dir)}°`;
+  document.getElementById('kickPowerReadout').textContent=`${power}%`;
+  document.getElementById('kickLoftReadout').textContent=`${loft}%`;
+}
 function updateGameHud(){
   document.getElementById('strikeCount').textContent=countState.strikes;
   document.getElementById('ballCount').textContent=countState.balls;
   document.getElementById('outCount').textContent=countState.outs;
-  document.getElementById('bounceCount').textContent=pitchBall.bounces;
+  document.getElementById('bounceCount').textContent=pitchBall.phase==='hit'?pitchBall.hitBounces:pitchBall.bounces;
   document.getElementById('pitchCall').textContent=pitchBall.result;
   document.getElementById('pitchReason').textContent=pitchBall.reason;
+  document.getElementById('hitStatus').textContent=(pitchBall.phase==='hit'||pitchBall.lastWasHit)?(pitchBall.passedMinimum?'最低ライン通過':'最低ライン未通過'):'—';
+  document.getElementById('maxZReadout').textContent=(pitchBall.phase==='hit'||pitchBall.lastWasHit)?pitchBall.maxZ.toFixed(1):'—';
 }
 function resetPitchBall(){
   pitchBall.pos=v(pitchGeom.pitcher.x,pitchBall.r,31.70);
   pitchBall.vel=v(0,0,0); pitchBall.active=false; pitchBall.visible=true;
-  pitchBall.bounces=0; pitchBall.age=0; pitchBall.lastZ=pitchBall.pos.z; pitchBall.trail=[];
+  pitchBall.bounces=0; pitchBall.hitBounces=0; pitchBall.age=0; pitchBall.lastZ=pitchBall.pos.z; pitchBall.trail=[];
+  pitchBall.phase='idle'; pitchBall.maxZ=pitchBall.pos.z; pitchBall.passedMinimum=false; pitchBall.wallTouches=0; pitchBall.ceilingTouches=0; pitchBall.lastWasHit=false;
+  const kb=document.getElementById('kickBtn'); if(kb){ kb.disabled=true; kb.classList.remove('active'); }
 }
 function resetCounts(){
   countState.strikes=0; countState.balls=0; countState.outs=0;
@@ -181,8 +235,9 @@ function startPitch(){
   pitchBall.pos=v(pitchGeom.pitcher.x,.55,startZ);
   pitchBall.lastZ=startZ;
   pitchBall.vel=v((targetX-pitchBall.pos.x)/travel,-.8,-speed);
-  pitchBall.active=true; pitchBall.result='PITCH'; pitchBall.reason='投球中…';
+  pitchBall.active=true; pitchBall.phase='pitch'; pitchBall.lastWasHit=false; pitchBall.result='PITCH'; pitchBall.reason='投球中… キック可能範囲でキック！';
   document.getElementById('pitchBtn').disabled=true;
+  document.getElementById('kickBtn').disabled=false;
   updateGameHud();
   if(!pitchAnim){ pitchAnim=true; pitchLastTs=0; requestAnimationFrame(pitchFrame); }
 }
@@ -204,8 +259,9 @@ function finishPitch(call,reason){
       finalCall='WALK'; finalReason=`四球（${reason}）`;
     }
   }
-  pitchBall.result=finalCall; pitchBall.reason=finalReason;
+  pitchBall.phase='idle'; pitchBall.result=finalCall; pitchBall.reason=finalReason;
   document.getElementById('pitchBtn').disabled=false;
+  document.getElementById('kickBtn').disabled=true; document.getElementById('kickBtn').classList.remove('active');
   updateGameHud();
 }
 function ballHitsCroc(){
@@ -217,6 +273,7 @@ function ballHitsCroc(){
   return false;
 }
 function collidePillars(){
+  let hit=false;
   for(const p of physicsPillars){
     const dx=pitchBall.pos.x-p.x, dz=pitchBall.pos.z-p.z;
     const px=p.w/2+pitchBall.r-Math.abs(dx), pz=p.d/2+pitchBall.r-Math.abs(dz);
@@ -228,12 +285,128 @@ function collidePillars(){
         pitchBall.pos.z=p.z+Math.sign(dz||1)*(p.d/2+pitchBall.r+.01);
         pitchBall.vel.z*=-.72;
       }
+      hit=true;
     }
   }
+  return hit;
+}
+function collideWalls(){
+  let hit=false;
+  for(const w of physicsWalls){
+    if(pitchBall.pos.y-pitchBall.r>w.h) continue;
+    const abx=w.b.x-w.a.x, abz=w.b.z-w.a.z;
+    const apx=pitchBall.pos.x-w.a.x, apz=pitchBall.pos.z-w.a.z;
+    const l2=abx*abx+abz*abz || 1;
+    const t=Math.max(0,Math.min(1,(apx*abx+apz*abz)/l2));
+    const qx=w.a.x+abx*t, qz=w.a.z+abz*t;
+    let dx=pitchBall.pos.x-qx, dz=pitchBall.pos.z-qz;
+    let d=Math.hypot(dx,dz);
+    const minD=pitchBall.r+w.t/2;
+    if(d<minD){
+      if(d<1e-5){ dx=-abz; dz=abx; d=Math.hypot(dx,dz)||1; }
+      const nx=dx/d, nz=dz/d;
+      pitchBall.pos.x=qx+nx*(minD+.015);
+      pitchBall.pos.z=qz+nz*(minD+.015);
+      const vn=pitchBall.vel.x*nx+pitchBall.vel.z*nz;
+      if(vn<0){
+        pitchBall.vel.x-=(1.72*vn)*nx;
+        pitchBall.vel.z-=(1.72*vn)*nz;
+      }
+      hit=true;
+    }
+  }
+  return hit;
+}
+function attemptKick(){
+  if(!pitchBall.active || pitchBall.phase!=='pitch') return;
+  const inWindow=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
+  if(!inWindow){
+    pitchBall.reason=`タイミング外（現在Z ${pitchBall.pos.z.toFixed(1)}）`;
+    updateGameHud(); return;
+  }
+  const dirDeg=Number(document.getElementById('kickDirSlider').value);
+  const powerPct=Number(document.getElementById('kickPowerSlider').value);
+  const loftPct=Number(document.getElementById('kickLoftSlider').value);
+  const dir=dirDeg*Math.PI/180;
+  const launch=(4+loftPct*.36)*Math.PI/180;
+  const speed=21*(powerPct/100);
+  const horiz=Math.cos(launch)*speed;
+  pitchBall.vel=v(Math.sin(dir)*horiz,Math.sin(launch)*speed+1.1,Math.cos(dir)*horiz);
+  pitchBall.phase='hit'; pitchBall.lastWasHit=true; pitchBall.age=0; pitchBall.hitBounces=0; pitchBall.maxZ=pitchBall.pos.z;
+  pitchBall.passedMinimum=pitchBall.pos.z>=MIN_HIT_Z; pitchBall.wallTouches=0; pitchBall.ceilingTouches=0;
+  pitchBall.result='KICK'; pitchBall.reason=`${dirDeg===0?'中央':dirDeg<0?'左':'右'}へ ${powerPct}% / 高さ${loftPct}%`;
+  pitchBall.trail=[];
+  document.getElementById('kickBtn').disabled=true; document.getElementById('kickBtn').classList.remove('active');
+  updateGameHud();
+}
+function finishHit(call,reason){
+  if(!pitchBall.active || pitchBall.phase!=='hit') return;
+  pitchBall.active=false; pitchBall.phase='idle';
+  let finalCall=call, finalReason=reason;
+  if(call==='OUT'){
+    countState.strikes=0; countState.balls=0; countState.outs++;
+    if(countState.outs>=3){ countState.outs=0; finalCall='CHANGE'; finalReason='3アウト・攻守交代'; }
+  }else if(call==='IN PLAY'){
+    countState.strikes=0; countState.balls=0;
+  }
+  pitchBall.result=finalCall; pitchBall.reason=finalReason;
+  document.getElementById('pitchBtn').disabled=false;
+  document.getElementById('kickBtn').disabled=true; document.getElementById('kickBtn').classList.remove('active');
+  updateGameHud();
+}
+function updateHit(dt){
+  pitchBall.age+=dt;
+  pitchBall.lastZ=pitchBall.pos.z;
+  pitchBall.vel.y-=PITCH_GRAVITY*dt;
+  pitchBall.pos.x+=pitchBall.vel.x*dt;
+  pitchBall.pos.y+=pitchBall.vel.y*dt;
+  pitchBall.pos.z+=pitchBall.vel.z*dt;
+  pitchBall.maxZ=Math.max(pitchBall.maxZ,pitchBall.pos.z);
+  if(pitchBall.maxZ>=MIN_HIT_Z) pitchBall.passedMinimum=true;
+
+  if(pitchBall.pos.y<=pitchBall.r){
+    pitchBall.pos.y=pitchBall.r;
+    if(pitchBall.vel.y<0){
+      pitchBall.hitBounces++;
+      const bounce=-pitchBall.vel.y*.46;
+      pitchBall.vel.y=bounce>.95?bounce:0;
+      pitchBall.vel.x*=.86; pitchBall.vel.z*=.86;
+    }
+  }
+  if(pitchBall.pos.y+pitchBall.r>=ceilingH){
+    pitchBall.pos.y=ceilingH-pitchBall.r;
+    pitchBall.vel.y=-Math.abs(pitchBall.vel.y)*.68;
+    pitchBall.ceilingTouches++;
+  }
+  if(collidePillars()) pitchBall.wallTouches++;
+  if(collideWalls()) pitchBall.wallTouches++;
+
+  // Rolling friction once vertical motion is almost gone.
+  if(pitchBall.pos.y<=pitchBall.r+.01 && Math.abs(pitchBall.vel.y)<.15){
+    const drag=Math.exp(-1.35*dt); pitchBall.vel.x*=drag; pitchBall.vel.z*=drag;
+  }
+
+  pitchBall.trail.push({x:pitchBall.pos.x,y:pitchBall.pos.y,z:pitchBall.pos.z});
+  if(pitchBall.trail.length>60) pitchBall.trail.shift();
+
+  // Leaving the mapped arena is a foul in this prototype.
+  if(!pointInPoly(pitchBall.pos.x,pitchBall.pos.z) && pitchBall.age>.18){
+    finishHit('FOUL',`場外 / 最大Z ${pitchBall.maxZ.toFixed(1)}`); return;
+  }
+
+  const horizSpeed=Math.hypot(pitchBall.vel.x,pitchBall.vel.z);
+  const settled=pitchBall.age>1.0 && pitchBall.pos.y<=pitchBall.r+.02 && Math.abs(pitchBall.vel.y)<.18 && horizSpeed<.72;
+  if(settled || pitchBall.age>9){
+    if(!pitchBall.passedMinimum) finishHit('OUT',`最低到達ライン未達（最大Z ${pitchBall.maxZ.toFixed(1)}）`);
+    else finishHit('IN PLAY',`最低ライン通過 / 壁・柱${pitchBall.wallTouches}回 / 天井${pitchBall.ceilingTouches}回`);
+    return;
+  }
+  updateGameHud();
 }
 function updatePitch(dt){
   if(!pitchBall.active) return;
   dt=Math.min(dt,.025);
+  if(pitchBall.phase==='hit'){ updateHit(dt); return; }
   pitchBall.age+=dt;
   pitchBall.lastZ=pitchBall.pos.z;
   pitchBall.vel.y-=PITCH_GRAVITY*dt;
@@ -257,6 +430,11 @@ function updatePitch(dt){
 
   pitchBall.trail.push({x:pitchBall.pos.x,y:pitchBall.pos.y,z:pitchBall.pos.z});
   if(pitchBall.trail.length>34) pitchBall.trail.shift();
+
+  const kickNow=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
+  const kickBtn=document.getElementById('kickBtn');
+  kickBtn.classList.toggle('active',kickNow);
+  if(kickNow) pitchBall.reason='KICK NOW！ ボールがキック可能範囲';
 
   if(ballHitsCroc()){
     finishPitch('BALL',`クロックス接触 / ${pitchBall.bounces}バウンド`);
@@ -620,6 +798,14 @@ function buildScene(){
     label(v(20,lowH+.35,bottomLowCenter),'低い壁 / 2BH境界',{size:10,bg:'#111c',color:'#fff',bold:true});
   }
 
+  // ---- KICKER (prototype) ----
+  // Chibi-style placeholder positioned behind the Crocs/strike line.
+  box(KICKER.x,1.05,KICKER.z,.95,1.55,.72,'#2f6fa1','#245777','kicker-body');
+  box(KICKER.x-.27,.35,KICKER.z-.02,.30,.70,.34,'#20252a','#171b1e','kicker-leg');
+  box(KICKER.x+.27,.35,KICKER.z-.02,.30,.70,.34,'#20252a','#171b1e','kicker-leg');
+  box(KICKER.x,2.17,KICKER.z,.94,.92,.90,'#d7a77f','#b98564','kicker-head');
+  if(showCoords) label(v(KICKER.x,2.9,KICKER.z),'KICKER',{size:9,bg:'#174365dd',color:'#fff',bold:true});
+
   // ---- PHYSICAL BASES ----
   const HOME={x:4.20,z:.65};
   const FIRST={x:1.20,z:31.85};
@@ -850,15 +1036,20 @@ document.getElementById('coords').onclick=()=>{
 };
 document.getElementById('reset').onclick=()=>setCameraView(currentView);
 document.getElementById('pitchBtn').onclick=startPitch;
+document.getElementById('kickBtn').onclick=attemptKick;
 document.getElementById('countReset').onclick=resetCounts;
 document.getElementById('aimSlider').addEventListener('input',updatePitchReadouts);
 document.getElementById('speedSlider').addEventListener('input',updatePitchReadouts);
+document.getElementById('kickDirSlider').addEventListener('input',updateKickReadouts);
+document.getElementById('kickPowerSlider').addEventListener('input',updateKickReadouts);
+document.getElementById('kickLoftSlider').addEventListener('input',updateKickReadouts);
 document.querySelectorAll('.preset').forEach(btn=>btn.addEventListener('click',()=>{
   document.getElementById('aimSlider').value=btn.dataset.aim; updatePitchReadouts();
 }));
 window.addEventListener('resize',resize);
 
 updatePitchReadouts();
+updateKickReadouts();
 updateGameHud();
 buildScene();
 setCameraView('top');
