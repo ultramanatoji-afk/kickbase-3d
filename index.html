@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v0.9.2</title>
+<title>KICK BASE 3D — Arena v0.9.3</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -29,7 +29,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — photo-aligned full correction rebuild v0.9.2</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — photo-aligned targeted photo correction v0.9.3</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -38,7 +38,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 0.9.2</b><br>Batter-left opening side corrected • drain bases matched
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 0.9.3</b><br>A/C wall aligned • floor edge corrected • photo drain design
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -198,17 +198,36 @@ function plantCluster(cx,cz,s=1){
   }
 }
 function roundDrain(cx,cz,r=.62){
-  const N=30, outer=[], inner=[];
+  // Photo reference: flush dark metal drain with concentric curved slots.
+  const N=36, outer=[], inner=[];
   for(let i=0;i<N;i++){
     const a=Math.PI*2*i/N;
     outer.push(v(cx+Math.cos(a)*r,.046,cz+Math.sin(a)*r));
-    inner.push(v(cx+Math.cos(a)*r*.78,.052,cz+Math.sin(a)*r*.78));
+    inner.push(v(cx+Math.cos(a)*r*.86,.052,cz+Math.sin(a)*r*.86));
   }
-  face(outer,'#25292b','#111417',1,'home-drain-ring');
-  face(inner,'#3b4144','#15191b',1,'home-drain');
-  for(let i=0;i<12;i++){
-    const a=Math.PI*2*i/12;
-    line(v(cx+Math.cos(a)*r*.18,.058,cz+Math.sin(a)*r*.18), v(cx+Math.cos(a)*r*.63,.058,cz+Math.sin(a)*r*.63), '#14181a',1.55,.95);
+  face(outer,'#2b2e2f','#111315',1,'drain-rim');
+  face(inner,'#45494a','#1b1e20',1,'drain-plate');
+  // segmented concentric slot rings like the real drain cover
+  const rings=[.20,.34,.48,.64];
+  for(let ri=0;ri<rings.length;ri++){
+    const rr=r*rings[ri];
+    const gap=(ri%2)*Math.PI/4;
+    for(let q=0;q<4;q++){
+      const a0=gap+q*Math.PI/2+.18;
+      const a1=gap+q*Math.PI/2+Math.PI/2-.18;
+      const steps=7;
+      for(let j=0;j<steps;j++){
+        const aa=a0+(a1-a0)*j/steps, bb=a0+(a1-a0)*(j+1)/steps;
+        line(v(cx+Math.cos(aa)*rr,.060,cz+Math.sin(aa)*rr),
+             v(cx+Math.cos(bb)*rr,.060,cz+Math.sin(bb)*rr),'#141718',2.0,.98);
+      }
+    }
+  }
+  // short connecting slots toward the center
+  for(let q=0;q<4;q++){
+    const a=q*Math.PI/2+Math.PI/4;
+    line(v(cx+Math.cos(a)*r*.08,.061,cz+Math.sin(a)*r*.08),
+         v(cx+Math.cos(a)*r*.17,.061,cz+Math.sin(a)*r*.17),'#141718',1.8,.98);
   }
 }
 function firstBasePad(cx,cz){
@@ -251,12 +270,13 @@ function buildScene(){
     '柱E（下右）':{w:2.18,d:2.30}
   };
   const dA=dims[pA.name], dB=dims[pB.name], dC=dims[pC.name], dD=dims[pD.name], dE=dims[pE.name];
-  const leftWallX=(poly[0].x+poly[6].x)/2;
+  const leftWallX=((pA.x-dA.w/2)+(pC.x-dC.w/2))/2;  // wall runs directly into A/C column faces
 
   // ---- FLOOR ----
+  const floorLeftX=leftWallX+wallT/2;
   const tilePoly=[
-    {x:poly[0].x,z:poly[0].z}, {x:poly[1].x,z:poly[1].z}, {x:poly[2].x,z:poly[2].z},
-    {x:poly[3].x,z:poly[3].z}, {x:poly[4].x,z:poly[4].z}, {x:poly[4].x,z:tileEndZ-.34}, {x:poly[6].x,z:tileEndZ-.34}
+    {x:floorLeftX,z:poly[0].z}, {x:poly[1].x,z:poly[1].z}, {x:poly[2].x,z:poly[2].z},
+    {x:poly[3].x,z:poly[3].z}, {x:poly[4].x,z:poly[4].z}, {x:poly[4].x,z:tileEndZ-.34}, {x:floorLeftX,z:tileEndZ-.34}
   ];
   face(tilePoly.map(p=>v(p.x,0,p.z)), colors.tile, colors.grout, 1, 'tile-floor');
   let minX=Math.floor(Math.min(...tilePoly.map(p=>p.x))), maxX=Math.ceil(Math.max(...tilePoly.map(p=>p.x)));
@@ -275,7 +295,7 @@ function buildScene(){
   face([v(20.2,.024,38.0),v(40.4,.024,38.0),v(40.4,.024,42.0),v(20.2,.024,42.0)],'#d08a5a',null,.09,'floor-glow');
 
   // ---- 2BH GRASS + HR PLANT ZONE ----
-  const grassX0=poly[6].x+.25, grassX1=poly[4].x-.25;
+  const grassX0=floorLeftX, grassX1=poly[4].x-.25;
   const grassZ0=tileEndZ+.42, grassZ1=poly[5].z-.30;
   grassRect(grassX0,grassZ0,grassX1,grassZ1);
   const hrB=geom.hr_zone_B_labelled_HOMERUN_provisional;
@@ -292,21 +312,9 @@ function buildScene(){
 
   // ---- WALLS ----
   wallAlong(poly[0],poly[1],wallH,wallT,true);        // home wall
-
-  // キッカーから見て左側（実座標では右側）は、写真どおりフルハイト壁ではなく
-  // 低い腰壁＋開口の連続。植物・芝生が見える外側に開く。
-  const openSideH=2.35, openSideT=.55;
-  wallAlong(poly[1],poly[2],openSideH,openSideT,true);
-  wallAlong(poly[2],poly[3],openSideH,openSideT,true);
-  wallAlong(poly[3],poly[4],openSideH,openSideT,true);
-
-  // 開口側の外周緑地（写真ベースの簡易再現）
-  face([v(34.9,.02,29.0),v(46.1,.02,31.9),v(46.1,.02,44.2),v(36.5,.02,44.2)], '#7ca06a', '#5f7f50', 1, 'side-garden');
-  for(const [x,z,sc] of [[38.3,34.0,.92],[41.2,35.8,1.00],[44.2,36.2,.95],[40.0,39.8,1.05],[43.6,41.0,.9]]) plantCluster(x,z,sc);
-
-  // 右手前のプランター列を実景寄りに強調
-  planterBox(38.9,54.2,5.2,2.5);
-  planterBox(30.9,36.5,6.2,2.3);
+  wallAlong(poly[1],poly[2],wallH,wallT,true);        // upper-right walls remain
+  wallAlong(poly[2],poly[3],wallH,wallT,true);
+  wallAlong(poly[3],poly[4],wallH,wallT,true);
 
   // Left side is not open: restore waist wall + fence, segmented around attached columns A/C.
   const leftSegments=[
@@ -317,17 +325,7 @@ function buildScene(){
   for(const [z0,z1] of leftSegments){
     if(z1>z0) wallAlong({x:leftWallX,z:z0},{x:leftWallX,z:z1},wallH,wallT,false);
   }
-  // Make A and C visibly merge into the left wall via short return walls.
-  const attachWall=(p,d)=>{
-    const faceX=p.x-d.w/2;
-    const span=Math.max(.25, faceX-leftWallX);
-    box(leftWallX+span/2,1.68,p.z,span,3.35,1.05,colors.cream,colors.creamSide,'wall-attach');
-    for(let y=3.35;y<ceilingH;y+=1.05){
-      line(v(leftWallX,y,p.z-.52),v(faceX,y+1.0,p.z+.52),colors.net,.38,.48);
-      line(v(leftWallX,y,p.z+.52),v(faceX,y+1.0,p.z-.52),colors.net,.38,.48);
-    }
-  };
-  attachWall(pA,dA); attachWall(pC,dC);
+  // A/C are directly embedded in this wall line; no artificial connector blocks.
 
   // ---- PILLARS ----
   for(const p of pillars){
@@ -340,7 +338,7 @@ function buildScene(){
   // ---- LOW WALL ----
   const lowZ=tileEndZ, lowH=2.55, lowD=.84;
   const segs=[
-    [poly[6].x+.15,pC.x-dC.w/2],
+    [floorLeftX,pC.x-dC.w/2],
     [pC.x+dC.w/2,pD.x-dD.w/2],
     [pD.x+dD.w/2,pE.x-dE.w/2],
     [pE.x+dE.w/2,poly[4].x-.15]
@@ -349,7 +347,7 @@ function buildScene(){
     if(x1>x0) box((x0+x1)/2,lowH/2,lowZ,x1-x0,lowH,lowD,colors.cream,colors.creamSide,'low-wall');
   }
   for(const [p,d] of [[pC,dC],[pD,dD],[pE,dE]]) box(p.x,lowH/2,lowZ,d.w+.16,lowH,lowD+.02,colors.cream,colors.creamSide,'low-wall-joint');
-  if(showCoords) label(v((poly[6].x+poly[4].x)/2,lowH+.35,lowZ),'低い壁 / 2BH境界',{size:11,bg:'#111c',color:'#fff',bold:true});
+  if(showCoords) label(v((floorLeftX+poly[4].x)/2,lowH+.35,lowZ),'低い壁 / 2BH境界',{size:11,bg:'#111c',color:'#fff',bold:true});
 
   // ---- BASEBOARDS ----
   const baseSegments=[
@@ -373,8 +371,8 @@ function buildScene(){
   }
 
   // ---- PHYSICAL BASES ----
-  const HOME={x:1.75,z:1.05};
-  const FIRST={x:-1.35,z:34.5};
+  const HOME={x:4.20,z:.65};
+  const FIRST={x:1.20,z:31.85};
   roundDrain(HOME.x,HOME.z,.62);
   roundDrain(FIRST.x,FIRST.z,.62);
   if(showCoords){
@@ -401,15 +399,8 @@ function buildScene(){
   box(3.0,3.0,-2.92,2.00,5.70,.05,'#7d8587','#666e70','door-sheen');
 
   // ---- OPEN SIDE / PLANTER ----
-  // 球形ライト（プランター脇）
-  const lampX=31.5,lampZ=34.8;
-  box(lampX,2.15,lampZ,.18,4.3,.18,'#242424','#1d1d1d','lamp-post');
-  const lampPts=[]; for(let i=0;i<22;i++){ const a=Math.PI*2*i/22; lampPts.push(v(lampX+Math.cos(a)*.62,4.95,lampZ+Math.sin(a)*.62)); }
-  face(lampPts,'#f3f1e7','#d7d2c2',1,'lamp-globe');
-  if(showCoords){
-    label(v(38.9,3.5,54.2),'造作プランター',{size:9,bg:'#111c',color:'#fff'});
-    label(v(30.9,3.2,36.5),'開口側プランター',{size:9,bg:'#111c',color:'#fff'});
-  }
+  planterBox(38.9,54.2,5.2,2.5);
+  if(showCoords) label(v(38.9,3.5,54.2),'造作プランター',{size:9,bg:'#111c',color:'#fff'});
 
   // ---- ROOF / CEILING ----
   if(showRoof){
