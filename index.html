@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.2.1</title>
+<title>KICK BASE 3D — Arena v1.3.0</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -45,7 +45,8 @@
                background:#101317e8; border:1px solid #353c43; border-radius:11px; padding:8px 10px 9px; pointer-events:none; }
   #timingLabel { text-align:center; font-size:12px; font-weight:800; letter-spacing:.05em; margin-bottom:5px; }
   #timingTrack { position:relative; height:13px; border-radius:8px; background:#30363b; overflow:visible; border:1px solid #515a61; }
-  #timingZone { position:absolute; top:0; bottom:0; background:#4eaf63; border-radius:7px; opacity:.88; }
+  #timingZone { position:absolute; top:0; bottom:0; background:#4eaf63; border-radius:7px; opacity:.72; }
+  #timingPerfect { position:absolute; top:1px; bottom:1px; background:#88f29a; border-radius:6px; box-shadow:0 0 7px #7dff91aa; }
   #timingMarker { position:absolute; top:50%; width:16px; height:16px; border-radius:50%; background:#ffd166; border:2px solid #fff7da;
                   transform:translate(-50%,-50%); box-shadow:0 0 0 2px #0007; left:0%; }
   #timingHint { text-align:center; margin-top:5px; font-size:10px; color:#adb7be; }
@@ -61,7 +62,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — kicking prototype v1.2.1</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — batting alignment prototype v1.3.0</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -70,7 +71,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.2.0</b><br>Kicking prototype • wider views + timing guide
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.2.3</b><br>Kicking prototype • easier contact timing
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -79,8 +80,8 @@
   </div>
   <div id="timingHud">
     <div id="timingLabel">投球待ち</div>
-    <div id="timingTrack"><div id="timingZone"></div><div id="timingMarker"></div></div>
-    <div id="timingHint">緑のゾーンに入ったらキック</div>
+    <div id="timingTrack"><div id="timingZone"></div><div id="timingPerfect"></div><div id="timingMarker"></div></div>
+    <div id="timingHint">緑ならキック可能／明るい中央はPERFECT</div>
   </div>
   <div id="kickFlash">KICK!</div>
   <div id="gamehud">
@@ -96,7 +97,6 @@
   <button data-view="pitcher">投手</button>
   <button data-view="hr">HR側</button>
   <button id="roof">天井 OFF</button>
-  <button id="coords" class="active">座標表示 ON</button>
   <button id="reset">視点リセット</button>
   <div id="pitchPanel">
     <button id="pitchBtn">投球</button>
@@ -111,14 +111,10 @@
   </div>
   <div id="kickPanel">
     <button id="kickBtn" disabled>キック！</button>
-    <label>方向 <input id="kickDirSlider" type="range" min="-55" max="55" step="1" value="0"></label>
-    <span id="kickDirReadout" class="readout">中央</span>
-    <label>強さ <input id="kickPowerSlider" type="range" min="60" max="150" step="5" value="100"></label>
-    <span id="kickPowerReadout" class="readout">100%</span>
-    <label>高さ <input id="kickLoftSlider" type="range" min="0" max="100" step="5" value="25"></label>
-    <span id="kickLoftReadout" class="readout">25%</span>
+    <label>打者位置 <input id="batterPosSlider" type="range" min="-5" max="5" step="0.1" value="0"></label>
+    <span id="batterPosReadout" class="readout">中央</span>
   </div>
-  <div id="note">投球 → タイミングゲージのマーカーが緑に入ったら「キック！」　／　方向・強さ・高さを調整　／　ドラッグ：回転</div>
+  <div id="note">投球中に打者を左右へ合わせる → 緑のタイミングでキック　／　打球方向・角度・威力は当たり方から自動決定</div>
 </div>
 </div>
 <script>
@@ -144,7 +140,7 @@ const colors = {
   blue:'#335b83'
 };
 
-let showRoof = false, showCoords = true;
+let showRoof = false, showCoords = false;
 let faces=[], lines=[], labels=[];
 let camera = {pos:{x:22,y:65,z:24}, target:{x:22,y:0,z:28}, fov:43};
 let currentView='top';
@@ -180,9 +176,13 @@ const countState={strikes:0,balls:0,outs:0};
 let pitchAnim=false, pitchLastTs=0;
 const PITCH_GRAVITY=24.0;
 const MIN_HIT_Z=geom.nearest_pillar_line_provisional_z;
-const KICK_WINDOW={zMin:4.0,zMax:7.4,yMax:2.6};
+const KICK_WINDOW={zMin:3.0,zMax:10.5,yMax:3.2};
+const PERFECT_WINDOW={zMin:5.2,zMax:8.2,yMax:2.8};
 const TIMING_TRACK={zStart:14.0,zEnd:3.2};
 const KICKER={x:(strike.left[0]+strike.right[0])/2,z:3.65};
+const BATTER_CENTER=(strike.left[0]+strike.right[0])/2;
+const BATTER_X_RANGE=5.0;
+const CONTACT_X_TOL=1.25;
 
 // Physics wall segments. Heights mirror the current v1.0.6 arena geometry.
 const PHYS_LEFT_X=-0.5625;
@@ -213,13 +213,11 @@ function updatePitchReadouts(){
   document.getElementById('aimReadout').textContent=aimText;
   document.getElementById('speedReadout').textContent=`${speed}%`;
 }
-function updateKickReadouts(){
-  const dir=Number(document.getElementById('kickDirSlider').value);
-  const power=Number(document.getElementById('kickPowerSlider').value);
-  const loft=Number(document.getElementById('kickLoftSlider').value);
-  document.getElementById('kickDirReadout').textContent=Math.abs(dir)<1?'中央':`${dir<0?'左':'右'} ${Math.abs(dir)}°`;
-  document.getElementById('kickPowerReadout').textContent=`${power}%`;
-  document.getElementById('kickLoftReadout').textContent=`${loft}%`;
+function updateBatterPosition(){
+  const off=Number(document.getElementById('batterPosSlider').value);
+  KICKER.x=BATTER_CENTER+off;
+  document.getElementById('batterPosReadout').textContent=Math.abs(off)<.05?'中央':`${off<0?'左':'右'} ${Math.abs(off).toFixed(1)}t`;
+  buildScene(); render();
 }
 function updateTimingHud(){
   const hud=document.getElementById('timingHud');
@@ -227,27 +225,48 @@ function updateTimingHud(){
   const hint=document.getElementById('timingHint');
   const marker=document.getElementById('timingMarker');
   const zone=document.getElementById('timingZone');
+  const perfect=document.getElementById('timingPerfect');
   const flash=document.getElementById('kickFlash');
   const kb=document.getElementById('kickBtn');
   const span=TIMING_TRACK.zStart-TIMING_TRACK.zEnd;
   const zToPct=z=>Math.max(0,Math.min(1,(TIMING_TRACK.zStart-z)/span))*100;
   const zoneLeft=zToPct(KICK_WINDOW.zMax), zoneRight=zToPct(KICK_WINDOW.zMin);
   zone.style.left=`${zoneLeft}%`; zone.style.width=`${zoneRight-zoneLeft}%`;
+  const perfectLeft=zToPct(PERFECT_WINDOW.zMax), perfectRight=zToPct(PERFECT_WINDOW.zMin);
+  perfect.style.left=`${perfectLeft}%`; perfect.style.width=`${perfectRight-perfectLeft}%`;
 
   if(pitchBall.phase==='pitch' && pitchBall.active){
     const pct=zToPct(pitchBall.pos.z); marker.style.left=`${pct}%`;
-    const ready=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
-    hud.classList.toggle('ready',ready); flash.classList.toggle('show',ready);
-    if(kb) kb.disabled=!ready;
-    if(ready){ label.textContent='KICK NOW!'; hint.textContent='今キック！'; }
-    else if(pitchBall.pos.z>KICK_WINDOW.zMax){
+    const timingReady=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
+    const perfectNow=pitchBall.pos.z>=PERFECT_WINDOW.zMin && pitchBall.pos.z<=PERFECT_WINDOW.zMax && pitchBall.pos.y<=PERFECT_WINDOW.yMax;
+    const xError=pitchBall.pos.x-KICKER.x;
+    const aligned=Math.abs(xError)<=CONTACT_X_TOL;
+    const fullyReady=timingReady && aligned;
+    hud.classList.toggle('ready',fullyReady);
+    flash.classList.toggle('show',fullyReady);
+    if(kb) kb.disabled=!timingReady;
+
+    if(fullyReady && perfectNow){
+      label.textContent='PERFECT!'; hint.textContent='横位置・タイミングともOK'; flash.textContent='PERFECT!';
+    }else if(fullyReady){
+      label.textContent='KICK OK'; hint.textContent='今なら当たる'; flash.textContent='KICK!';
+    }else if(timingReady){
+      label.textContent='横位置を合わせる';
+      const move=xError>0?'右':'左';
+      hint.textContent=`打者を${move}へ ${Math.abs(xError).toFixed(1)} タイル`;
+      flash.textContent='ALIGN';
+    }else if(pitchBall.pos.z>KICK_WINDOW.zMax){
       label.textContent='ボール接近中';
-      hint.textContent=`あと ${(pitchBall.pos.z-KICK_WINDOW.zMax).toFixed(1)} タイル`;
-    } else { label.textContent='タイミング終了'; hint.textContent='次の投球へ'; }
+      const xErrorNow=pitchBall.pos.x-KICKER.x;
+      const move=Math.abs(xErrorNow)<=CONTACT_X_TOL?'位置OK':`打者を${xErrorNow>0?'右':'左'}へ ${Math.abs(xErrorNow).toFixed(1)}t`;
+      hint.textContent=`${move} ／ あと ${(pitchBall.pos.z-KICK_WINDOW.zMax).toFixed(1)}t`;
+    }else{
+      label.textContent='タイミング終了'; hint.textContent='次の投球へ';
+    }
   }else{
     hud.classList.remove('ready'); flash.classList.remove('show');
     if(pitchBall.phase==='hit' || pitchBall.lastWasHit){ marker.style.left='100%'; label.textContent='KICKED'; hint.textContent='打球を追跡中'; }
-    else { marker.style.left='0%'; label.textContent='投球待ち'; hint.textContent='緑のゾーンに入ったらキック'; }
+    else { marker.style.left='0%'; label.textContent='投球待ち'; hint.textContent='まず左右位置を合わせ、緑でキック'; }
   }
 }
 function updateGameHud(){
@@ -331,10 +350,10 @@ function collidePillars(){
     if(px>0 && pz>0 && pitchBall.pos.y-pitchBall.r<ceilingH){
       if(px<pz){
         pitchBall.pos.x=p.x+Math.sign(dx||1)*(p.w/2+pitchBall.r+.01);
-        pitchBall.vel.x*=-.72;
+        pitchBall.vel.x*=-.82;
       }else{
         pitchBall.pos.z=p.z+Math.sign(dz||1)*(p.d/2+pitchBall.r+.01);
-        pitchBall.vel.z*=-.72;
+        pitchBall.vel.z*=-.82;
       }
       hit=true;
     }
@@ -360,8 +379,8 @@ function collideWalls(){
       pitchBall.pos.z=qz+nz*(minD+.015);
       const vn=pitchBall.vel.x*nx+pitchBall.vel.z*nz;
       if(vn<0){
-        pitchBall.vel.x-=(1.72*vn)*nx;
-        pitchBall.vel.z-=(1.72*vn)*nz;
+        pitchBall.vel.x-=(1.82*vn)*nx;
+        pitchBall.vel.z-=(1.82*vn)*nz;
       }
       hit=true;
     }
@@ -375,17 +394,40 @@ function attemptKick(){
     pitchBall.reason=`タイミング外（現在Z ${pitchBall.pos.z.toFixed(1)}）`;
     updateGameHud(); return;
   }
-  const dirDeg=Number(document.getElementById('kickDirSlider').value);
-  const powerPct=Number(document.getElementById('kickPowerSlider').value);
-  const loftPct=Number(document.getElementById('kickLoftSlider').value);
+
+  const xError=pitchBall.pos.x-KICKER.x;
+  if(Math.abs(xError)>CONTACT_X_TOL){
+    finishPitch('STRIKE',`空振り / 横ズレ ${Math.abs(xError).toFixed(1)}タイル`);
+    return;
+  }
+
+  const perfectCenter=(PERFECT_WINDOW.zMin+PERFECT_WINDOW.zMax)/2;
+  const halfTiming=(KICK_WINDOW.zMax-KICK_WINDOW.zMin)/2;
+  const timingOffset=(pitchBall.pos.z-perfectCenter)/halfTiming; // + = early, - = late
+  const timingAbs=Math.min(1,Math.abs(timingOffset));
+  const xAbs=Math.min(1,Math.abs(xError)/CONTACT_X_TOL);
+  const timingQuality=1-timingAbs;
+  const xQuality=1-xAbs;
+  const quality=Math.max(0,Math.min(1,.62*timingQuality+.38*xQuality));
+  const perfectNow=pitchBall.pos.z>=PERFECT_WINDOW.zMin && pitchBall.pos.z<=PERFECT_WINDOW.zMax && Math.abs(xError)<=CONTACT_X_TOL*.45;
+  const timingText=perfectNow?'PERFECT':'CONTACT';
+
+  // No manual direction/loft/power: contact geometry determines all three.
+  // Early contact pulls left, late contact sends right; horizontal misalignment adds a smaller correction.
+  const dirDeg=Math.max(-52,Math.min(52,-timingOffset*42 + xError*7));
+  // Clean contact = low line drive; poorer contact = more pop/loft.
+  const launchDeg=8 + (1-quality)*18 + Math.min(4,Math.abs(xError)*2.5);
+  const speed=23 + quality*10 + (perfectNow?2.0:0);
   const dir=dirDeg*Math.PI/180;
-  const launch=(4+loftPct*.36)*Math.PI/180;
-  const speed=21*(powerPct/100);
+  const launch=launchDeg*Math.PI/180;
   const horiz=Math.cos(launch)*speed;
-  pitchBall.vel=v(Math.sin(dir)*horiz,Math.sin(launch)*speed+1.1,Math.cos(dir)*horiz);
+  pitchBall.vel=v(Math.sin(dir)*horiz,Math.sin(launch)*speed+1.0,Math.cos(dir)*horiz);
   pitchBall.phase='hit'; pitchBall.lastWasHit=true; pitchBall.age=0; pitchBall.hitBounces=0; pitchBall.maxZ=pitchBall.pos.z;
   pitchBall.passedMinimum=pitchBall.pos.z>=MIN_HIT_Z; pitchBall.wallTouches=0; pitchBall.ceilingTouches=0;
-  pitchBall.result='KICK'; pitchBall.reason=`${dirDeg===0?'中央':dirDeg<0?'左':'右'}へ ${powerPct}% / 高さ${loftPct}%`;
+  pitchBall.result=timingText;
+  const dirText=Math.abs(dirDeg)<8?'中央':dirDeg<0?'引っ張り':'逆方向';
+  const trajText=launchDeg<12?'ライナー':launchDeg<20?'中弾道':'高め';
+  pitchBall.reason=`${timingText} / ${dirText} / ${trajText} / 接触精度 ${Math.round(quality*100)}%`;
   pitchBall.trail=[];
   document.getElementById('kickBtn').disabled=true; document.getElementById('kickBtn').classList.remove('active');
   updateGameHud();
@@ -419,14 +461,14 @@ function updateHit(dt){
     pitchBall.pos.y=pitchBall.r;
     if(pitchBall.vel.y<0){
       pitchBall.hitBounces++;
-      const bounce=-pitchBall.vel.y*.46;
-      pitchBall.vel.y=bounce>.95?bounce:0;
-      pitchBall.vel.x*=.86; pitchBall.vel.z*=.86;
+      const bounce=-pitchBall.vel.y*.52;
+      pitchBall.vel.y=bounce>.80?bounce:0;
+      pitchBall.vel.x*=.92; pitchBall.vel.z*=.92;
     }
   }
   if(pitchBall.pos.y+pitchBall.r>=ceilingH){
     pitchBall.pos.y=ceilingH-pitchBall.r;
-    pitchBall.vel.y=-Math.abs(pitchBall.vel.y)*.68;
+    pitchBall.vel.y=-Math.abs(pitchBall.vel.y)*.78;
     pitchBall.ceilingTouches++;
   }
   if(collidePillars()) pitchBall.wallTouches++;
@@ -434,7 +476,7 @@ function updateHit(dt){
 
   // Rolling friction once vertical motion is almost gone.
   if(pitchBall.pos.y<=pitchBall.r+.01 && Math.abs(pitchBall.vel.y)<.15){
-    const drag=Math.exp(-1.35*dt); pitchBall.vel.x*=drag; pitchBall.vel.z*=drag;
+    const drag=Math.exp(-0.55*dt); pitchBall.vel.x*=drag; pitchBall.vel.z*=drag;
   }
 
   pitchBall.trail.push({x:pitchBall.pos.x,y:pitchBall.pos.y,z:pitchBall.pos.z});
@@ -486,7 +528,7 @@ function updatePitch(dt){
   const kickBtn=document.getElementById('kickBtn');
   kickBtn.classList.toggle('active',kickNow);
   kickBtn.disabled=!kickNow;
-  if(kickNow) pitchBall.reason='KICK NOW！ タイミングゲージが緑';
+  if(kickNow) pitchBall.reason='KICK OK！ 緑の間は蹴れる';
 
   if(ballHitsCroc()){
     finishPitch('BALL',`クロックス接触 / ${pitchBall.bounces}バウンド`);
@@ -828,7 +870,6 @@ function buildScene(){
     const d=dims[p.name];
     box(p.x,.16,p.z,d.w+.40,.32,d.d+.40,'#bbb4aa','#9d978e','pillar-base');
     box(p.x,ceilingH/2,p.z,d.w,ceilingH,d.d,colors.cream,colors.creamSide,'pillar');
-    if(showCoords) label(v(p.x,ceilingH+.52,p.z),p.name.replace(/柱/g,'柱 '),{size:10,bg:'#111c',color:'#fff',bold:true});
   }
 
   // ---- BASEBOARDS ON HIGH WALLS ----
@@ -842,13 +883,7 @@ function buildScene(){
   // ---- STRIKE ZONE / CROCS ----
   const sx0=strike.left[0], sx1=strike.right[0], sz=strike.left[1];
   addCroc(sx0-.48,sz,'L'); addCroc(sx1+.48,sz,'R');
-  if(showCoords){
-    line(v(sx0,.055,sz),v(sx1,.055,sz),'#efe6c9',1.1,.85,[5,4]);
-    label(v((sx0+sx1)/2,.08,sz-1.05),'CROCS間 = 10 TILES',{size:10,bg:'#fffddd',color:'#111',bold:true});
-    label(v(poly[1].x-.7,6.8,transitionZ-2.0),'高い壁 → 低い壁',{size:9,bg:'#111c',color:'#fff'});
-    label(v(40.6,1.0,27.4),'植栽（フィールド外）',{size:9,bg:'#25451fcc',color:'#fff'});
-    label(v(20,lowH+.35,bottomLowCenter),'低い壁 / 2BH境界',{size:10,bg:'#111c',color:'#fff',bold:true});
-  }
+  // Debug scene labels removed for gameplay clarity.
 
   // ---- KICKER (prototype) ----
   // Chibi-style placeholder positioned behind the Crocs/strike line.
@@ -856,29 +891,16 @@ function buildScene(){
   box(KICKER.x-.27,.35,KICKER.z-.02,.30,.70,.34,'#20252a','#171b1e','kicker-leg');
   box(KICKER.x+.27,.35,KICKER.z-.02,.30,.70,.34,'#20252a','#171b1e','kicker-leg');
   box(KICKER.x,2.17,KICKER.z,.94,.92,.90,'#d7a77f','#b98564','kicker-head');
-  if(showCoords) label(v(KICKER.x,2.9,KICKER.z),'KICKER',{size:9,bg:'#174365dd',color:'#fff',bold:true});
 
   // ---- PHYSICAL BASES ----
   const HOME={x:4.20,z:.65};
   const FIRST={x:1.20,z:31.85};
   roundDrain(HOME.x,HOME.z,.62);
   roundDrain(FIRST.x,FIRST.z,.62);
-  if(showCoords){
-    label(v(HOME.x,.16,HOME.z-1.05),'HOME = 丸型金属排水口',{size:10,bg:'#111c',color:'#fff',bold:true});
-    label(v(FIRST.x,.16,FIRST.z-1.0),'1塁 = 丸型金属排水口',{size:10,bg:'#111c',color:'#fff',bold:true});
-    label(v(26.85,.15,22.70),'3塁 = 壁タッチ',{size:9,bg:'#111c',color:'#fff'});
-    label(v(28.28,.15,43.32),'2塁 = 壁タッチ',{size:9,bg:'#111c',color:'#fff'});
-    label(v((grassX0+grassX1)/2,.10,49.3),'2ベースエリア（芝生）',{size:11,bg:'#25451fdd',color:'#fff',bold:true});
-    label(v((grassX0+grassX1)/2,4.8,57.2),'ホームランゾーン（植栽 約150cm）',{size:11,bg:'#1d3b1bdd',color:'#fff',bold:true});
-  }
 
   // Minimum hit distance line.
   const nz=geom.nearest_pillar_line_provisional_z;
   line(v(-1.2,.05,nz),v(33.5,.05,nz),'#d44646',1.4,.85,[7,5]);
-  if(showCoords) label(v(16,.1,nz+.9),'最低到達ライン Z≈17.7',{size:10,bg:'#8c2525dd',color:'#fff',bold:true});
-
-  const objs=geom.objects.filter(o=>o.type==='fielder');
-  for(const o of objs) if(showCoords) label(v(o.tile_x,.12,o.tile_z),o.name,{size:12,bg:'#111c',color:'#fff',bold:true});
 
   // ---- HOME WALL DETAILS ----
   const strikeCenter=(sx0+sx1)/2;
@@ -901,13 +923,6 @@ function buildScene(){
       const N=18, pts=[]; for(let i=0;i<N;i++){ const a=Math.PI*2*i/N; pts.push(v(x+Math.cos(a)*.45,ceilingH+.035,z+Math.sin(a)*.45)); }
       face(pts,'#efe7d6','#d0c5b1',1,'ceiling-light');
     }
-  }
-
-  if(showCoords){
-    line(v(0,.12,0),v(7,.12,0),'#d13e3e',2,1);
-    line(v(0,.12,0),v(0,.12,7),'#2d71c7',2,1);
-    label(v(7.5,.12,0),'X+ 右',{size:10,bg:'#fffddd',color:'#111',bold:true});
-    label(v(0,.12,7.7),'Z+ HR',{size:10,bg:'#fffddd',color:'#111',bold:true});
   }
 }
 function setCameraView(name){
@@ -1092,26 +1107,20 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
 document.getElementById('roof').onclick=()=>{
   showRoof=!showRoof; document.getElementById('roof').textContent=`天井 ${showRoof?'ON':'OFF'}`; buildScene(); render();
 };
-document.getElementById('coords').onclick=()=>{
-  showCoords=!showCoords; const b=document.getElementById('coords'); b.classList.toggle('active',showCoords); b.textContent=`座標表示 ${showCoords?'ON':'OFF'}`;
-  buildScene(); render();
-};
 document.getElementById('reset').onclick=()=>setCameraView(currentView);
 document.getElementById('pitchBtn').onclick=startPitch;
 document.getElementById('kickBtn').onclick=attemptKick;
 document.getElementById('countReset').onclick=resetCounts;
 document.getElementById('aimSlider').addEventListener('input',updatePitchReadouts);
 document.getElementById('speedSlider').addEventListener('input',updatePitchReadouts);
-document.getElementById('kickDirSlider').addEventListener('input',updateKickReadouts);
-document.getElementById('kickPowerSlider').addEventListener('input',updateKickReadouts);
-document.getElementById('kickLoftSlider').addEventListener('input',updateKickReadouts);
+document.getElementById('batterPosSlider').addEventListener('input',updateBatterPosition);
 document.querySelectorAll('.preset').forEach(btn=>btn.addEventListener('click',()=>{
   document.getElementById('aimSlider').value=btn.dataset.aim; updatePitchReadouts();
 }));
 window.addEventListener('resize',resize);
 
 updatePitchReadouts();
-updateKickReadouts();
+updateBatterPosition();
 updateGameHud();
 buildScene();
 setCameraView('top');
