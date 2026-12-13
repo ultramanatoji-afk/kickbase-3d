@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v0.9.1</title>
+<title>KICK BASE 3D — Arena v0.9.2</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -29,7 +29,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — photo-aligned full correction rebuild v0.9.1</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — photo-aligned full correction rebuild v0.9.2</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -38,7 +38,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 0.9.1</b><br>Left wall restored • right side open • plants ≈150cm
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 0.9.2</b><br>Batter-left opening side corrected • drain bases matched
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -292,9 +292,21 @@ function buildScene(){
 
   // ---- WALLS ----
   wallAlong(poly[0],poly[1],wallH,wallT,true);        // home wall
-  wallAlong(poly[1],poly[2],wallH,wallT,true);        // upper-right walls remain
-  wallAlong(poly[2],poly[3],wallH,wallT,true);
-  wallAlong(poly[3],poly[4],wallH,wallT,true);
+
+  // キッカーから見て左側（実座標では右側）は、写真どおりフルハイト壁ではなく
+  // 低い腰壁＋開口の連続。植物・芝生が見える外側に開く。
+  const openSideH=2.35, openSideT=.55;
+  wallAlong(poly[1],poly[2],openSideH,openSideT,true);
+  wallAlong(poly[2],poly[3],openSideH,openSideT,true);
+  wallAlong(poly[3],poly[4],openSideH,openSideT,true);
+
+  // 開口側の外周緑地（写真ベースの簡易再現）
+  face([v(34.9,.02,29.0),v(46.1,.02,31.9),v(46.1,.02,44.2),v(36.5,.02,44.2)], '#7ca06a', '#5f7f50', 1, 'side-garden');
+  for(const [x,z,sc] of [[38.3,34.0,.92],[41.2,35.8,1.00],[44.2,36.2,.95],[40.0,39.8,1.05],[43.6,41.0,.9]]) plantCluster(x,z,sc);
+
+  // 右手前のプランター列を実景寄りに強調
+  planterBox(38.9,54.2,5.2,2.5);
+  planterBox(30.9,36.5,6.2,2.3);
 
   // Left side is not open: restore waist wall + fence, segmented around attached columns A/C.
   const leftSegments=[
@@ -389,8 +401,15 @@ function buildScene(){
   box(3.0,3.0,-2.92,2.00,5.70,.05,'#7d8587','#666e70','door-sheen');
 
   // ---- OPEN SIDE / PLANTER ----
-  planterBox(38.9,54.2,5.2,2.5);
-  if(showCoords) label(v(38.9,3.5,54.2),'造作プランター',{size:9,bg:'#111c',color:'#fff'});
+  // 球形ライト（プランター脇）
+  const lampX=31.5,lampZ=34.8;
+  box(lampX,2.15,lampZ,.18,4.3,.18,'#242424','#1d1d1d','lamp-post');
+  const lampPts=[]; for(let i=0;i<22;i++){ const a=Math.PI*2*i/22; lampPts.push(v(lampX+Math.cos(a)*.62,4.95,lampZ+Math.sin(a)*.62)); }
+  face(lampPts,'#f3f1e7','#d7d2c2',1,'lamp-globe');
+  if(showCoords){
+    label(v(38.9,3.5,54.2),'造作プランター',{size:9,bg:'#111c',color:'#fff'});
+    label(v(30.9,3.2,36.5),'開口側プランター',{size:9,bg:'#111c',color:'#fff'});
+  }
 
   // ---- ROOF / CEILING ----
   if(showRoof){
