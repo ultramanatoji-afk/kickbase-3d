@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.3.3</title>
+<title>KICK BASE 3D — Arena v1.3.6</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -67,7 +67,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.3</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.6</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -76,7 +76,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.3</b><br>One-hand batting • leg timing animation
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.6</b><br>One-hand batting • polished full-body kick
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -122,7 +122,7 @@
     </div>
     <div id="padLift">通常キック</div>
   </div>
-  <div id="note">片手操作：左右に合わせる → 足が振り出されるタイミングで離す　／　上フリックでさらに打ち上げ</div>
+  <div id="note">片手操作：左右に合わせる → RELEASEで離す → タメ→加速→接触→振り抜き　／　上フリックで打ち上げ</div>
 </div>
 </div>
 <script>
@@ -186,7 +186,11 @@ const PITCH_GRAVITY=24.0;
 
 // Visual kick animation. During an incoming pitch the kicking leg automatically
 // winds up and swings through the contact window so timing can be read visually.
-let kickVisual={active:false,start:0,duration:310};
+let kickVisual={
+  active:false,start:0,duration:460,contactT:.38,startSwing:-.55,
+  contactX:16, contactZ:5.5, impactUntil:0
+};
+let pendingKick=null;
 const MIN_HIT_Z=geom.nearest_pillar_line_provisional_z;
 const KICK_WINDOW={zMin:3.0,zMax:10.5,yMax:3.2};
 const PERFECT_WINDOW={zMin:5.2,zMax:8.2,yMax:2.8};
@@ -258,9 +262,9 @@ function updateTimingHud(){
     if(kb) kb.disabled=!timingReady;
 
     if(fullyReady && perfectNow){
-      label.textContent='PERFECT!'; hint.textContent='横位置・タイミングともOK'; flash.textContent='PERFECT!';
+      label.textContent='PERFECT!'; hint.textContent='ここで離すとPERFECT狙い'; flash.textContent='RELEASE!';
     }else if(fullyReady){
-      label.textContent='KICK OK'; hint.textContent='今なら当たる'; flash.textContent='KICK!';
+      label.textContent='KICK OK'; hint.textContent='ここで離す → 足がボールへ'; flash.textContent='RELEASE!';
     }else if(timingReady){
       label.textContent='横位置を合わせる';
       const move=xError>0?'右':'左';
@@ -292,6 +296,7 @@ function updateGameHud(){
   updateTimingHud();
 }
 function resetPitchBall(){
+  pendingKick=null; kickVisual.active=false;
   pitchBall.pos=v(pitchGeom.pitcher.x,pitchBall.r,31.70);
   pitchBall.vel=v(0,0,0); pitchBall.active=false; pitchBall.visible=true;
   pitchBall.bounces=0; pitchBall.hitBounces=0; pitchBall.age=0; pitchBall.lastZ=pitchBall.pos.z; pitchBall.trail=[];
@@ -324,6 +329,7 @@ function startPitch(){
 }
 function finishPitch(call,reason){
   if(!pitchBall.active) return;
+  pendingKick=null;
   pitchBall.active=false;
   let finalCall=call, finalReason=reason;
   if(call==='STRIKE'){
@@ -399,12 +405,31 @@ function collideWalls(){
   return hit;
 }
 function attemptKick(liftAmount=0){
+  if(!pitchBall.active || pitchBall.phase!=='pitch' || pendingKick) return;
+
+  // User release starts the physical swing. The ball is NOT hit yet.
+  const center=(PERFECT_WINDOW.zMin+PERFECT_WINDOW.zMax)/2;
+  const span=Math.max(.1,(KICK_WINDOW.zMax-KICK_WINDOW.zMin)/2);
+  const autoSwing=Math.max(-1,Math.min(1,(center-pitchBall.pos.z)/span));
+  kickVisual.active=true;
+  kickVisual.start=performance.now();
+  kickVisual.startSwing=Math.max(-.85,Math.min(.20,autoSwing));
+  const contactDelay=(kickVisual.duration*kickVisual.contactT)/1000;
+  kickVisual.contactX=pitchBall.pos.x + pitchBall.vel.x*contactDelay;
+  kickVisual.contactZ=pitchBall.pos.z + pitchBall.vel.z*contactDelay;
+  pendingKick={liftAmount:Math.max(0,Math.min(1,liftAmount)), resolved:false};
+
+  pitchBall.reason='スイング中… 足が当たる瞬間に判定';
+  updateGameHud();
+}
+
+function resolveKickContact(liftAmount=0){
   if(!pitchBall.active || pitchBall.phase!=='pitch') return;
-  kickVisual.active=true; kickVisual.start=performance.now();
+  kickVisual.impactUntil=performance.now()+120;
   const inWindow=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
   if(!inWindow){
-    pitchBall.reason=`タイミング外（現在Z ${pitchBall.pos.z.toFixed(1)}）`;
-    updateGameHud(); return;
+    finishPitch('STRIKE',`空振り / 足が届く前後にボール通過（Z ${pitchBall.pos.z.toFixed(1)}）`);
+    return;
   }
 
   const xError=pitchBall.pos.x-KICKER.x;
@@ -424,10 +449,8 @@ function attemptKick(liftAmount=0){
   const perfectNow=pitchBall.pos.z>=PERFECT_WINDOW.zMin && pitchBall.pos.z<=PERFECT_WINDOW.zMax && Math.abs(xError)<=CONTACT_X_TOL*.45;
   const timingText=perfectNow?'PERFECT':'CONTACT';
 
-  // No manual direction/loft/power: contact geometry determines all three.
-  // Early contact pulls left, late contact sends right; horizontal misalignment adds a smaller correction.
+  // Direction, launch and power all come from real contact geometry.
   const dirDeg=Math.max(-52,Math.min(52,-timingOffset*42 + xError*7));
-  // Clean contact = low line drive; poorer contact = more pop/loft.
   const launchDeg=20 + (1-quality)*9 + Math.min(4,Math.abs(xError)*2.0) + Math.max(0,Math.min(1,liftAmount))*24;
   const speed=26 + quality*9 + (perfectNow?2.0:0);
   const dir=dirDeg*Math.PI/180;
@@ -441,11 +464,12 @@ function attemptKick(liftAmount=0){
   const trajText=launchDeg<25?'中低弾道':launchDeg<34?'中弾道':launchDeg<43?'高弾道':'超高弾道';
   pitchBall.reason=`${timingText} / ${dirText} / ${trajText} / 接触精度 ${Math.round(quality*100)}%`;
   pitchBall.trail=[];
-  const kb=document.getElementById('kickBtn'); if(kb){ kb.disabled=true; kb.classList.remove('active'); }
   updateGameHud();
 }
+
 function finishHit(call,reason){
   if(!pitchBall.active || pitchBall.phase!=='hit') return;
+  pendingKick=null;
   pitchBall.active=false; pitchBall.phase='idle';
   let finalCall=call, finalReason=reason;
   if(call==='OUT'){
@@ -514,6 +538,17 @@ function updatePitch(dt){
   if(!pitchBall.active) return;
   dt=Math.min(dt,.025);
   if(pitchBall.phase==='hit'){ updateHit(dt); return; }
+
+  if(pendingKick && !pendingKick.resolved && kickVisual.active){
+    const kt=(performance.now()-kickVisual.start)/kickVisual.duration;
+    if(kt>=kickVisual.contactT){
+      pendingKick.resolved=true;
+      const lift=pendingKick.liftAmount;
+      pendingKick=null;
+      resolveKickContact(lift);
+      if(pitchBall.phase==='hit') return;
+    }
+  }
   pitchBall.age+=dt;
   pitchBall.lastZ=pitchBall.pos.z;
   pitchBall.vel.y-=PITCH_GRAVITY*dt;
@@ -896,11 +931,6 @@ function buildScene(){
   addCroc(sx0-.48,sz,'L'); addCroc(sx1+.48,sz,'R');
   // Debug scene labels removed for gameplay clarity.
 
-  // ---- KICKER (prototype) ----
-  // Chibi-style placeholder positioned behind the Crocs/strike line.
-  box(KICKER.x,1.05,KICKER.z,.95,1.55,.72,'#2f6fa1','#245777','kicker-body');
-  box(KICKER.x,2.17,KICKER.z,.94,.92,.90,'#d7a77f','#b98564','kicker-head');
-
   // ---- PHYSICAL BASES ----
   const HOME={x:4.20,z:.65};
   const FIRST={x:1.20,z:31.85};
@@ -1035,63 +1065,258 @@ function drawPitchBall(b,w,h){
   ctx.restore();
 }
 
-function drawKickerLegs(b,w,h){
-  // Two simple articulated legs in world space. The right leg is the kicking leg.
-  const hipY=.92, groundY=.10;
-  const leftHip=v(KICKER.x-.23,hipY,KICKER.z);
-  const leftKnee=v(KICKER.x-.25,.48,KICKER.z+.02);
-  const leftFoot=v(KICKER.x-.27,groundY,KICKER.z+.10);
+function drawKickerCharacter(b,w,h){
+  const now=performance.now();
+  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+  const smooth=t=>{ t=clamp(t); return t*t*(3-2*t); };
+  const easeOut=t=>1-Math.pow(1-clamp(t),3);
 
-  let swing=0; // -1 = wound back, 0 = neutral, +1 = follow-through
-  if(pitchBall.active && pitchBall.phase==='pitch'){
-    const center=(PERFECT_WINDOW.zMin+PERFECT_WINDOW.zMax)/2;
-    const span=Math.max(.1,(KICK_WINDOW.zMax-KICK_WINDOW.zMin)/2);
-    const phase=Math.max(-1,Math.min(1,(center-pitchBall.pos.z)/span));
-    // Ball far away -> leg winds back. Through PERFECT -> foot swings forward.
-    swing=phase;
-  }
+  let actionT=0, inAction=false;
   if(kickVisual.active){
-    const t=(performance.now()-kickVisual.start)/kickVisual.duration;
-    if(t>=1){ kickVisual.active=false; }
-    else {
-      // Fast forward swing, then settle.
-      swing=t<.48 ? (-.75 + (t/.48)*1.75) : (1.0-(t-.48)/.52*.55);
+    inAction=true;
+    actionT=clamp((now-kickVisual.start)/kickVisual.duration);
+    if(actionT>=1) kickVisual.active=false;
+  }
+
+  // Incoming-ball preparation. The body quietly loads before release.
+  let approach=0;
+  if(pitchBall.active && pitchBall.phase==='pitch' && !inAction){
+    const far=13.0, near=6.6;
+    approach=clamp((far-pitchBall.pos.z)/(far-near));
+  }
+
+  // Explicit animation phases:
+  // 0-.18 load, .18-contactT accelerate, contactT-.72 follow-through, .72-1 recovery.
+  let load=approach*.70;
+  let drive=0, follow=0, recover=0;
+  if(inAction){
+    if(actionT<.18){
+      load=.70 + smooth(actionT/.18)*.30;
+    }else if(actionT<kickVisual.contactT){
+      load=1;
+      drive=smooth((actionT-.18)/(kickVisual.contactT-.18));
+    }else if(actionT<.72){
+      drive=1;
+      follow=easeOut((actionT-kickVisual.contactT)/(.72-kickVisual.contactT));
+    }else{
+      drive=1;
+      follow=1;
+      recover=smooth((actionT-.72)/.28);
     }
   }
 
-  const rightHip=v(KICKER.x+.23,hipY,KICKER.z);
-  const kneeZ=KICKER.z-.12 + swing*.45;
-  const footZ=KICKER.z-.28 + swing*1.15;
-  const rightKnee=v(KICKER.x+.27,.53,kneeZ);
-  const rightFoot=v(KICKER.x+.30,groundY,footZ);
+  // Center of mass: settle over the support leg, rotate through contact, recover.
+  const bodyDrop=.12*load - .045*follow + .10*recover;
+  const pelvisX=KICKER.x-.12*load + .13*follow - .10*recover;
+  const pelvisZ=KICKER.z-.08*load + .22*drive + .18*follow - .28*recover;
+  const chestX=KICKER.x+.04*load - .08*follow + .05*recover;
+  const chestZ=KICKER.z-.14*load + .28*drive + .18*follow - .32*recover;
 
+  const pelvis=v(pelvisX,1.00-bodyDrop,pelvisZ);
+  const chest=v(chestX,1.72-bodyDrop*.78,chestZ);
+  const head=v(chest.x-.03*follow,2.34-bodyDrop*.60,chest.z+.07*follow-.04*recover);
+
+  // Supporting leg: visibly planted throughout the strike.
+  const lHip=v(pelvis.x-.25,pelvis.y,pelvis.z);
+  const lFoot=v(KICKER.x-.43,.10,KICKER.z+.24);
+  const lKnee=v(
+    KICKER.x-.38-.05*load+.06*recover,
+    .56-.11*load+.09*recover,
+    KICKER.z+.08-.06*follow
+  );
+
+  // Kicking leg.
+  const rHip=v(pelvis.x+.25,pelvis.y,pelvis.z);
+  let rKnee, rFoot;
+
+  if(inAction){
+    if(actionT<.18){
+      // Coil: heel comes up and knee folds behind the body.
+      const u=smooth(actionT/.18);
+      rKnee=v(KICKER.x+.35,.61+.17*u,KICKER.z-.20-.48*u);
+      rFoot=v(KICKER.x+.38,.12+.15*u,KICKER.z-.38-.86*u);
+    }else if(actionT<=kickVisual.contactT){
+      // Whip: thigh starts first, lower leg catches up late.
+      const u=clamp((actionT-.18)/(kickVisual.contactT-.18));
+      const thigh=smooth(u);
+      const shin=smooth(clamp((u-.22)/.78));
+      const targetX=KICKER.x + clamp(kickVisual.contactX-KICKER.x,-.62,.62);
+      const targetZ=kickVisual.contactZ;
+
+      rKnee=v(
+        KICKER.x+.34 + (targetX-KICKER.x)*thigh*.42,
+        .77 - .13*thigh,
+        KICKER.z-.68 + (targetZ-(KICKER.z-.68))*thigh*.64
+      );
+      rFoot=v(
+        KICKER.x+.38 + (targetX-(KICKER.x+.38))*shin,
+        .24 - .12*shin + Math.sin(shin*Math.PI)*.07,
+        KICKER.z-1.24 + (targetZ-(KICKER.z-1.24))*shin
+      );
+    }else if(actionT<.72){
+      // Follow-through: foot passes the ball and crosses slightly in front of the body.
+      const u=easeOut((actionT-kickVisual.contactT)/(.72-kickVisual.contactT));
+      const contactX=KICKER.x + clamp(kickVisual.contactX-KICKER.x,-.62,.62);
+      const contactZ=kickVisual.contactZ;
+      rKnee=v(
+        contactX-.05*u,
+        .64+.33*Math.sin(u*Math.PI),
+        contactZ+.10+1.00*u
+      );
+      rFoot=v(
+        contactX-.24*u,
+        .12+.62*Math.sin(u*Math.PI*.90),
+        contactZ+.18+1.75*u-.42*u*u
+      );
+    }else{
+      // Recovery: place the kicking foot back down and square the body.
+      const u=smooth((actionT-.72)/.28);
+      const startX=KICKER.x-.18, startZ=KICKER.z+1.50;
+      rKnee=v(
+        startX*(1-u)+(KICKER.x+.33)*u,
+        (.72)*(1-u)+.58*u,
+        startZ*(1-u)+(KICKER.z-.06)*u
+      );
+      rFoot=v(
+        (KICKER.x-.28)*(1-u)+(KICKER.x+.38)*u,
+        (.36)*(1-u)+.10*u,
+        (KICKER.z+1.62)*(1-u)+(KICKER.z-.24)*u
+      );
+    }
+  }else{
+    // Idle / approach pose with visible preparation.
+    rKnee=v(
+      KICKER.x+.31,
+      .58+.15*load,
+      KICKER.z-.08-.42*load
+    );
+    rFoot=v(
+      KICKER.x+.35,
+      .10+.11*load,
+      KICKER.z-.28-.72*load
+    );
+  }
+
+  // Shoulder/arm counter-swing makes the kick read as a whole-body action.
+  const twist=-.28*load + .48*drive + .30*follow - .38*recover;
+  const lShoulder=v(chest.x-.47,1.84-bodyDrop*.70,chest.z-.18*twist);
+  const rShoulder=v(chest.x+.47,1.84-bodyDrop*.70,chest.z+.18*twist);
+
+  const lElbow=v(
+    lShoulder.x-.26-.12*drive,
+    1.47-bodyDrop*.65+.10*follow,
+    lShoulder.z+.30*load+.22*follow
+  );
+  const rElbow=v(
+    rShoulder.x+.28+.10*load,
+    1.47-bodyDrop*.65-.06*follow,
+    rShoulder.z-.34*drive-.32*follow
+  );
+  const lHand=v(lElbow.x-.17,1.23-bodyDrop*.55,lElbow.z+.18*follow);
+  const rHand=v(rElbow.x+.17,1.23-bodyDrop*.55,rElbow.z-.22*follow);
+
+  const P=p=>project(p,b,w,h);
   const seg=(a,c,width,color)=>{
-    const A=project(a,b,w,h), C=project(c,b,w,h);
-    if(!A||!C) return;
-    ctx.save();
-    ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(C.x,C.y); ctx.stroke();
-    ctx.restore();
+    const A=P(a), C=P(c); if(!A||!C) return;
+    ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(C.x,C.y); ctx.stroke(); ctx.restore();
+  };
+  const joint=(p,rad,fill,stroke=null)=>{
+    const q=P(p); if(!q) return;
+    ctx.save(); ctx.fillStyle=fill;
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.2;}
+    ctx.beginPath(); ctx.arc(q.x,q.y,rad,0,Math.PI*2); ctx.fill();
+    if(stroke)ctx.stroke(); ctx.restore();
   };
 
-  // Support leg.
-  seg(leftHip,leftKnee,8,'#20252a');
-  seg(leftKnee,leftFoot,8,'#20252a');
-
-  // Kicking leg: brighter during valid timing window.
   const ready=pitchBall.active && pitchBall.phase==='pitch' &&
-    pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax;
-  const legColor=ready?'#75c7ff':'#20252a';
-  seg(rightHip,rightKnee,9,legColor);
-  seg(rightKnee,rightFoot,9,legColor);
+    pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax &&
+    Math.abs(pitchBall.pos.x-KICKER.x)<=CONTACT_X_TOL;
 
-  // Foot/shoe marker makes the impact point easy to see.
-  const F=project(rightFoot,b,w,h);
-  if(F){
+  // Shadow stretches slightly during follow-through.
+  const sh=P(v(KICKER.x-.04*follow,.02,KICKER.z+.09+.18*follow));
+  if(sh){
+    ctx.save(); ctx.globalAlpha=.20; ctx.fillStyle='#111';
+    ctx.beginPath(); ctx.ellipse(sh.x,sh.y,22+8*follow,7-1.5*follow,0,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
+
+  // Back arm.
+  seg(rShoulder,rElbow,7,'#d6a27d'); seg(rElbow,rHand,6,'#d6a27d'); joint(rHand,4,'#d6a27d');
+
+  // Support leg + planted shoe.
+  seg(lHip,lKnee,11,'#1f2529'); seg(lKnee,lFoot,11,'#1f2529');
+  joint(lKnee,5,'#2b3135');
+  const LF=P(lFoot);
+  if(LF){
+    ctx.save();ctx.fillStyle='#30373b';ctx.strokeStyle='#101417';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.ellipse(LF.x+2,LF.y,9,4.2,-.08,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+  }
+
+  // Torso with simple jersey/shorts silhouette.
+  const C=P(chest), Pel=P(pelvis);
+  if(C&&Pel){
     ctx.save();
-    ctx.fillStyle=ready?'#b9ecff':'#343b40';
-    ctx.strokeStyle='#101417'; ctx.lineWidth=1.5;
-    ctx.beginPath(); ctx.ellipse(F.x,F.y,8,4,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#2f6fa1';ctx.strokeStyle='#1f4e70';ctx.lineWidth=1.4;
+    ctx.beginPath();
+    ctx.moveTo(C.x-23,C.y-5); ctx.lineTo(C.x+23,C.y-5);
+    ctx.lineTo(Pel.x+19,Pel.y+8); ctx.lineTo(Pel.x-19,Pel.y+8);
+    ctx.closePath();ctx.fill();ctx.stroke();
+
+    // Shirt center stripe to make torso rotation easier to perceive.
+    ctx.strokeStyle='#77b6df';ctx.globalAlpha=.65;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(C.x,C.y-2);ctx.lineTo(Pel.x,Pel.y+6);ctx.stroke();
+
+    ctx.globalAlpha=1;ctx.fillStyle='#202a31';
+    ctx.beginPath();ctx.roundRect(Pel.x-19,Pel.y+4,38,13,4);ctx.fill();
+    ctx.restore();
+  }
+
+  // Front arm.
+  seg(lShoulder,lElbow,7,'#d6a27d'); seg(lElbow,lHand,6,'#d6a27d'); joint(lHand,4,'#d6a27d');
+
+  // Kicking leg and shoe.
+  const kickColor=ready?'#75c7ff':'#20252a';
+  seg(rHip,rKnee,12,kickColor); seg(rKnee,rFoot,12,kickColor); joint(rKnee,5.5,ready?'#82d8ff':'#2b3135');
+  const RF=P(rFoot);
+  if(RF){
+    ctx.save();ctx.fillStyle=ready?'#b9ecff':'#343b40';ctx.strokeStyle='#101417';ctx.lineWidth=1.5;
+    const shoeRot=inAction && actionT>kickVisual.contactT ? -.28 : .02;
+    ctx.beginPath();ctx.ellipse(RF.x+3,RF.y,10,4.5,shoeRot,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+  }
+
+  // Head and hair.
+  const H=P(head);
+  if(H){
+    ctx.save();
+    ctx.fillStyle='#d7a77f';ctx.strokeStyle='#9f765d';ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.arc(H.x,H.y,18,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#2d2521';
+    ctx.beginPath();ctx.arc(H.x,H.y-5,17,Math.PI,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#24282a';
+    ctx.beginPath();ctx.arc(H.x-5,H.y+1,1.6,0,Math.PI*2);ctx.arc(H.x+5,H.y+1,1.6,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+
+  // Motion ghost around the shoe during acceleration/follow-through.
+  if(inAction && actionT>.18 && actionT<.72 && RF){
+    ctx.save();ctx.globalAlpha=.18;ctx.strokeStyle='#8fdfff';ctx.lineWidth=3.5;ctx.lineCap='round';
+    const radius=18+18*follow;
+    ctx.beginPath();ctx.arc(RF.x-8,RF.y+1,radius,-2.35,-.28);ctx.stroke();ctx.restore();
+  }
+
+  // Impact flash and compression ring.
+  if(now<kickVisual.impactUntil && RF){
+    const k=clamp((kickVisual.impactUntil-now)/120);
+    ctx.save();ctx.globalAlpha=k;
+    ctx.strokeStyle='#fff3a6';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(RF.x,RF.y,10+(1-k)*16,0,Math.PI*2);ctx.stroke();
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      ctx.beginPath();
+      ctx.moveTo(RF.x+Math.cos(a)*11,RF.y+Math.sin(a)*11);
+      ctx.lineTo(RF.x+Math.cos(a)*24,RF.y+Math.sin(a)*24);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }
@@ -1129,7 +1354,7 @@ function render(){
   }
 
   drawPitchBall(b,w,h);
-  drawKickerLegs(b,w,h);
+  drawKickerCharacter(b,w,h);
 
   if(showCoords || currentView!=='top'){
     const drawLabels=labels.map(l=>({l,p:project(l.p,b,w,h)})).filter(x=>x.p).sort((a,b)=>b.p.z-a.p.z);
