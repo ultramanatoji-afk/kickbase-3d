@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.3.11</title>
+<title>KICK BASE 3D — Arena v1.3.13</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -67,7 +67,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.11</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.13</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -76,12 +76,12 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.11</b><br>Physical leg contact • unified field cameras
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.13</b><br>Locked gameplay cameras • 3/4 character view
   </div>
   <div id="orientation">
     X＋ → 右<br>
     Z＋ → HR側<br>
-    キッカー視点で左右固定
+    キッカー/投手視点：カメラ完全固定
   </div>
   <div id="timingHud">
     <div id="timingLabel">投球待ち</div>
@@ -122,7 +122,7 @@
     </div>
     <div id="padLift">通常キック</div>
   </div>
-  <div id="note">同一フィールド・同一50°視野　／　キッカー視点はCrocs間10タイルを表示　／　脚に触れれば打球</div>
+  <div id="note">操作画面は3/4固定カメラ　／　全身・靴・Crocs間10タイルを同時表示　／　脚に触れれば打球</div>
 </div>
 </div>
 <script>
@@ -893,6 +893,61 @@ function addCroc(cx,cz,side){
   }
 }
 
+function drawStableCrocs(b,w,h){
+  const drawFace=(pts,fill,stroke='#171a1b',alpha=1,lw=1)=>{
+    const q=pts.map(p=>project(p,b,w,h));
+    if(q.some(p=>!p)) return;
+    ctx.save();
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle=fill;
+    ctx.strokeStyle=stroke;
+    ctx.lineWidth=lw;
+    ctx.beginPath();
+    ctx.moveTo(q[0].x,q[0].y);
+    for(let i=1;i<q.length;i++) ctx.lineTo(q[i].x,q[i].y);
+    ctx.closePath();
+    ctx.fill();
+    if(stroke) ctx.stroke();
+    ctx.restore();
+  };
+
+  // Each Croc is drawn as its own mini 3D object AFTER floor/walls/lines.
+  // This removes it from the arena's average-depth face sort, which caused it
+  // to be painted underneath the large floor polygon from some camera angles.
+  for(const c of pitchGeom.crocs){
+    const cx=c.x, cz=c.z;
+    const x0=cx-.39, x1=cx+.39;
+    const z0=cz-.56, z1=cz+.56;
+    const y0=.035, y1=.37;
+
+    const pts={
+      a:v(x0,y0,z0), b0:v(x1,y0,z0), c0:v(x1,y0,z1), d:v(x0,y0,z1),
+      A:v(x0,y1,z0), B:v(x1,y1,z0), C:v(x1,y1,z1), D:v(x0,y1,z1)
+    };
+
+    // side faces first, then top, so shoe remains readable from low cameras.
+    drawFace([pts.a,pts.b0,pts.B,pts.A],'#202224','#141617',1,1.1);
+    drawFace([pts.b0,pts.c0,pts.C,pts.B],'#1d2022','#141617',1,1.1);
+    drawFace([pts.c0,pts.d,pts.D,pts.C],'#191b1d','#141617',1,1.1);
+    drawFace([pts.d,pts.a,pts.A,pts.D],'#222527','#141617',1,1.1);
+    drawFace([pts.A,pts.B,pts.C,pts.D],colors.croc,'#111315',1,1.3);
+
+    // heel strap
+    const sx0=cx-.32, sx1=cx+.32, sz0=cz-.51, sz1=cz-.29, sy=.425;
+    drawFace([v(sx0,sy,sz0),v(sx1,sy,sz0),v(sx1,sy,sz1),v(sx0,sy,sz1)],colors.croc,'#111315',1,1.1);
+
+    // holes rendered last and always visible on the upper surface.
+    for(const ox of [-.22,0,.22]) for(const oz of [.12,.34]){
+      drawFace([
+        v(cx+ox-.055,.438,cz+oz-.055),
+        v(cx+ox+.055,.438,cz+oz-.055),
+        v(cx+ox+.055,.438,cz+oz+.055),
+        v(cx+ox-.055,.438,cz+oz+.055)
+      ],'#090a0a',null,.95,0);
+    }
+  }
+}
+
 
 function grassRect(x0,z0,x1,z1){
   face([v(x0,.028,z0),v(x1,.028,z0),v(x1,.028,z1),v(x0,.028,z1)],
@@ -1163,13 +1218,19 @@ function setCameraView(name){
     camera.fov=43;
     orbit.target={x:22,y:0,z:28}; orbit.yaw=0; orbit.pitch=1.515; orbit.dist=71;
   } else if(name==='kicker'){
-    // Same field geometry, calmer perspective. Far enough back to see both shoes + Crocs/10-tile zone.
-    camera.fov=50;
-    camera.pos={x:16.1,y:3.15,z:-11.5}; camera.target={x:16.1,y:.82,z:10.5}; syncOrbitFromCamera();
+    // Locked 3/4 rear-left camera:
+    // full body + both shoes remain visible while the character sits off the strike-line center.
+    camera.fov=48;
+    camera.pos={x:12.35,y:3.75,z:-10.9};
+    camera.target={x:16.15,y:.88,z:10.3};
+    syncOrbitFromCamera();
   } else if(name==='pitcher'){
-    // Match kicker-view perspective so the arena does not visually distort between roles.
-    camera.fov=50;
-    camera.pos={x:16.0,y:4.15,z:43.8}; camera.target={x:16.0,y:.90,z:11.5}; syncOrbitFromCamera();
+    // Locked 3/4 rear-right camera:
+    // pitcher design is readable head-to-toe, with the release line and batter still visible.
+    camera.fov=48;
+    camera.pos={x:20.15,y:4.45,z:43.4};
+    camera.target={x:16.05,y:.92,z:11.2};
+    syncOrbitFromCamera();
   } else if(name==='hr'){
     camera.fov=48;
     camera.pos={x:22,y:4.0,z:61}; camera.target={x:18,y:1.3,z:25}; syncOrbitFromCamera();
@@ -1580,7 +1641,7 @@ function render(){
   ctx.fillStyle=grad; ctx.fillRect(0,0,w,h);
 
   const b=cameraBasis();
-  const drawFaces=faces.slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
+  const drawFaces=faces.filter(f=>f.tag!=='croc' && f.tag!=='croc-hole').slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
   for(const f of drawFaces){
     const pp=f.pts.map(p=>project(p,b,w,h));
     if(pp.some(p=>!p)) continue;
@@ -1602,6 +1663,8 @@ function render(){
     ctx.save(); ctx.globalAlpha=L.alpha; ctx.strokeStyle=L.color; ctx.lineWidth=L.width; ctx.setLineDash(L.dash||[]);
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.stroke();ctx.restore();
   }
+
+  drawStableCrocs(b,w,h);
 
   // Camera-only strike guide. It does not alter arena geometry.
   if(currentView==='kicker'){
@@ -1655,12 +1718,17 @@ function render(){
   }
 }
 
+function isGameplayCameraLocked(){
+  return currentView==='kicker' || currentView==='pitcher';
+}
 function rotate(dx,dy){
+  if(isGameplayCameraLocked()) return;
   orbit.yaw -= dx*.008;
   orbit.pitch = Math.max(-.08,Math.min(1.54,orbit.pitch+dy*.006));
   syncCameraFromOrbit(); render();
 }
 function zoom(delta){
+  if(isGameplayCameraLocked()) return;
   orbit.dist=Math.max(5,Math.min(115,orbit.dist*delta));
   syncCameraFromOrbit(); render();
 }
@@ -1710,20 +1778,28 @@ oneHandPad.addEventListener('pointercancel',e=>{
 });
 
 canvas.addEventListener('pointerdown',e=>{
+  if(isGameplayCameraLocked()){ dragging=false; return; }
   dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove',e=>{
-  if(!dragging)return; rotate(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;
+  if(!dragging || isGameplayCameraLocked())return;
+  rotate(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;
 });
 canvas.addEventListener('pointerup',()=>dragging=false);
 canvas.addEventListener('pointercancel',()=>dragging=false);
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.08:.92);},{passive:false});
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(isGameplayCameraLocked()) return;
+  zoom(e.deltaY>0?1.08:.92);
+},{passive:false});
 canvas.addEventListener('touchstart',e=>{
+  if(isGameplayCameraLocked()){ pinchDist=0; return; }
   if(e.touches.length===2){
     pinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
   }
 },{passive:true});
 canvas.addEventListener('touchmove',e=>{
+  if(isGameplayCameraLocked()) return;
   if(e.touches.length===2){
     const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
     if(pinchDist>0) zoom(pinchDist/d);
