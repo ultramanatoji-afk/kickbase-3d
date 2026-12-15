@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.3.8</title>
+<title>KICK BASE 3D — Arena v1.3.10</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -67,7 +67,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.8</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.10</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -76,7 +76,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.8</b><br>Readable kick animation • full legs visible
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.10</b><br>Unified player model • animated pitcher release
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -122,7 +122,7 @@
     </div>
     <div id="padLift">通常キック</div>
   </div>
-  <div id="note">片手操作：左右に合わせる → RELEASEで離す → 膝が先に出て足先で接触　／　両足が常に見える打者カメラ</div>
+  <div id="note">キッカー／ピッチャー共通モデル　／　投球はピッチャーの手元からリリース　／　片手操作は従来通り</div>
 </div>
 </div>
 <script>
@@ -176,7 +176,7 @@ const physicsPillars=[
   {x:40.375,z:43.28125,w:2.25,d:2.9375}
 ];
 const pitchBall={
-  r:.42, pos:v(16.01,.42,31.70), vel:v(0,0,0), active:false, visible:true,
+  r:.42, pos:v(16.01,.42,31.70), vel:v(0,0,0), active:false, visible:false,
   bounces:0, age:0, lastZ:31.70, trail:[], result:'READY', reason:'投球待ち',
   phase:'idle', maxZ:31.70, passedMinimum:false, wallTouches:0, ceilingTouches:0, hitBounces:0, lastWasHit:false,
   pendingCall:null
@@ -190,6 +190,10 @@ const PITCH_GRAVITY=24.0;
 let kickVisual={
   active:false,start:0,duration:390,contactT:.42,startSwing:-.55,
   contactX:16, contactZ:5.5, impactUntil:0
+};
+let pitcherVisual={
+  active:false,start:0,duration:820,releaseT:.56,released:false,
+  targetX:16,speed:14
 };
 let pendingKick=null;
 const MIN_HIT_Z=geom.nearest_pillar_line_provisional_z;
@@ -252,7 +256,12 @@ function updateTimingHud(){
   const perfectLeft=zToPct(PERFECT_WINDOW.zMax), perfectRight=zToPct(PERFECT_WINDOW.zMin);
   perfect.style.left=`${perfectLeft}%`; perfect.style.width=`${perfectRight-perfectLeft}%`;
 
-  if(pitchBall.phase==='pitch' && pitchBall.active){
+  if(pitchBall.phase==='windup' && pitchBall.active){
+    hud.classList.remove('ready'); flash.classList.remove('show');
+    marker.style.left='0%';
+    label.textContent='PITCHER';
+    hint.textContent='投球モーション中…';
+  }else if(pitchBall.phase==='pitch' && pitchBall.active){
     const pct=zToPct(pitchBall.pos.z); marker.style.left=`${pct}%`;
     const timingReady=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
     const perfectNow=pitchBall.pos.z>=PERFECT_WINDOW.zMin && pitchBall.pos.z<=PERFECT_WINDOW.zMax && pitchBall.pos.y<=PERFECT_WINDOW.yMax;
@@ -304,8 +313,9 @@ function updateGameHud(){
 }
 function resetPitchBall(){
   pendingKick=null; kickVisual.active=false;
-  pitchBall.pos=v(pitchGeom.pitcher.x,pitchBall.r,31.70);
-  pitchBall.vel=v(0,0,0); pitchBall.active=false; pitchBall.visible=true;
+  pitcherVisual.active=false; pitcherVisual.released=false;
+  pitchBall.pos=v(pitchGeom.pitcher.x,.78,pitchGeom.pitcher.z);
+  pitchBall.vel=v(0,0,0); pitchBall.active=false; pitchBall.visible=false;
   pitchBall.bounces=0; pitchBall.hitBounces=0; pitchBall.age=0; pitchBall.lastZ=pitchBall.pos.z; pitchBall.trail=[];
   pitchBall.phase='idle'; pitchBall.maxZ=pitchBall.pos.z; pitchBall.passedMinimum=false; pitchBall.wallTouches=0; pitchBall.ceilingTouches=0; pitchBall.lastWasHit=false; pitchBall.pendingCall=null;
   const kb=document.getElementById('kickBtn'); if(kb){ kb.disabled=true; kb.classList.remove('active'); }
@@ -317,22 +327,39 @@ function resetCounts(){
 }
 function startPitch(){
   if(pitchBall.active) return;
+
   const aim=Number(document.getElementById('aimSlider').value);
   const speedPct=Number(document.getElementById('speedSlider').value);
   const center=(pitchGeom.strikeLeft+pitchGeom.strikeRight)/2;
-  const targetX=center+aim;
-  const startZ=31.70;
-  const speed=14.0*(speedPct/100);
-  const travel=Math.max(.7,(startZ-pitchGeom.strikeZ)/speed);
+
   resetPitchBall();
-  pitchBall.pos=v(pitchGeom.pitcher.x,.55,startZ);
-  pitchBall.lastZ=startZ;
-  pitchBall.vel=v((targetX-pitchBall.pos.x)/travel,-.8,-speed);
-  pitchBall.active=true; pitchBall.phase='pitch'; pitchBall.lastWasHit=false; pitchBall.result='PITCH'; pitchBall.reason='投球中… キック可能範囲でキック！';
+
+  pitcherVisual.active=true;
+  pitcherVisual.start=performance.now();
+  pitcherVisual.released=false;
+  pitcherVisual.targetX=center+aim;
+  pitcherVisual.speed=14.0*(speedPct/100);
+
+  const pose=getPitcherPose(0);
+  pitchBall.pos=v(pose.rHand.x,pose.rHand.y,pose.rHand.z);
+  pitchBall.lastZ=pitchBall.pos.z;
+  pitchBall.vel=v(0,0,0);
+  pitchBall.visible=true;
+  pitchBall.active=true;
+  pitchBall.phase='windup';
+  pitchBall.lastWasHit=false;
+  pitchBall.result='PITCH';
+  pitchBall.reason='ピッチャー投球モーション中…';
+
   document.getElementById('pitchBtn').disabled=true;
   const kb=document.getElementById('kickBtn'); if(kb) kb.disabled=true;
   updateGameHud();
-  if(!pitchAnim){ pitchAnim=true; pitchLastTs=0; requestAnimationFrame(pitchFrame); }
+
+  if(!pitchAnim){
+    pitchAnim=true;
+    pitchLastTs=0;
+    requestAnimationFrame(pitchFrame);
+  }
 }
 function finishPitch(call,reason){
   if(!pitchBall.active || pitchBall.phase==='hit' || pitchBall.pendingCall) return;
@@ -352,6 +379,7 @@ function finalizePitchAfterPass(){
   const {call,reason}=pitchBall.pendingCall;
   pitchBall.pendingCall=null;
   pitchBall.active=false;
+  pitchBall.visible=false;
 
   let finalCall=call, finalReason=reason;
   if(call==='STRIKE'){
@@ -568,6 +596,41 @@ function updateHit(dt){
 function updatePitch(dt){
   if(!pitchBall.active) return;
   dt=Math.min(dt,.025);
+
+  if(pitchBall.phase==='windup'){
+    const pt=Math.max(0,Math.min(1,(performance.now()-pitcherVisual.start)/pitcherVisual.duration));
+    const pose=getPitcherPose(pt);
+    pitchBall.pos=v(pose.rHand.x,pose.rHand.y,pose.rHand.z);
+    pitchBall.lastZ=pitchBall.pos.z;
+
+    if(!pitcherVisual.released && pt>=pitcherVisual.releaseT){
+      pitcherVisual.released=true;
+
+      const release=v(pose.rHand.x,pose.rHand.y,pose.rHand.z);
+      const speed=pitcherVisual.speed;
+      const travel=Math.max(.70,(release.z-pitchGeom.strikeZ)/speed);
+
+      pitchBall.pos=release;
+      pitchBall.lastZ=release.z;
+      pitchBall.vel=v(
+        (pitcherVisual.targetX-release.x)/travel,
+        -.8,
+        -speed
+      );
+      pitchBall.bounces=0;
+      pitchBall.age=0;
+      pitchBall.trail=[{x:release.x,y:release.y,z:release.z}];
+      pitchBall.phase='pitch';
+      pitchBall.reason='投球中… キック可能範囲でキック！';
+    }
+
+    updateGameHud();
+    return;
+  }
+
+  if(pitcherVisual.active && performance.now()-pitcherVisual.start>=pitcherVisual.duration){
+    pitcherVisual.active=false;
+  }
 
   if(pitchBall.phase==='hit'){
     updateHit(dt);
@@ -1142,210 +1205,318 @@ function drawPitchBall(b,w,h){
   ctx.restore();
 }
 
-function drawKickerCharacter(b,w,h){
-  const now=performance.now();
-  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
-  const smooth=t=>{ t=clamp(t); return t*t*(3-2*t); };
+const PLAYER_COL={
+  outline:'#171a1d',
+  hair:'#342a25',
+  hairHi:'#4a3a31',
+  skin:'#efb27f',
+  skinShade:'#d99668',
+  shirt:'#f2f2ee',
+  blue:'#315fa8',
+  shorts:'#20252a',
+  sock:'#f5f4ee',
+  shoe:'#315fa8',
+  sole:'#f4f1e8',
+  eye:'#1b1a18'
+};
 
-  let t=0, inAction=false;
-  if(kickVisual.active){
-    inAction=true;
-    t=clamp((now-kickVisual.start)/kickVisual.duration);
-    if(t>=1) kickVisual.active=false;
+function drawApprovedPlayerModel(b,w,h,pose,opts={}){
+  const COL=PLAYER_COL;
+  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+  const lerp3=(a,c,t)=>v(a.x+(c.x-a.x)*t,a.y+(c.y-a.y)*t,a.z+(c.z-a.z)*t);
+  const P=p=>project(p,b,w,h);
+
+  const pPel=P(pose.pelvis), pChest=P(pose.chest);
+  if(!pPel||!pChest) return;
+
+  const pUp=P(v(pose.pelvis.x,pose.pelvis.y+1,pose.pelvis.z));
+  const S=clamp(pUp?Math.abs(pPel.y-pUp.y):42,24,72);
+
+  const capsule=(a,c,width,fill,outline=COL.outline)=>{
+    const A=P(a),C=P(c);if(!A||!C)return;
+    ctx.save();ctx.lineCap='round';
+    ctx.strokeStyle=outline;ctx.lineWidth=width+Math.max(2,S*.055);
+    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();
+    ctx.strokeStyle=fill;ctx.lineWidth=width;
+    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();ctx.restore();
+  };
+  const circle=(p,rad,fill,stroke=COL.outline)=>{
+    const q=P(p);if(!q)return;
+    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=Math.max(1.5,S*.04);
+    ctx.beginPath();ctx.arc(q.x,q.y,rad,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+  };
+  const poly=(pts,fill)=>{
+    const q=pts.map(P);if(q.some(x=>!x))return;
+    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(2,S*.05);ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(q[0].x,q[0].y);
+    for(let i=1;i<q.length;i++)ctx.lineTo(q[i].x,q[i].y);
+    ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  };
+  const shoe=(foot,knee,highlight=false)=>{
+    const F=P(foot),K=P(knee);if(!F||!K)return;
+    const sw=clamp(S*.44,16,30),sh=clamp(S*.19,8,14);
+    const ang=Math.atan2(F.y-K.y,F.x-K.x)+Math.PI/2;
+    ctx.save();ctx.translate(F.x,F.y);ctx.rotate(ang*.24);
+    ctx.fillStyle=COL.outline;ctx.beginPath();ctx.roundRect(-sw*.52,-sh*.62,sw*1.04,sh*1.24,sh*.46);ctx.fill();
+    ctx.fillStyle=highlight?'#3d78c8':COL.shoe;ctx.beginPath();ctx.roundRect(-sw*.48,-sh*.54,sw*.96,sh*.92,sh*.38);ctx.fill();
+    ctx.fillStyle=COL.sole;ctx.beginPath();ctx.roundRect(-sw*.48,sh*.17,sw*.96,sh*.28,sh*.10);ctx.fill();
+    ctx.strokeStyle=COL.sole;ctx.lineWidth=Math.max(2,S*.055);ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-sw*.08,-sh*.35);ctx.lineTo(sw*.04,sh*.05);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(sw*.10,-sh*.35);ctx.lineTo(sw*.22,sh*.02);ctx.stroke();
+    ctx.restore();
+  };
+  const leg=(hip,knee,foot,highlight=false)=>{
+    const sockTop=lerp3(knee,foot,.34);
+    capsule(hip,knee,clamp(S*.22,9,16),COL.skin);
+    capsule(knee,sockTop,clamp(S*.19,8,14),COL.skin);
+    capsule(sockTop,foot,clamp(S*.20,8,15),COL.sock);
+    const b1=lerp3(sockTop,foot,.10),b2=lerp3(sockTop,foot,.20);
+    const b3=lerp3(sockTop,foot,.27),b4=lerp3(sockTop,foot,.35);
+    capsule(b1,b2,clamp(S*.205,9,15),COL.blue,COL.blue);
+    capsule(b3,b4,clamp(S*.205,9,15),COL.blue,COL.blue);
+    shoe(foot,knee,highlight);
+  };
+
+  // Shadow.
+  const sh=P(v(pose.pelvis.x,.02,pose.pelvis.z));
+  if(sh){
+    ctx.save();ctx.globalAlpha=.18;ctx.fillStyle='#111';
+    ctx.beginPath();ctx.ellipse(sh.x,sh.y,S*.56,S*.14,0,0,Math.PI*2);ctx.fill();ctx.restore();
   }
 
-  // Small automatic backswing as the ball approaches.
+  // Rear arm.
+  const backShoulder=pose.rShoulder,backElbow=pose.rElbow,backHand=pose.rHand;
+  const bu=lerp3(backShoulder,backElbow,.30);
+  capsule(backShoulder,bu,clamp(S*.21,9,15),COL.shirt);
+  capsule(bu,backElbow,clamp(S*.16,7,12),COL.skin);
+  capsule(backElbow,backHand,clamp(S*.15,7,11),COL.skin);
+  circle(backHand,clamp(S*.095,4,7),COL.skin);
+  capsule(lerp3(backShoulder,backElbow,.20),lerp3(backShoulder,backElbow,.34),clamp(S*.215,9,15),COL.blue,COL.blue);
+
+  // Rear/support leg.
+  leg(pose.lHip,pose.lKnee,pose.lFoot,false);
+
+  // Shirt.
+  const shL=P(pose.lShoulder),shR=P(pose.rShoulder);
+  const waistL=P(v(pose.pelvis.x-.30,pose.pelvis.y+.04,pose.pelvis.z));
+  const waistR=P(v(pose.pelvis.x+.30,pose.pelvis.y+.04,pose.pelvis.z));
+  if(shL&&shR&&waistL&&waistR){
+    ctx.save();
+    ctx.fillStyle=COL.shirt;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(2,S*.05);ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(shL.x,shL.y);ctx.lineTo(shR.x,shR.y);
+    ctx.lineTo(waistR.x,waistR.y);ctx.lineTo(waistL.x,waistL.y);ctx.closePath();ctx.fill();ctx.stroke();
+    const neck=P(v(pose.chest.x,pose.chest.y+.23,pose.chest.z));
+    if(neck){
+      ctx.strokeStyle=COL.blue;ctx.lineWidth=Math.max(3,S*.075);ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(neck.x,neck.y+S*.02,S*.16,.20*Math.PI,.80*Math.PI);ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Shorts.
+  const shortTopL=v(pose.pelvis.x-.31,pose.pelvis.y+.05,pose.pelvis.z);
+  const shortTopR=v(pose.pelvis.x+.31,pose.pelvis.y+.05,pose.pelvis.z);
+  const shortBL=lerp3(pose.lHip,pose.lKnee,.32);
+  const shortBR=lerp3(pose.rHip,pose.rKnee,.32);
+  poly([shortTopL,shortTopR,shortBR,shortBL],COL.shorts);
+  capsule(lerp3(shortTopL,shortBL,.20),lerp3(shortTopL,shortBL,.84),clamp(S*.055,2.5,4.5),COL.shirt,COL.shirt);
+  capsule(lerp3(shortTopR,shortBR,.20),lerp3(shortTopR,shortBR,.84),clamp(S*.055,2.5,4.5),COL.shirt,COL.shirt);
+
+  // Front arm.
+  const fu=lerp3(pose.lShoulder,pose.lElbow,.30);
+  capsule(pose.lShoulder,fu,clamp(S*.21,9,15),COL.shirt);
+  capsule(fu,pose.lElbow,clamp(S*.16,7,12),COL.skin);
+  capsule(pose.lElbow,pose.lHand,clamp(S*.15,7,11),COL.skin);
+  circle(pose.lHand,clamp(S*.095,4,7),COL.skin);
+  capsule(lerp3(pose.lShoulder,pose.lElbow,.20),lerp3(pose.lShoulder,pose.lElbow,.34),clamp(S*.215,9,15),COL.blue,COL.blue);
+
+  // Front/active leg.
+  leg(pose.rHip,pose.rKnee,pose.rFoot,!!opts.highlightFoot);
+
+  // Head / hair. Same construction for every role and every camera.
+  const H=P(pose.head);
+  if(H){
+    const hr=clamp(S*.34,13,23);
+    ctx.save();
+    ctx.fillStyle=COL.skin;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(1.7,S*.045);
+    ctx.beginPath();ctx.ellipse(H.x-hr*.88,H.y+hr*.05,hr*.18,hr*.28,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.ellipse(H.x+hr*.88,H.y+hr*.05,hr*.18,hr*.28,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.ellipse(H.x,H.y,hr*.90,hr,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+
+    ctx.fillStyle=COL.hair;ctx.lineJoin='round';
+    ctx.beginPath();
+    ctx.moveTo(H.x-hr*.90,H.y-hr*.18);
+    ctx.lineTo(H.x-hr*.74,H.y-hr*.70);
+    ctx.lineTo(H.x-hr*.38,H.y-hr*.58);
+    ctx.lineTo(H.x-hr*.10,H.y-hr*1.02);
+    ctx.lineTo(H.x+hr*.10,H.y-hr*.74);
+    ctx.lineTo(H.x+hr*.42,H.y-hr*.96);
+    ctx.lineTo(H.x+hr*.46,H.y-hr*.62);
+    ctx.lineTo(H.x+hr*.82,H.y-hr*.72);
+    ctx.lineTo(H.x+hr*.70,H.y-hr*.30);
+    ctx.lineTo(H.x+hr*.90,H.y-hr*.12);
+    ctx.lineTo(H.x+hr*.70,H.y+hr*.10);
+    ctx.lineTo(H.x-hr*.68,H.y+hr*.08);
+    ctx.closePath();ctx.fill();ctx.stroke();
+
+    ctx.globalAlpha=.35;ctx.fillStyle=COL.hairHi;
+    ctx.beginPath();ctx.ellipse(H.x-hr*.25,H.y-hr*.55,hr*.28,hr*.13,-.35,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=1;
+
+    // Whether we see the face is determined geometrically, not by camera mode.
+    const frontVisible=(camera.pos.z-pose.pelvis.z)*(opts.facingZ||1)>0;
+    if(frontVisible){
+      ctx.fillStyle=COL.eye;
+      ctx.beginPath();ctx.ellipse(H.x-hr*.23,H.y+hr*.10,hr*.055,hr*.11,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(H.x+hr*.23,H.y+hr*.10,hr*.055,hr*.11,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=COL.skinShade;ctx.lineWidth=Math.max(1,S*.025);ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(H.x-hr*.08,H.y+hr*.38);ctx.lineTo(H.x+hr*.08,H.y+hr*.38);ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  if(opts.impact && pose.rFoot){
+    const F=P(pose.rFoot);
+    if(F){
+      ctx.save();ctx.globalAlpha=opts.impact;ctx.strokeStyle='#ffd45c';ctx.lineWidth=Math.max(2.5,S*.065);
+      ctx.beginPath();ctx.arc(F.x,F.y,S*.16+(1-opts.impact)*S*.18,0,Math.PI*2);ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function getKickerPose(){
+  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+  const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
+  const now=performance.now();
+
+  let t=0,inAction=false;
+  if(kickVisual.active){
+    inAction=true;t=clamp((now-kickVisual.start)/kickVisual.duration);
+    if(t>=1)kickVisual.active=false;
+  }
+
   let approach=0;
-  if(pitchBall.active && pitchBall.phase==='pitch' && !inAction){
+  if(pitchBall.active&&pitchBall.phase==='pitch'&&!inAction){
     approach=clamp((13.0-pitchBall.pos.z)/6.5);
   }
 
-  // Four clear poses: stance -> backswing -> impact -> follow-through.
-  let back=approach*.55, drive=0, follow=0, recover=0;
+  let back=approach*.55,follow=0;
   if(inAction){
-    if(t<.18){
-      back=.55 + smooth(t/.18)*.45;
-    }else if(t<kickVisual.contactT){
-      back=1;
-      drive=smooth((t-.18)/(kickVisual.contactT-.18));
-    }else if(t<.75){
-      back=1;
-      drive=1;
-      follow=smooth((t-kickVisual.contactT)/(.75-kickVisual.contactT));
-    }else{
-      recover=smooth((t-.75)/.25);
-      back=1-recover;
-      drive=1-recover;
-      follow=1-recover;
-    }
+    if(t<.18)back=.55+smooth(t/.18)*.45;
+    else if(t<kickVisual.contactT)back=1;
+    else if(t<.75){back=1;follow=smooth((t-kickVisual.contactT)/(.75-kickVisual.contactT));}
+    else{const r=smooth((t-.75)/.25);back=1-r;follow=1-r;}
   }
 
-  // Upper body stays readable instead of twisting excessively.
   const bodyDrop=.055*back;
   const pelvis=v(KICKER.x-.05*back+.05*follow,1.02-bodyDrop,KICKER.z+.03*follow);
-  const chest=v(KICKER.x+.02*back-.05*follow,1.73-bodyDrop*.55,KICKER.z-.05*back+.09*follow);
-  const head=v(chest.x,2.31-bodyDrop*.35,chest.z-.02*back);
+  const chest=v(KICKER.x+.02*back-.05*follow,1.67-bodyDrop*.55,KICKER.z-.05*back+.09*follow);
+  const head=v(chest.x,2.24-bodyDrop*.35,chest.z-.02*back);
 
-  // Support leg: always planted and clearly separated from the kicking leg.
-  const lHip=v(pelvis.x-.27,pelvis.y,pelvis.z);
-  const lKnee=v(KICKER.x-.38,.56-.08*back,KICKER.z+.06);
-  const lFoot=v(KICKER.x-.46,.10,KICKER.z+.30);
+  const lHip=v(pelvis.x-.28,pelvis.y,pelvis.z);
+  const lKnee=v(KICKER.x-.39,.57-.08*back,KICKER.z+.06);
+  const lFoot=v(KICKER.x-.48,.10,KICKER.z+.31);
+  const rHip=v(pelvis.x+.28,pelvis.y,pelvis.z);
 
-  // Kicking leg.
-  const rHip=v(pelvis.x+.27,pelvis.y,pelvis.z);
-  let rKnee, rFoot;
-
-  if(inAction && t<.18){
-    // Visible backswing.
+  let rKnee,rFoot;
+  if(inAction&&t<.18){
     const u=smooth(t/.18);
     rKnee=v(KICKER.x+.36,.62+.17*u,KICKER.z-.18-.42*u);
-    rFoot=v(KICKER.x+.40,.12+.12*u,KICKER.z-.38-.72*u);
-  }else if(inAction && t<=kickVisual.contactT){
-    // Knee leads. The lower leg snaps out late toward the predicted ball.
+    rFoot=v(KICKER.x+.42,.12+.12*u,KICKER.z-.38-.72*u);
+  }else if(inAction&&t<=kickVisual.contactT){
     const u=clamp((t-.18)/(kickVisual.contactT-.18));
-    const thigh=smooth(u);
-    const snap=smooth(clamp((u-.35)/.65));
+    const thigh=smooth(u),snap=smooth(clamp((u-.35)/.65));
     const targetX=KICKER.x+clamp(kickVisual.contactX-KICKER.x,-.60,.60);
     const targetZ=kickVisual.contactZ;
-
-    rKnee=v(
-      KICKER.x+.36+(targetX-KICKER.x)*.34*thigh,
-      .76-.12*thigh,
-      KICKER.z-.60+(targetZ-(KICKER.z-.60))*.58*thigh
-    );
-    rFoot=v(
-      KICKER.x+.40+(targetX-(KICKER.x+.40))*snap,
-      .20-.08*snap,
-      KICKER.z-1.10+(targetZ-(KICKER.z-1.10))*snap
-    );
-  }else if(inAction && t<.75){
-    // Simple forward follow-through; keep it in front of the player so it stays visible.
+    rKnee=v(KICKER.x+.36+(targetX-KICKER.x)*.34*thigh,.76-.12*thigh,KICKER.z-.60+(targetZ-(KICKER.z-.60))*.58*thigh);
+    rFoot=v(KICKER.x+.42+(targetX-(KICKER.x+.42))*snap,.20-.08*snap,KICKER.z-1.10+(targetZ-(KICKER.z-1.10))*snap);
+  }else if(inAction&&t<.75){
     const u=smooth((t-kickVisual.contactT)/(.75-kickVisual.contactT));
-    const cx=KICKER.x+clamp(kickVisual.contactX-KICKER.x,-.60,.60);
-    const cz=kickVisual.contactZ;
+    const cx=KICKER.x+clamp(kickVisual.contactX-KICKER.x,-.60,.60),cz=kickVisual.contactZ;
     rKnee=v(cx-.05*u,.64+.20*Math.sin(u*Math.PI),cz+.10+.78*u);
     rFoot=v(cx-.14*u,.12+.36*Math.sin(u*Math.PI),cz+.14+1.18*u);
-  }else if(inAction){
-    // Return to stance.
-    const u=smooth((t-.75)/.25);
-    rKnee=v(
-      (KICKER.x-.05)*(1-u)+(KICKER.x+.35)*u,
-      (.72)*(1-u)+.58*u,
-      (KICKER.z+.86)*(1-u)+(KICKER.z-.08)*u
-    );
-    rFoot=v(
-      (KICKER.x-.12)*(1-u)+(KICKER.x+.40)*u,
-      (.26)*(1-u)+.10*u,
-      (KICKER.z+1.16)*(1-u)+(KICKER.z-.26)*u
-    );
   }else{
-    // Idle / approach. Both feet are visible at all times.
     rKnee=v(KICKER.x+.35,.58+.12*back,KICKER.z-.08-.32*back);
-    rFoot=v(KICKER.x+.40,.10+.06*back,KICKER.z-.26-.58*back);
+    rFoot=v(KICKER.x+.42,.10+.06*back,KICKER.z-.26-.58*back);
   }
 
-  // Arms mainly stabilize the pose, not exaggerated.
-  const lShoulder=v(chest.x-.45,1.82-bodyDrop*.45,chest.z);
-  const rShoulder=v(chest.x+.45,1.82-bodyDrop*.45,chest.z);
-  const lElbow=v(lShoulder.x-.26,1.47,lShoulder.z+.20*back+.12*follow);
-  const rElbow=v(rShoulder.x+.26,1.47,rShoulder.z-.20*back-.18*follow);
-  const lHand=v(lElbow.x-.16,1.23,lElbow.z+.08);
-  const rHand=v(rElbow.x+.16,1.23,rElbow.z-.08);
+  const lShoulder=v(chest.x-.43,1.75-bodyDrop*.45,chest.z);
+  const rShoulder=v(chest.x+.43,1.75-bodyDrop*.45,chest.z);
+  const lElbow=v(lShoulder.x-.25,1.43,lShoulder.z+.18*back+.11*follow);
+  const rElbow=v(rShoulder.x+.25,1.43,rShoulder.z-.18*back-.16*follow);
+  const lHand=v(lElbow.x-.15,1.20,lElbow.z+.07);
+  const rHand=v(rElbow.x+.15,1.20,rElbow.z-.07);
 
-  const P=p=>project(p,b,w,h);
-  const seg=(a,c,width,color,outline=false)=>{
-    const A=P(a), C=P(c); if(!A||!C) return;
-    ctx.save();ctx.lineCap='round';
-    if(outline){
-      ctx.strokeStyle='#0c1012';ctx.lineWidth=width+4;
-      ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();
-    }
-    ctx.strokeStyle=color;ctx.lineWidth=width;
-    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();ctx.restore();
-  };
-  const joint=(p,rad,fill)=>{
-    const q=P(p);if(!q)return;
-    ctx.save();ctx.fillStyle='#0c1012';ctx.beginPath();ctx.arc(q.x,q.y,rad+2,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=fill;ctx.beginPath();ctx.arc(q.x,q.y,rad,0,Math.PI*2);ctx.fill();ctx.restore();
-  };
-  const shoe=(p,fill,angle=0)=>{
-    const q=P(p);if(!q)return;
-    ctx.save();ctx.fillStyle='#0c1012';
-    ctx.beginPath();ctx.ellipse(q.x+3,q.y,13,6.2,angle,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=fill;
-    ctx.beginPath();ctx.ellipse(q.x+3,q.y,10.5,4.4,angle,0,Math.PI*2);ctx.fill();ctx.restore();
-  };
+  return {pelvis,chest,head,lHip,lKnee,lFoot,rHip,rKnee,rFoot,lShoulder,rShoulder,lElbow,rElbow,lHand,rHand};
+}
 
-  const ready=pitchBall.active && pitchBall.phase==='pitch' &&
-    pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax &&
+function getPitcherPose(progress=null){
+  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+  const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
+  const p=progress===null
+    ? (pitcherVisual.active?clamp((performance.now()-pitcherVisual.start)/pitcherVisual.duration):0)
+    : clamp(progress);
+
+  const baseX=pitchGeom.pitcher.x, baseZ=pitchGeom.pitcher.z;
+  const F=(lx,y,lz)=>v(baseX+lx,y,baseZ-lz); // pitcher faces -Z
+
+  let load=0,throwing=0,follow=0,recover=0;
+  if(p<.22) load=smooth(p/.22);
+  else if(p<pitcherVisual.releaseT){load=1;throwing=smooth((p-.22)/(pitcherVisual.releaseT-.22));}
+  else if(p<.82){load=1;throwing=1;follow=smooth((p-pitcherVisual.releaseT)/(.82-pitcherVisual.releaseT));}
+  else{recover=smooth((p-.82)/.18);load=1-recover;throwing=1-recover;follow=1-recover;}
+
+  const pelvis=F(-.04*load,1.02-.05*load,.08*throwing+.10*follow);
+  const chest=F(.02,1.67-.03*load,.05*throwing+.13*follow);
+  const head=F(.02,2.24,.03*follow);
+
+  // Left/support leg steps toward the batter.
+  const lHip=F(-.28,pelvis.y,0);
+  const lKnee=F(-.32,.56,.04+.28*throwing);
+  const lFoot=F(-.36,.10,.22+.52*throwing);
+
+  const rHip=F(.28,pelvis.y,0);
+  const rKnee=F(.34,.58,-.04-.16*follow);
+  const rFoot=F(.42,.10,-.24-.34*follow);
+
+  const lShoulder=F(-.43,1.75,.03);
+  const rShoulder=F(.43,1.75,.03);
+
+  // Left arm balances. Right arm performs a low underhand roll/throw.
+  const lElbow=F(-.68,1.42,-.08+.22*throwing);
+  const lHand=F(-.82,1.18,-.12+.30*throwing);
+
+  let rElbow,rHand;
+  if(p<.22){
+    const u=smooth(p/.22);
+    rElbow=F(.58,1.38,-.12-.42*u);
+    rHand=F(.66,1.02,-.18-.62*u);
+  }else if(p<pitcherVisual.releaseT){
+    const u=smooth((p-.22)/(pitcherVisual.releaseT-.22));
+    rElbow=F(.58,1.35-.28*u,-.54+1.20*u);
+    rHand=F(.66,1.00-.40*u,-.80+1.72*u);
+  }else{
+    const u=smooth((p-pitcherVisual.releaseT)/(1-pitcherVisual.releaseT));
+    rElbow=F(.58,1.07+.28*u,.66+.58*u);
+    rHand=F(.66,.60+.52*u,.92+.78*u);
+  }
+
+  return {pelvis,chest,head,lHip,lKnee,lFoot,rHip,rKnee,rFoot,lShoulder,rShoulder,lElbow,rElbow,lHand,rHand};
+}
+
+function drawKickerCharacter(b,w,h){
+  const pose=getKickerPose();
+  const ready=pitchBall.active&&pitchBall.phase==='pitch'&&
+    pitchBall.pos.z>=KICK_WINDOW.zMin&&pitchBall.pos.z<=KICK_WINDOW.zMax&&
     Math.abs(pitchBall.pos.x-KICKER.x)<=CONTACT_X_TOL;
+  const impact=Math.max(0,Math.min(1,(kickVisual.impactUntil-performance.now())/120));
+  drawApprovedPlayerModel(b,w,h,pose,{facingZ:1,highlightFoot:ready,impact});
+}
 
-  // Shadow.
-  const sh=P(v(KICKER.x,.02,KICKER.z+.08));
-  if(sh){
-    ctx.save();ctx.globalAlpha=.22;ctx.fillStyle='#111';
-    ctx.beginPath();ctx.ellipse(sh.x,sh.y,24,7,0,0,Math.PI*2);ctx.fill();ctx.restore();
-  }
-
-  // Arms behind body.
-  seg(rShoulder,rElbow,7,'#d6a27d',true);
-  seg(rElbow,rHand,6,'#d6a27d',true);
-  seg(lShoulder,lElbow,7,'#d6a27d',true);
-  seg(lElbow,lHand,6,'#d6a27d',true);
-
-  // Torso.
-  const C=P(chest), Pel=P(pelvis);
-  if(C&&Pel){
-    ctx.save();
-    ctx.fillStyle='#2f6fa1';ctx.strokeStyle='#0c1012';ctx.lineWidth=3;
-    ctx.beginPath();
-    ctx.moveTo(C.x-22,C.y-5);ctx.lineTo(C.x+22,C.y-5);
-    ctx.lineTo(Pel.x+19,Pel.y+8);ctx.lineTo(Pel.x-19,Pel.y+8);
-    ctx.closePath();ctx.fill();ctx.stroke();
-
-    ctx.fillStyle='#202a31';
-    ctx.beginPath();ctx.roundRect(Pel.x-20,Pel.y+4,40,14,4);ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Head.
-  const H=P(head);
-  if(H){
-    ctx.save();ctx.fillStyle='#d7a77f';ctx.strokeStyle='#0c1012';ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(H.x,H.y,18,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#2d2521';
-    ctx.beginPath();ctx.arc(H.x,H.y-5,17,Math.PI,Math.PI*2);ctx.fill();
-    ctx.restore();
-  }
-
-  // Draw BOTH legs on top of torso so they can never disappear behind it.
-  seg(lHip,lKnee,13,'#232a2f',true);
-  seg(lKnee,lFoot,13,'#232a2f',true);
-  joint(lKnee,5.5,'#394249');
-  shoe(lFoot,'#d8dee2',-.08);
-
-  const kickColor=ready?'#75c7ff':'#232a2f';
-  seg(rHip,rKnee,14,kickColor,true);
-  seg(rKnee,rFoot,14,kickColor,true);
-  joint(rKnee,6,ready?'#9ae2ff':'#394249');
-  shoe(rFoot,ready?'#d8f6ff':'#f0f3f5',inAction&&t>kickVisual.contactT?-.22:.02);
-
-  // Contact flash.
-  const RF=P(rFoot);
-  if(now<kickVisual.impactUntil && RF){
-    const k=clamp((kickVisual.impactUntil-now)/120);
-    ctx.save();ctx.globalAlpha=k;ctx.strokeStyle='#fff3a6';ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(RF.x,RF.y,10+(1-k)*14,0,Math.PI*2);ctx.stroke();
-    for(let i=0;i<6;i++){
-      const a=i*Math.PI/3;
-      ctx.beginPath();
-      ctx.moveTo(RF.x+Math.cos(a)*11,RF.y+Math.sin(a)*11);
-      ctx.lineTo(RF.x+Math.cos(a)*22,RF.y+Math.sin(a)*22);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
+function drawPitcherCharacter(b,w,h){
+  const pose=getPitcherPose();
+  drawApprovedPlayerModel(b,w,h,pose,{facingZ:-1,highlightFoot:false,impact:0});
 }
 
 function render(){
@@ -1380,8 +1551,13 @@ function render(){
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.stroke();ctx.restore();
   }
 
+  const actors=[
+    {p:v(KICKER.x,1.1,KICKER.z),draw:()=>drawKickerCharacter(b,w,h)},
+    {p:v(pitchGeom.pitcher.x,1.1,pitchGeom.pitcher.z),draw:()=>drawPitcherCharacter(b,w,h)}
+  ].sort((A,B)=>camPoint(B.p,b).z-camPoint(A.p,b).z);
+  for(const a of actors) a.draw();
+
   drawPitchBall(b,w,h);
-  drawKickerCharacter(b,w,h);
 
   if(showCoords || currentView!=='top'){
     const drawLabels=labels.map(l=>({l,p:project(l.p,b,w,h)})).filter(x=>x.p).sort((a,b)=>b.p.z-a.p.z);
