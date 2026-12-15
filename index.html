@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.3.10</title>
+<title>KICK BASE 3D — Arena v1.3.11</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -67,7 +67,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.10</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.11</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -76,7 +76,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.10</b><br>Unified player model • animated pitcher release
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.11</b><br>Physical leg contact • unified field cameras
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -122,7 +122,7 @@
     </div>
     <div id="padLift">通常キック</div>
   </div>
-  <div id="note">キッカー／ピッチャー共通モデル　／　投球はピッチャーの手元からリリース　／　片手操作は従来通り</div>
+  <div id="note">同一フィールド・同一50°視野　／　キッカー視点はCrocs間10タイルを表示　／　脚に触れれば打球</div>
 </div>
 </div>
 <script>
@@ -273,9 +273,9 @@ function updateTimingHud(){
     if(kb) kb.disabled=!timingReady;
 
     if(fullyReady && perfectNow){
-      label.textContent='PERFECT!'; hint.textContent='ここで離すとPERFECT狙い'; flash.textContent='RELEASE!';
+      label.textContent='PERFECT!'; hint.textContent='ここからスイングすれば足先で当てやすい'; flash.textContent='SWING!';
     }else if(fullyReady){
-      label.textContent='KICK OK'; hint.textContent='ここで離す → 足がボールへ'; flash.textContent='RELEASE!';
+      label.textContent='KICK OK'; hint.textContent='離してスイング → 脚に触れれば打球'; flash.textContent='SWING!';
     }else if(timingReady){
       label.textContent='横位置を合わせる';
       const move=xError>0?'右':'左';
@@ -478,51 +478,97 @@ function attemptKick(liftAmount=0){
   kickVisual.contactZ=pitchBall.pos.z + pitchBall.vel.z*contactDelay;
   pendingKick={liftAmount:Math.max(0,Math.min(1,liftAmount)), resolved:false};
 
-  pitchBall.reason='スイング中… 足が当たる瞬間に判定';
+  pitchBall.reason='スイング中… 脚または足先に触れれば打球';
   updateGameHud();
 }
 
-function resolveKickContact(liftAmount=0){
-  if(!pitchBall.active || pitchBall.phase!=='pitch') return;
-  kickVisual.impactUntil=performance.now()+120;
-  const inWindow=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
-  if(!inWindow){
-    finishPitch('STRIKE',`空振り / 足が届く前後にボール通過（Z ${pitchBall.pos.z.toFixed(1)}）`);
-    return;
-  }
+function pointSegmentDistance3D(p,a,b){
+  const ab=sub(b,a), ap=sub(p,a);
+  const l2=dot(ab,ab)||1;
+  const t=Math.max(0,Math.min(1,dot(ap,ab)/l2));
+  const q=add(a,mul(ab,t));
+  return {distance:len(sub(p,q)),point:q,t};
+}
 
-  const xError=pitchBall.pos.x-KICKER.x;
-  if(Math.abs(xError)>CONTACT_X_TOL){
-    finishPitch('STRIKE',`空振り / 横ズレ ${Math.abs(xError).toFixed(1)}タイル`);
-    return;
-  }
+function detectKickLegContact(){
+  if(!kickVisual.active || !pitchBall.active || pitchBall.phase!=='pitch') return null;
+  const pose=getKickerPose();
+
+  const shoeD=len(sub(pitchBall.pos,pose.rFoot));
+  const shin=pointSegmentDistance3D(pitchBall.pos,pose.rKnee,pose.rFoot);
+  const thigh=pointSegmentDistance3D(pitchBall.pos,pose.rHip,pose.rKnee);
+
+  // Ball radius is .42 tile. These extra radii approximate the visible shoe/leg thickness
+  // and intentionally make contact forgiving: if it looks like it touches, it counts.
+  const shoeLimit=pitchBall.r+.56;
+  const shinLimit=pitchBall.r+.30;
+  const thighLimit=pitchBall.r+.26;
+
+  if(shoeD<=shoeLimit) return {kind:'FOOT',distance:shoeD,limit:shoeLimit,pose,point:pose.rFoot};
+  if(shin.distance<=shinLimit) return {kind:'SHIN',distance:shin.distance,limit:shinLimit,pose,point:shin.point};
+  if(thigh.distance<=thighLimit) return {kind:'LEG',distance:thigh.distance,limit:thighLimit,pose,point:thigh.point};
+  return null;
+}
+
+function resolveKickContact(liftAmount=0,contact=null){
+  if(!pitchBall.active || pitchBall.phase!=='pitch') return;
+  if(!contact) contact=detectKickLegContact();
+  if(!contact) return;
+
+  kickVisual.impactUntil=performance.now()+120;
 
   const perfectCenter=(PERFECT_WINDOW.zMin+PERFECT_WINDOW.zMax)/2;
   const halfTiming=(KICK_WINDOW.zMax-KICK_WINDOW.zMin)/2;
-  const timingOffset=(pitchBall.pos.z-perfectCenter)/halfTiming; // + = early, - = late
-  const timingAbs=Math.min(1,Math.abs(timingOffset));
-  const xAbs=Math.min(1,Math.abs(xError)/CONTACT_X_TOL);
-  const timingQuality=1-timingAbs;
-  const xQuality=1-xAbs;
-  const quality=Math.max(0,Math.min(1,.62*timingQuality+.38*xQuality));
-  const perfectNow=pitchBall.pos.z>=PERFECT_WINDOW.zMin && pitchBall.pos.z<=PERFECT_WINDOW.zMax && Math.abs(xError)<=CONTACT_X_TOL*.45;
+  const timingOffset=Math.max(-1.25,Math.min(1.25,(pitchBall.pos.z-perfectCenter)/halfTiming));
+  const xError=pitchBall.pos.x-KICKER.x;
+
+  const contactQuality=Math.max(0,Math.min(1,1-contact.distance/contact.limit));
+  const timingQuality=Math.max(0,1-Math.min(1,Math.abs(timingOffset)));
+
+  let baseSpeed, launchBase, liftScale, kindText;
+  if(contact.kind==='FOOT'){
+    baseSpeed=27; launchBase=19; liftScale=24; kindText='足先';
+  }else if(contact.kind==='SHIN'){
+    baseSpeed=22; launchBase=13; liftScale=16; kindText='すね';
+  }else{
+    baseSpeed=18; launchBase=8; liftScale=10; kindText='脚';
+  }
+
+  const quality=Math.max(.18,Math.min(1,.58*contactQuality+.42*timingQuality));
+  const perfectNow=contact.kind==='FOOT' && contactQuality>.62 && Math.abs(timingOffset)<.26;
   const timingText=perfectNow?'PERFECT':'CONTACT';
 
-  // Direction, launch and power all come from real contact geometry.
-  const dirDeg=Math.max(-52,Math.min(52,-timingOffset*42 + xError*7));
-  const launchDeg=20 + (1-quality)*9 + Math.min(4,Math.abs(xError)*2.0) + Math.max(0,Math.min(1,liftAmount))*24;
-  const speed=26 + quality*9 + (perfectNow?2.0:0);
+  // Physical contact always sends the ball forward. Timing/contact point still steer it.
+  const dirDeg=Math.max(-48,Math.min(48,-timingOffset*34 + xError*6.5));
+  const launchDeg=Math.max(6,Math.min(48,
+    launchBase + (1-quality)*5 + Math.max(0,Math.min(1,liftAmount))*liftScale
+  ));
+  const speed=baseSpeed + quality*8 + (perfectNow?2.2:0);
+
   const dir=dirDeg*Math.PI/180;
   const launch=launchDeg*Math.PI/180;
   const horiz=Math.cos(launch)*speed;
-  pitchBall.vel=v(Math.sin(dir)*horiz,Math.sin(launch)*speed+1.6,Math.cos(dir)*horiz);
-  pitchBall.phase='hit'; pitchBall.lastWasHit=true; pitchBall.age=0; pitchBall.hitBounces=0; pitchBall.maxZ=pitchBall.pos.z;
-  pitchBall.passedMinimum=pitchBall.pos.z>=MIN_HIT_Z; pitchBall.wallTouches=0; pitchBall.ceilingTouches=0;
+  pitchBall.vel=v(
+    Math.sin(dir)*horiz,
+    Math.sin(launch)*speed+1.2,
+    Math.max(8,Math.cos(dir)*horiz)
+  );
+
+  pitchBall.phase='hit';
+  pitchBall.lastWasHit=true;
+  pitchBall.age=0;
+  pitchBall.hitBounces=0;
+  pitchBall.maxZ=pitchBall.pos.z;
+  pitchBall.passedMinimum=pitchBall.pos.z>=MIN_HIT_Z;
+  pitchBall.wallTouches=0;
+  pitchBall.ceilingTouches=0;
   pitchBall.result=timingText;
+
   const dirText=Math.abs(dirDeg)<8?'中央':dirDeg<0?'引っ張り':'逆方向';
-  const trajText=launchDeg<25?'中低弾道':launchDeg<34?'中弾道':launchDeg<43?'高弾道':'超高弾道';
-  pitchBall.reason=`${timingText} / ${dirText} / ${trajText} / 接触精度 ${Math.round(quality*100)}%`;
+  const trajText=launchDeg<20?'低弾道':launchDeg<31?'中弾道':launchDeg<42?'高弾道':'超高弾道';
+  pitchBall.reason=`${kindText}接触 / ${timingText} / ${dirText} / ${trajText}`;
   pitchBall.trail=[];
+  pendingKick=null;
   updateGameHud();
 }
 
@@ -671,18 +717,6 @@ function updatePitch(dt){
     return;
   }
 
-  if(pendingKick && !pendingKick.resolved && kickVisual.active){
-    const kt=(performance.now()-kickVisual.start)/kickVisual.duration;
-    if(kt>=kickVisual.contactT){
-      pendingKick.resolved=true;
-      const lift=pendingKick.liftAmount;
-      pendingKick=null;
-      resolveKickContact(lift);
-      if(pitchBall.phase==='hit') return;
-      if(pitchBall.phase==='through') return;
-    }
-  }
-
   pitchBall.age+=dt;
   pitchBall.lastZ=pitchBall.pos.z;
   pitchBall.vel.y-=PITCH_GRAVITY*dt;
@@ -709,7 +743,25 @@ function updatePitch(dt){
   if(pitchBall.trail.length>34) pitchBall.trail.shift();
 
   const kickNow=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
-  if(kickNow) pitchBall.reason='KICK OK！ 親指を離してキック';
+  if(kickNow) pitchBall.reason='KICK OK！ 親指を離してスイング';
+
+  // Continuous 3D collision: if the visible kicking leg/shoe touches the ball, it is a hit.
+  if(pendingKick && kickVisual.active){
+    const contact=detectKickLegContact();
+    if(contact){
+      const lift=pendingKick.liftAmount;
+      resolveKickContact(lift,contact);
+      if(pitchBall.phase==='hit') return;
+    }
+
+    const kt=(performance.now()-kickVisual.start)/kickVisual.duration;
+    if(kt>=.92 && pitchBall.phase==='pitch'){
+      const lift=pendingKick.liftAmount;
+      pendingKick=null;
+      finishPitch('STRIKE','空振り / 脚に接触せず');
+      return;
+    }
+  }
 
   if(ballHitsCroc()){
     finishPitch('BALL',`クロックス接触 / ${pitchBall.bounces}バウンド`);
@@ -1111,13 +1163,13 @@ function setCameraView(name){
     camera.fov=43;
     orbit.target={x:22,y:0,z:28}; orbit.yaw=0; orbit.pitch=1.515; orbit.dist=71;
   } else if(name==='kicker'){
-    // Pulled back and lowered so head-to-toe kicker + incoming ball remain visible.
-    camera.fov=62;
-    camera.pos={x:16.1,y:3.5,z:-6.5}; camera.target={x:16.1,y:1.0,z:18.0}; syncOrbitFromCamera();
+    // Same field geometry, calmer perspective. Far enough back to see both shoes + Crocs/10-tile zone.
+    camera.fov=50;
+    camera.pos={x:16.1,y:3.15,z:-11.5}; camera.target={x:16.1,y:.82,z:10.5}; syncOrbitFromCamera();
   } else if(name==='pitcher'){
-    // Pull back behind the pitcher to show the pitcher, strike area and lateral context together.
-    camera.fov=58;
-    camera.pos={x:16.0,y:5.4,z:39.5}; camera.target={x:16.0,y:1.0,z:7.0}; syncOrbitFromCamera();
+    // Match kicker-view perspective so the arena does not visually distort between roles.
+    camera.fov=50;
+    camera.pos={x:16.0,y:4.15,z:43.8}; camera.target={x:16.0,y:.90,z:11.5}; syncOrbitFromCamera();
   } else if(name==='hr'){
     camera.fov=48;
     camera.pos={x:22,y:4.0,z:61}; camera.target={x:18,y:1.3,z:25}; syncOrbitFromCamera();
@@ -1549,6 +1601,39 @@ function render(){
     const a=project(L.a,b,w,h), d=project(L.b,b,w,h); if(!a||!d) continue;
     ctx.save(); ctx.globalAlpha=L.alpha; ctx.strokeStyle=L.color; ctx.lineWidth=L.width; ctx.setLineDash(L.dash||[]);
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.stroke();ctx.restore();
+  }
+
+  // Camera-only strike guide. It does not alter arena geometry.
+  if(currentView==='kicker'){
+    const left=project(v(pitchGeom.strikeLeft,.07,pitchGeom.strikeZ),b,w,h);
+    const right=project(v(pitchGeom.strikeRight,.07,pitchGeom.strikeZ),b,w,h);
+    if(left&&right){
+      ctx.save();
+      ctx.strokeStyle='#70c9ff';
+      ctx.globalAlpha=.78;
+      ctx.lineWidth=2.4;
+      ctx.setLineDash([8,7]);
+      ctx.beginPath();ctx.moveTo(left.x,left.y);ctx.lineTo(right.x,right.y);ctx.stroke();
+      ctx.setLineDash([]);
+      for(let i=0;i<=10;i++){
+        const u=i/10;
+        const x=left.x+(right.x-left.x)*u;
+        const y=left.y+(right.y-left.y)*u;
+        ctx.fillStyle=(i===0||i===10)?'#b9ecff':'#70c9ff';
+        ctx.beginPath();ctx.arc(x,y,(i===0||i===10)?5:2.5,0,Math.PI*2);ctx.fill();
+      }
+      ctx.font='700 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='#c8efff';ctx.globalAlpha=.95;
+      ctx.fillText('10 tiles / Crocs間', (left.x+right.x)/2, (left.y+right.y)/2-8);
+      ctx.restore();
+    }
+    for(const c of pitchGeom.crocs){
+      const q=project(v(c.x,.08,c.z),b,w,h);
+      if(q){
+        ctx.save();ctx.strokeStyle='#b9ecff';ctx.lineWidth=2.5;ctx.globalAlpha=.92;
+        ctx.beginPath();ctx.arc(q.x,q.y,10,0,Math.PI*2);ctx.stroke();ctx.restore();
+      }
+    }
   }
 
   const actors=[
