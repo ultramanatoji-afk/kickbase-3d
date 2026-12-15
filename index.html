@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.3.14</title>
+<title>KICK BASE 3D — Arena v1.3.16</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -67,7 +67,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.14</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.16</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -76,12 +76,13 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.14</b><br>Free camera for screenshot setup
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.16</b><br>Stable tile-floor render order
   </div>
   <div id="orientation">
     X＋ → 右<br>
     Z＋ → HR側<br>
-    キッカー/投手視点：スクショ用カメラ自由操作
+    キッカー/投手視点：スクショ用カメラ自由操作<br>
+    <span id="camReadout" style="font-size:9px;color:#8fa1ad"></span>
   </div>
   <div id="timingHud">
     <div id="timingLabel">投球待ち</div>
@@ -122,7 +123,7 @@
     </div>
     <div id="padLift">通常キック</div>
   </div>
-  <div id="note">スクショ調整モード：全視点でドラッグ回転・ピンチ/ホイールズーム可能</div>
+  <div id="note">投手角度は維持　／　床→目地→壁・柱の固定描画でタイル色を全視点統一</div>
 </div>
 </div>
 <script>
@@ -817,8 +818,8 @@ function pointInPoly(x,z){ return pointInPolygon(x,z,poly); }
 function face(pts, fill, stroke=null, alpha=1, tag=''){
   faces.push({pts,fill,stroke,alpha,tag});
 }
-function line(a,b,color='#555',width=1,alpha=1,dash=[]){
-  lines.push({a,b,color,width,alpha,dash});
+function line(a,b,color='#555',width=1,alpha=1,dash=[],tag=''){
+  lines.push({a,b,color,width,alpha,dash,tag});
 }
 function label(p,text,opts={}){
   labels.push({p,text,size:opts.size||11,color:opts.color||'#20252a',bg:opts.bg||null,bold:opts.bold||false,anchor:opts.anchor||'center'});
@@ -1081,11 +1082,11 @@ function buildScene(){
   let minZ=Math.floor(Math.min(...tilePoly.map(p=>p.z))), maxZ=Math.ceil(bottomLowFront);
   for(let x=minX;x<=maxX;x++) for(let z=minZ;z<maxZ;z++){
     if(pointInPolygon(x+.01,z+.5,tilePoly)||pointInPolygon(x-.01,z+.5,tilePoly))
-      line(v(x,.016,z),v(x,.016,Math.min(z+1,bottomLowFront)),colors.grout,.58,.70);
+      line(v(x,.016,z),v(x,.016,Math.min(z+1,bottomLowFront)),colors.grout,.58,.70,[],'tile-grid');
   }
   for(let z=minZ;z<=maxZ;z++) for(let x=minX;x<maxX;x++){
     if(pointInPolygon(x+.5,z+.01,tilePoly)||pointInPolygon(x+.5,z-.01,tilePoly))
-      line(v(x,.016,z),v(x+1,.016,z),colors.grout,.58,.70);
+      line(v(x,.016,z),v(x+1,.016,z),colors.grout,.58,.70,[],'tile-grid');
   }
   face([v(-.5,.024,8),v(17,.024,8),v(17,.024,12),v(-.5,.024,12)],'#d08a5a',null,.09,'floor-glow');
   face([v(10,.024,28),v(31,.024,28),v(31,.024,32),v(10,.024,32)],'#d99361',null,.07,'floor-glow');
@@ -1218,11 +1219,11 @@ function setCameraView(name){
     camera.fov=43;
     orbit.target={x:22,y:0,z:28}; orbit.yaw=0; orbit.pitch=1.515; orbit.dist=71;
   } else if(name==='kicker'){
-    // Locked 3/4 rear-left camera:
-    // full body + both shoes remain visible while the character sits off the strike-line center.
-    camera.fov=48;
-    camera.pos={x:12.35,y:3.75,z:-10.9};
-    camera.target={x:16.15,y:.88,z:10.3};
+    // User screenshot reference: almost straight behind the kicker,
+    // close enough to read the character design while keeping both Crocs and pitcher visible.
+    camera.fov=46;
+    camera.pos={x:16.05,y:3.10,z:-7.15};
+    camera.target={x:16.05,y:.92,z:12.8};
     syncOrbitFromCamera();
   } else if(name==='pitcher'){
     // Locked 3/4 rear-right camera:
@@ -1634,6 +1635,10 @@ function drawPitcherCharacter(b,w,h){
 
 function render(){
   const r=canvas.getBoundingClientRect(), w=r.width,h=r.height;
+  const cr=document.getElementById('camReadout');
+  if(cr){
+    cr.textContent=`CAM ${camera.pos.x.toFixed(2)},${camera.pos.y.toFixed(2)},${camera.pos.z.toFixed(2)} → ${camera.target.x.toFixed(2)},${camera.target.y.toFixed(2)},${camera.target.z.toFixed(2)} / FOV ${camera.fov}`;
+  }
   ctx.clearRect(0,0,w,h);
   // sky/background
   const grad=ctx.createLinearGradient(0,0,0,h);
@@ -1641,28 +1646,46 @@ function render(){
   ctx.fillStyle=grad; ctx.fillRect(0,0,w,h);
 
   const b=cameraBasis();
-  const drawFaces=faces.filter(f=>f.tag!=='croc' && f.tag!=='croc-hole').slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
-  for(const f of drawFaces){
+
+  const paintFace=f=>{
     const pp=f.pts.map(p=>project(p,b,w,h));
-    if(pp.some(p=>!p)) continue;
+    if(pp.some(p=>!p)) return;
+    ctx.save();
     ctx.beginPath(); ctx.moveTo(pp[0].x,pp[0].y);
     for(let i=1;i<pp.length;i++) ctx.lineTo(pp[i].x,pp[i].y);
     ctx.closePath();
     ctx.globalAlpha=f.alpha;
     ctx.fillStyle=f.fill; ctx.fill();
     if(f.stroke){ctx.strokeStyle=f.stroke;ctx.lineWidth=.8;ctx.stroke();}
-  }
-  ctx.globalAlpha=1;
-
-  const drawLines=lines.slice().sort((A,B)=>{
-    const da=(camPoint(A.a,b).z+camPoint(A.b,b).z)/2, db=(camPoint(B.a,b).z+camPoint(B.b,b).z)/2;
-    return db-da;
-  });
-  for(const L of drawLines){
-    const a=project(L.a,b,w,h), d=project(L.b,b,w,h); if(!a||!d) continue;
-    ctx.save(); ctx.globalAlpha=L.alpha; ctx.strokeStyle=L.color; ctx.lineWidth=L.width; ctx.setLineDash(L.dash||[]);
+    ctx.restore();
+  };
+  const paintLine=L=>{
+    const a=project(L.a,b,w,h), d=project(L.b,b,w,h); if(!a||!d) return;
+    ctx.save();ctx.globalAlpha=L.alpha;ctx.strokeStyle=L.color;ctx.lineWidth=L.width;ctx.setLineDash(L.dash||[]);
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.stroke();ctx.restore();
-  }
+  };
+  const lineDepth=L=>(camPoint(L.a,b).z+camPoint(L.b,b).z)/2;
+
+  // Ground is a dedicated first pass. Large walls can no longer be painter-sorted
+  // over the entire floor and fake a pale/white tile surface from low camera angles.
+  const groundTags=new Set(['tile-floor','floor-glow','grass','side-garden']);
+  const groundFaces=faces
+    .filter(f=>groundTags.has(f.tag))
+    .slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
+  for(const f of groundFaces) paintFace(f);
+
+  // Tile grout belongs to the floor and is painted before all walls/pillars.
+  const groundLines=lines.filter(L=>L.tag==='tile-grid').slice().sort((A,B)=>lineDepth(B)-lineDepth(A));
+  for(const L of groundLines) paintLine(L);
+
+  // Structural geometry always paints AFTER ground. Crocs remain in their own pass.
+  const structureFaces=faces
+    .filter(f=>!groundTags.has(f.tag) && f.tag!=='croc' && f.tag!=='croc-hole')
+    .slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
+  for(const f of structureFaces) paintFace(f);
+
+  const structureLines=lines.filter(L=>L.tag!=='tile-grid').slice().sort((A,B)=>lineDepth(B)-lineDepth(A));
+  for(const L of structureLines) paintLine(L);
 
   drawStableCrocs(b,w,h);
 
