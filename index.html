@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.3.13</title>
+<title>KICK BASE 3D — Arena v1.3.14</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -67,7 +67,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.13</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.14</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -76,12 +76,12 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.13</b><br>Locked gameplay cameras • 3/4 character view
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.14</b><br>Free camera for screenshot setup
   </div>
   <div id="orientation">
     X＋ → 右<br>
     Z＋ → HR側<br>
-    キッカー/投手視点：カメラ完全固定
+    キッカー/投手視点：スクショ用カメラ自由操作
   </div>
   <div id="timingHud">
     <div id="timingLabel">投球待ち</div>
@@ -122,7 +122,7 @@
     </div>
     <div id="padLift">通常キック</div>
   </div>
-  <div id="note">操作画面は3/4固定カメラ　／　全身・靴・Crocs間10タイルを同時表示　／　脚に触れれば打球</div>
+  <div id="note">スクショ調整モード：全視点でドラッグ回転・ピンチ/ホイールズーム可能</div>
 </div>
 </div>
 <script>
@@ -1719,16 +1719,14 @@ function render(){
 }
 
 function isGameplayCameraLocked(){
-  return currentView==='kicker' || currentView==='pitcher';
+  return false;
 }
 function rotate(dx,dy){
-  if(isGameplayCameraLocked()) return;
   orbit.yaw -= dx*.008;
   orbit.pitch = Math.max(-.08,Math.min(1.54,orbit.pitch+dy*.006));
   syncCameraFromOrbit(); render();
 }
 function zoom(delta){
-  if(isGameplayCameraLocked()) return;
   orbit.dist=Math.max(5,Math.min(115,orbit.dist*delta));
   syncCameraFromOrbit(); render();
 }
@@ -1778,28 +1776,24 @@ oneHandPad.addEventListener('pointercancel',e=>{
 });
 
 canvas.addEventListener('pointerdown',e=>{
-  if(isGameplayCameraLocked()){ dragging=false; return; }
   dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove',e=>{
-  if(!dragging || isGameplayCameraLocked())return;
+  if(!dragging)return;
   rotate(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;
 });
 canvas.addEventListener('pointerup',()=>dragging=false);
 canvas.addEventListener('pointercancel',()=>dragging=false);
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
-  if(isGameplayCameraLocked()) return;
   zoom(e.deltaY>0?1.08:.92);
 },{passive:false});
 canvas.addEventListener('touchstart',e=>{
-  if(isGameplayCameraLocked()){ pinchDist=0; return; }
   if(e.touches.length===2){
     pinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
   }
 },{passive:true});
 canvas.addEventListener('touchmove',e=>{
-  if(isGameplayCameraLocked()) return;
   if(e.touches.length===2){
     const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
     if(pinchDist>0) zoom(pinchDist/d);
