@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.4.6</title>
+<title>KICK BASE 3D — Three.js v1.4.7</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -53,7 +53,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.6</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.7</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -66,7 +66,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.4.6</b>
+    <b style="color:#ffd166">VERSION 1.4.7</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -109,7 +109,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">v1.3.18フィールドを維持。キッカー視点ではカメラ背後のホーム高壁と巾木だけ非表示にし、視界を確保。</div>
+  <div id="note">v1.3.18フィールドを維持。投球の初速・最低バウンド反発・減衰をv1.3.18挙動へ復元し、ゾーン手前の失速を修正。</div>
 </div>
 </div>
 
@@ -1109,9 +1109,10 @@ function updateBall(dt,now){
       ballState.phase='pitch';
       const targetX=16.12+(+aimSlider.value);
       const speed=14*(+speedSlider.value/100);
-      const dz=strikeZ-ballState.pos.z,dx=targetX-ballState.pos.x;
-      const horizontal=Math.hypot(dx,dz);
-      ballState.vel.set(dx/horizontal*speed,-1.8,dz/horizontal*speed);
+      // v1.3.18 pitch behavior: fixed forward speed and lateral velocity
+      // calculated so the ball reaches targetX at the strike line.
+      const travel=Math.max(.70,(ballState.pos.z-strikeZ)/speed);
+      ballState.vel.set((targetX-ballState.pos.x)/travel,-.8,-speed);
       ballState.bounces=0;ballState.age=0;ballState.result='LIVE';ballState.reason='投球中';
     }
   }else{
@@ -1122,9 +1123,19 @@ function updateBall(dt,now){
     if(ballState.pos.y<.42){
       ballState.pos.y=.42;
       if(ballState.vel.y<0){
-        ballState.vel.y=-ballState.vel.y*(ballState.phase==='hit'?.48:.56);
-        ballState.vel.x*=.985;ballState.vel.z*=.985;
-        if(ballState.phase==='hit')ballState.hitBounces++;else ballState.bounces++;
+        if(ballState.phase==='hit'){
+          // Keep existing hit-ball physics.
+          ballState.vel.y=-ballState.vel.y*.48;
+          ballState.vel.x*=.985;ballState.vel.z*=.985;
+          ballState.hitBounces++;
+        }else{
+          // v1.3.18 incoming-pitch physics.
+          // Minimum rebound prevents micro-bounce chatter from killing forward speed.
+          const minRebound=ballState.phase==='through'?3.2:4.0;
+          ballState.vel.y=Math.max(-ballState.vel.y*.52,minRebound);
+          ballState.vel.x*=.997;ballState.vel.z*=.997;
+          ballState.bounces++;
+        }
       }
     }
     if(ballState.pos.y>.42+ceilingH-.42){
