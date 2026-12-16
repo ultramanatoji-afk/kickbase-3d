@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.4.7</title>
+<title>KICK BASE 3D — Three.js v1.5.0</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -12,9 +12,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#101214;font-family:-a
 header{height:52px;flex:0 0 auto;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#15191d;border-bottom:1px solid #2c3339}
 .title{font-size:14px;font-weight:850;letter-spacing:.08em}.sub{font-size:10px;color:#929da5}
 #stage{position:relative;flex:1 1 auto;min-height:0;background:#c9cfcc}
-#view,#characterLayer{position:absolute;inset:0;width:100%;height:100%;display:block}
-#view{touch-action:none}
-#characterLayer{pointer-events:none;z-index:3}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .panel{position:absolute;background:#101317d9;border:1px solid #353c43;border-radius:10px;padding:7px 9px;font-size:10px;line-height:1.4;pointer-events:none}
 #hud{left:8px;top:8px}
 #cameraHud{right:8px;top:8px;text-align:right;max-width:45vw}
@@ -53,20 +51,19 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.7</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.5.0</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
 <div id="stage">
   <canvas id="view"></canvas>
-  <canvas id="characterLayer"></canvas>
   <div id="fatal"></div>
 
   <div id="hud" class="panel">
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.4.7</b>
+    <b style="color:#ffd166">VERSION 1.5.0</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -109,7 +106,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">v1.3.18フィールドを維持。投球の初速・最低バウンド反発・減衰をv1.3.18挙動へ復元し、ゾーン手前の失速を修正。</div>
+  <div id="note">フィールド・投球・打球ロジックは維持。人物キャラクターのみ完全新規のThree.js 3Dモデルへ刷新。</div>
 </div>
 </div>
 
@@ -117,8 +114,6 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const canvas=document.getElementById('view');
-const characterCanvas=document.getElementById('characterLayer');
-const characterCtx=characterCanvas.getContext('2d');
 const stage=document.getElementById('stage');
 const fatal=document.getElementById('fatal');
 window.addEventListener('error',e=>{
@@ -493,321 +488,170 @@ function outlinedBox(x,y,z,w,h,d,material,parent){
   const o=outlinedMesh(new THREE.BoxGeometry(w,h,d),material,parent,1.008);
   o.position.set(x,y,z);return o;
 }
-function makeRig(facing=1){
-  const root=new THREE.Group();world.add(root);
-  root.userData.facing=facing;
+function makePlayer3D(role='kicker'){
+  const root=new THREE.Group();
+  world.add(root);
 
-  // Approved v1.3 silhouette:
-  // large rounded head, short torso, readable legs and oversized blue shoes.
-  const pelvis=new THREE.Group();pelvis.position.y=1.02;root.add(pelvis);
+  const skin=mat(0xe7a777), skinShade=mat(0xc98258);
+  const shirt=mat(0xf4f2ec), blue=mat(0x315fa8), navy=mat(0x20262d);
+  const sock=mat(0xf6f4ed), sole=mat(0xf1eee6), hair=mat(0x2d2724), eye=mat(0x17191b);
 
-  // Shirt: short, broad, simple.
-  const torso=outlinedBox(0,.36,0,.78,.72,.38,M.white,pelvis);
-  outlinedBox(0,.70,.005,.35,.065,.40,M.blue,pelvis);
-  outlinedBox(-.43,.49,0,.11,.22,.39,M.blue,pelvis);
-  outlinedBox(.43,.49,0,.11,.22,.39,M.blue,pelvis);
+  const jointSphere=(r,parent,material=skin)=>{
+    return outlinedMesh(new THREE.SphereGeometry(r,10,7),material,parent,1.012);
+  };
+  const limb=(length,r0,r1,parent,material=skin)=>{
+    const o=outlinedMesh(new THREE.CylinderGeometry(r1,r0,length,8),material,parent,1.01);
+    o.position.y=-length/2;
+    return o;
+  };
 
-  // Shorts with clear white side stripes.
-  const shorts=outlinedBox(0,-.05,0,.68,.38,.43,M.shorts,pelvis);
-  outlinedBox(-.295,-.05,.222,.052,.34,.018,M.white,pelvis);
-  outlinedBox(.295,-.05,.222,.052,.34,.018,M.white,pelvis);
+  // Human-proportioned, compact low-poly sports silhouette.
+  const pelvis=new THREE.Group();
+  pelvis.position.y=1.18;
+  root.add(pelvis);
 
-  // Head centered at the same approximate height as old pose.head (2.24).
-  const headG=new THREE.Group();headG.position.set(0,1.20,0);pelvis.add(headG);
-  const headGeo=new THREE.SphereGeometry(.35,12,9);
-  const head=outlinedMesh(headGeo,M.skin,headG,1.012);
-  head.scale.set(.92,1.05,.88);
+  const shorts=outlinedMesh(new THREE.CylinderGeometry(.31,.37,.38,8),navy,pelvis,1.01);
+  shorts.position.y=.02;
+  shorts.scale.z=.72;
+  for(const x of [-.335,.335]) outlinedBox(x,.03,.02,.045,.30,.32,shirt,pelvis);
 
-  // Hair cap + small spikes, preserving the old dark rounded/spiky silhouette.
-  const hair=outlinedMesh(new THREE.SphereGeometry(.365,12,8,0,Math.PI*2,0,Math.PI*.57),M.hair,headG,1.008);
-  hair.position.y=.10;
-  hair.scale.set(.98,1.0,.94);
-  for(const [x,y,z,rz,sx] of [
-    [-.25,.29,.02,-.35,.85],[-.12,.34,.02,-.18,1.0],[.02,.36,.02,.08,.95],
-    [.17,.34,.02,.23,.92],[.29,.27,.02,.38,.80]
+  const torso=outlinedMesh(new THREE.CylinderGeometry(.45,.34,.78,8),shirt,pelvis,1.01);
+  torso.position.y=.55;
+  torso.scale.z=.66;
+
+  const collar=outlinedMesh(new THREE.TorusGeometry(.19,.035,6,14),blue,pelvis,1.008);
+  collar.rotation.x=Math.PI/2;
+  collar.position.set(0,.91,.015);
+
+  const neck=outlinedMesh(new THREE.CylinderGeometry(.11,.12,.17,8),skin,pelvis,1.01);
+  neck.position.y=1.00;
+
+  const headG=new THREE.Group();
+  headG.position.set(0,1.30,0);
+  pelvis.add(headG);
+
+  const head=outlinedMesh(new THREE.SphereGeometry(.31,12,9),skin,headG,1.012);
+  head.scale.set(.92,1.08,.90);
+
+  for(const x of [-.29,.29]){
+    const ear=outlinedMesh(new THREE.SphereGeometry(.065,8,6),skin,headG,1.01);
+    ear.position.set(x,0,.015);
+    ear.scale.set(.58,1,.62);
+  }
+
+  const cap=outlinedMesh(new THREE.SphereGeometry(.318,12,8,0,Math.PI*2,0,Math.PI*.58),hair,headG,1.008);
+  cap.position.y=.085;
+  cap.scale.set(.95,1.02,.93);
+
+  for(const [x,y,z,rz] of [
+    [-.18,.28,.08,-.30],[-.06,.32,.10,-.10],[.07,.31,.10,.12],[.19,.27,.08,.28]
   ]){
-    const spike=outlinedMesh(new THREE.ConeGeometry(.095,.27,5),M.hair,headG,1.006);
-    spike.position.set(x,y,z);spike.rotation.z=rz;spike.scale.x=sx;
+    const lock=outlinedMesh(new THREE.ConeGeometry(.065,.18,5),hair,headG,1.005);
+    lock.position.set(x,y,z);
+    lock.rotation.z=rz;
   }
-  // subtle hair highlight patch
-  const hi=mesh(new THREE.SphereGeometry(.09,8,6),M.hairHi,headG,false,false);
-  hi.scale.set(1.6,.55,.35);hi.position.set(-.13,.28,.30);
 
-  // Face always points local +Z. Pitcher root is rotated 180deg.
-  for(const x of [-.12,.12]){
-    const eye=mesh(new THREE.SphereGeometry(.024,7,5),M.eye,headG,false,false);
-    eye.position.set(x,.01,.312);
+  for(const x of [-.095,.095]){
+    const e=mesh(new THREE.SphereGeometry(.022,7,5),eye,headG,false,false);
+    e.position.set(x,.015,.278);
   }
-  const mouth=outlinedBox(0,-.12,.323,.13,.018,.018,mat(C.skinShade),headG);
+  const nose=mesh(new THREE.SphereGeometry(.025,7,5),skinShade,headG,false,false);
+  nose.position.set(0,-.045,.297);
+  outlinedBox(0,-.13,.294,.105,.016,.015,skinShade,headG);
 
-  function leg(x){
-    const hip=new THREE.Group();hip.position.set(x,-.02,0);pelvis.add(hip);
+  function makeLeg(x){
+    const hip=new THREE.Group();
+    hip.position.set(x,-.11,0);
+    pelvis.add(hip);
+    jointSphere(.13,hip,navy);
 
-    const upperGeo=new THREE.CylinderGeometry(.115,.13,.45,7);
-    const thigh=outlinedMesh(upperGeo,M.skin,hip,1.01);thigh.position.y=-.225;
+    const shortLeg=outlinedMesh(new THREE.CylinderGeometry(.145,.17,.24,8),navy,hip,1.01);
+    shortLeg.position.y=-.11;
 
-    const knee=new THREE.Group();knee.position.y=-.45;hip.add(knee);
-    const lowerGeo=new THREE.CylinderGeometry(.095,.105,.44,7);
-    const shin=outlinedMesh(lowerGeo,M.skin,knee,1.01);shin.position.y=-.22;
+    const thighRoot=new THREE.Group();
+    thighRoot.position.y=-.20;
+    hip.add(thighRoot);
+    limb(.46,.13,.115,thighRoot,skin);
 
-    // White sock occupies the lower leg and carries two blue bands.
-    const sock=outlinedMesh(new THREE.CylinderGeometry(.108,.108,.27,7),M.white,knee,1.01);
-    sock.position.y=-.315;
-    for(const yy of [-.215,-.285]){
-      const band=mesh(new THREE.CylinderGeometry(.112,.112,.043,7),M.blue,knee,false,false);
+    const knee=new THREE.Group();
+    knee.position.y=-.46;
+    thighRoot.add(knee);
+    jointSphere(.105,knee,skin);
+    const shin=limb(.42,.105,.087,knee,skin);
+
+    const sockMesh=outlinedMesh(new THREE.CylinderGeometry(.092,.10,.25,8),sock,knee,1.01);
+    sockMesh.position.y=-.31;
+    for(const yy of [-.215,-.275]){
+      const band=mesh(new THREE.CylinderGeometry(.101,.101,.034,8),blue,knee,false,false);
       band.position.y=yy;
     }
 
-    // Oversized approved blue shoe.
-    const shoeG=new THREE.Group();shoeG.position.set(0,-.47,.12);knee.add(shoeG);
-    outlinedBox(0,0,.08,.43,.20,.72,M.blue,shoeG);
-    outlinedBox(0,-.115,.08,.46,.075,.75,M.sole,shoeG);
-    // two white diagonal-ish marks represented by slim bars
-    const mark1=outlinedBox(-.07,.025,.31,.045,.055,.23,M.sole,shoeG);
-    mark1.rotation.x=-.20;
-    const mark2=outlinedBox(.07,.025,.31,.045,.055,.23,M.sole,shoeG);
-    mark2.rotation.x=-.20;
-    return {hip,knee,shoeG,shin};
+    const shoeG=new THREE.Group();
+    shoeG.position.set(0,-.46,.10);
+    knee.add(shoeG);
+
+    const shoeBody=outlinedMesh(new THREE.SphereGeometry(.22,10,7),blue,shoeG,1.012);
+    shoeBody.scale.set(1.12,.56,1.58);
+    shoeBody.position.z=.10;
+    outlinedBox(0,-.105,.12,.48,.065,.66,sole,shoeG);
+    for(const xx of [-.07,.07]){
+      const mark=outlinedBox(xx,.01,.25,.036,.055,.23,sole,shoeG);
+      mark.rotation.x=-.16;
+    }
+
+    return {hip,knee,shoeG,thighRoot,shin};
   }
-  const lLeg=leg(-.28), rLeg=leg(.28);
 
-  function arm(x){
-    const shoulder=new THREE.Group();shoulder.position.set(x,.54,0);pelvis.add(shoulder);
-    const upper=outlinedMesh(new THREE.CylinderGeometry(.085,.095,.34,7),M.skin,shoulder,1.01);
-    upper.position.y=-.17;
-    const elbow=new THREE.Group();elbow.position.y=-.34;shoulder.add(elbow);
-    const lower=outlinedMesh(new THREE.CylinderGeometry(.07,.082,.34,7),M.skin,elbow,1.01);
-    lower.position.y=-.17;
-    const hand=outlinedMesh(new THREE.SphereGeometry(.095,8,6),M.skin,elbow,1.01);
-    hand.position.y=-.36;
-    return {shoulder,elbow,hand};
+  const lLeg=makeLeg(-.24), rLeg=makeLeg(.24);
+
+  function makeArm(x,sign){
+    const shoulder=new THREE.Group();
+    shoulder.position.set(x,.76,0);
+    pelvis.add(shoulder);
+    jointSphere(.13,shoulder,shirt);
+
+    const sleeve=outlinedMesh(new THREE.CylinderGeometry(.12,.14,.20,8),shirt,shoulder,1.01);
+    sleeve.position.y=-.10;
+    const cuff=mesh(new THREE.CylinderGeometry(.125,.125,.045,8),blue,shoulder,false,false);
+    cuff.position.y=-.19;
+
+    const upperRoot=new THREE.Group();
+    upperRoot.position.y=-.20;
+    shoulder.add(upperRoot);
+    limb(.34,.095,.083,upperRoot,skin);
+
+    const elbow=new THREE.Group();
+    elbow.position.y=-.34;
+    upperRoot.add(elbow);
+    jointSphere(.083,elbow,skin);
+    limb(.32,.083,.065,elbow,skin);
+
+    const hand=jointSphere(.09,elbow,skin);
+    hand.position.y=-.34;
+
+    shoulder.rotation.z=sign*.13;
+    return {shoulder,elbow,hand,upperRoot};
   }
-  const lArm=arm(-.45),rArm=arm(.45);
 
-  lLeg.hip.rotation.z=-.04;rLeg.hip.rotation.z=.04;
-  lArm.shoulder.rotation.z=.18;rArm.shoulder.rotation.z=-.18;
+  const lArm=makeArm(-.43,1), rArm=makeArm(.43,-1);
 
-  root.userData.rig={pelvis,lLeg,rLeg,lArm,rArm,headG};
+  lLeg.hip.rotation.z=-.035;
+  rLeg.hip.rotation.z=.035;
+  lLeg.hip.rotation.x=.02;
+  rLeg.hip.rotation.x=-.04;
+
+  root.userData.role=role;
+  root.userData.rig={pelvis,lLeg,rLeg,lArm,rArm,headG,torso,shorts};
   return root;
 }
-const kicker=makeRig(1);kicker.position.set(KICKER.x,0,KICKER.z);
-const pitcher=makeRig(-1);pitcher.position.set(pitcherPos.x,0,pitcherPos.z);pitcher.rotation.y=Math.PI;
 
-// Keep the Three.js skeleton for animation/contact, but do NOT render the replacement 3D character.
-// The approved v1.3 character is drawn on the overlay canvas from these same joint positions.
-for(const root of [kicker,pitcher]){
-  root.traverse(o=>{
-    if(o.isMesh || o.isLineSegments) o.visible=false;
-  });
-}
+const kicker=makePlayer3D('kicker');
+kicker.position.set(KICKER.x,0,KICKER.z);
 
+const pitcher=makePlayer3D('pitcher');
+pitcher.position.set(pitcherPos.x,0,pitcherPos.z);
+pitcher.rotation.y=Math.PI;
 
-// --- Approved v1.3 character overlay ---
-// This is the old Canvas character language, projected from the live Three.js rig.
-// Result: exact flat/cartoon character design + WebGL depth-safe arena.
-const PLAYER_COL={
-  outline:'#171a1d',hair:'#342a25',hairHi:'#4a3a31',
-  skin:'#efb27f',skinShade:'#d99668',shirt:'#f2f2ee',
-  blue:'#315fa8',shorts:'#20252a',sock:'#f5f4ee',
-  shoe:'#315fa8',sole:'#f4f1e8',eye:'#1b1a18'
-};
-
-function worldPos(obj){
-  const p=new THREE.Vector3();
-  obj.getWorldPosition(p);
-  return p;
-}
-function avg3(a,b,t=.5){
-  return new THREE.Vector3(
-    a.x+(b.x-a.x)*t,
-    a.y+(b.y-a.y)*t,
-    a.z+(b.z-a.z)*t
-  );
-}
-function poseFromRig(root){
-  root.updateMatrixWorld(true);
-  const r=root.userData.rig;
-  const pelvis=worldPos(r.pelvis);
-  const lShoulder=worldPos(r.lArm.shoulder);
-  const rShoulder=worldPos(r.rArm.shoulder);
-  const chest=avg3(lShoulder,rShoulder,.5);
-  chest.y-=.05;
-
-  return {
-    pelvis, chest, head:worldPos(r.headG),
-    lHip:worldPos(r.lLeg.hip), lKnee:worldPos(r.lLeg.knee), lFoot:worldPos(r.lLeg.shoeG),
-    rHip:worldPos(r.rLeg.hip), rKnee:worldPos(r.rLeg.knee), rFoot:worldPos(r.rLeg.shoeG),
-    lShoulder, rShoulder,
-    lElbow:worldPos(r.lArm.elbow), rElbow:worldPos(r.rArm.elbow),
-    lHand:worldPos(r.lArm.hand), rHand:worldPos(r.rArm.hand)
-  };
-}
-function projectOverlay(p){
-  const q=p.clone().project(camera);
-  if(q.z<-1 || q.z>1) return null;
-  const w=stage.clientWidth,h=stage.clientHeight;
-  return {x:(q.x*.5+.5)*w,y:(-.5*q.y+.5)*h,z:q.z};
-}
-function drawApprovedPlayerOverlay(root,pose,opts={}){
-  const ctx=characterCtx,COL=PLAYER_COL;
-  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
-  const lerp3=(a,c,t)=>avg3(a,c,t);
-  const P=p=>projectOverlay(p);
-
-  const pPel=P(pose.pelvis),pChest=P(pose.chest);
-  if(!pPel||!pChest)return;
-
-  const pUp=P(new THREE.Vector3(pose.pelvis.x,pose.pelvis.y+1,pose.pelvis.z));
-  const S=clamp(pUp?Math.abs(pPel.y-pUp.y):42,24,72);
-
-  const capsule=(a,c,width,fill,outline=COL.outline)=>{
-    const A=P(a),C=P(c);if(!A||!C)return;
-    ctx.save();ctx.lineCap='round';
-    ctx.strokeStyle=outline;ctx.lineWidth=width+Math.max(2,S*.055);
-    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();
-    ctx.strokeStyle=fill;ctx.lineWidth=width;
-    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();ctx.restore();
-  };
-  const circle=(p,rad,fill,stroke=COL.outline)=>{
-    const q=P(p);if(!q)return;
-    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=Math.max(1.5,S*.04);
-    ctx.beginPath();ctx.arc(q.x,q.y,rad,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
-  };
-  const poly=(pts,fill)=>{
-    const q=pts.map(P);if(q.some(x=>!x))return;
-    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(2,S*.05);ctx.lineJoin='round';
-    ctx.beginPath();ctx.moveTo(q[0].x,q[0].y);
-    for(let i=1;i<q.length;i++)ctx.lineTo(q[i].x,q[i].y);
-    ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-  };
-  const shoe=(foot,knee,highlight=false)=>{
-    const F=P(foot),K=P(knee);if(!F||!K)return;
-    const sw=clamp(S*.44,16,30),sh=clamp(S*.19,8,14);
-    const ang=Math.atan2(F.y-K.y,F.x-K.x)+Math.PI/2;
-    ctx.save();ctx.translate(F.x,F.y);ctx.rotate(ang*.24);
-    ctx.fillStyle=COL.outline;ctx.beginPath();ctx.roundRect(-sw*.52,-sh*.62,sw*1.04,sh*1.24,sh*.46);ctx.fill();
-    ctx.fillStyle=highlight?'#3d78c8':COL.shoe;ctx.beginPath();ctx.roundRect(-sw*.48,-sh*.54,sw*.96,sh*.92,sh*.38);ctx.fill();
-    ctx.fillStyle=COL.sole;ctx.beginPath();ctx.roundRect(-sw*.48,sh*.17,sw*.96,sh*.28,sh*.10);ctx.fill();
-    ctx.strokeStyle=COL.sole;ctx.lineWidth=Math.max(2,S*.055);ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(-sw*.08,-sh*.35);ctx.lineTo(sw*.04,sh*.05);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(sw*.10,-sh*.35);ctx.lineTo(sw*.22,sh*.02);ctx.stroke();
-    ctx.restore();
-  };
-  const leg=(hip,knee,foot,highlight=false)=>{
-    const sockTop=lerp3(knee,foot,.34);
-    capsule(hip,knee,clamp(S*.22,9,16),COL.skin);
-    capsule(knee,sockTop,clamp(S*.19,8,14),COL.skin);
-    capsule(sockTop,foot,clamp(S*.20,8,15),COL.sock);
-    capsule(lerp3(sockTop,foot,.10),lerp3(sockTop,foot,.20),clamp(S*.205,9,15),COL.blue,COL.blue);
-    capsule(lerp3(sockTop,foot,.27),lerp3(sockTop,foot,.35),clamp(S*.205,9,15),COL.blue,COL.blue);
-    shoe(foot,knee,highlight);
-  };
-
-  const sh=P(new THREE.Vector3(pose.pelvis.x,.02,pose.pelvis.z));
-  if(sh){
-    ctx.save();ctx.globalAlpha=.18;ctx.fillStyle='#111';
-    ctx.beginPath();ctx.ellipse(sh.x,sh.y,S*.56,S*.14,0,0,Math.PI*2);ctx.fill();ctx.restore();
-  }
-
-  // Same old painter order.
-  const backShoulder=pose.rShoulder,backElbow=pose.rElbow,backHand=pose.rHand;
-  const bu=lerp3(backShoulder,backElbow,.30);
-  capsule(backShoulder,bu,clamp(S*.21,9,15),COL.shirt);
-  capsule(bu,backElbow,clamp(S*.16,7,12),COL.skin);
-  capsule(backElbow,backHand,clamp(S*.15,7,11),COL.skin);
-  circle(backHand,clamp(S*.095,4,7),COL.skin);
-  capsule(lerp3(backShoulder,backElbow,.20),lerp3(backShoulder,backElbow,.34),clamp(S*.215,9,15),COL.blue,COL.blue);
-
-  leg(pose.lHip,pose.lKnee,pose.lFoot,false);
-
-  const shL=P(pose.lShoulder),shR=P(pose.rShoulder);
-  const waistL=P(new THREE.Vector3(pose.pelvis.x-.30,pose.pelvis.y+.04,pose.pelvis.z));
-  const waistR=P(new THREE.Vector3(pose.pelvis.x+.30,pose.pelvis.y+.04,pose.pelvis.z));
-  if(shL&&shR&&waistL&&waistR){
-    ctx.save();ctx.fillStyle=COL.shirt;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(2,S*.05);ctx.lineJoin='round';
-    ctx.beginPath();ctx.moveTo(shL.x,shL.y);ctx.lineTo(shR.x,shR.y);ctx.lineTo(waistR.x,waistR.y);ctx.lineTo(waistL.x,waistL.y);ctx.closePath();ctx.fill();ctx.stroke();
-    const neck=P(new THREE.Vector3(pose.chest.x,pose.chest.y+.23,pose.chest.z));
-    if(neck){
-      ctx.strokeStyle=COL.blue;ctx.lineWidth=Math.max(3,S*.075);ctx.lineCap='round';
-      ctx.beginPath();ctx.arc(neck.x,neck.y+S*.02,S*.16,.20*Math.PI,.80*Math.PI);ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  const shortTopL=new THREE.Vector3(pose.pelvis.x-.31,pose.pelvis.y+.05,pose.pelvis.z);
-  const shortTopR=new THREE.Vector3(pose.pelvis.x+.31,pose.pelvis.y+.05,pose.pelvis.z);
-  const shortBL=lerp3(pose.lHip,pose.lKnee,.32), shortBR=lerp3(pose.rHip,pose.rKnee,.32);
-  poly([shortTopL,shortTopR,shortBR,shortBL],COL.shorts);
-  capsule(lerp3(shortTopL,shortBL,.20),lerp3(shortTopL,shortBL,.84),clamp(S*.055,2.5,4.5),COL.shirt,COL.shirt);
-  capsule(lerp3(shortTopR,shortBR,.20),lerp3(shortTopR,shortBR,.84),clamp(S*.055,2.5,4.5),COL.shirt,COL.shirt);
-
-  const fu=lerp3(pose.lShoulder,pose.lElbow,.30);
-  capsule(pose.lShoulder,fu,clamp(S*.21,9,15),COL.shirt);
-  capsule(fu,pose.lElbow,clamp(S*.16,7,12),COL.skin);
-  capsule(pose.lElbow,pose.lHand,clamp(S*.15,7,11),COL.skin);
-  circle(pose.lHand,clamp(S*.095,4,7),COL.skin);
-  capsule(lerp3(pose.lShoulder,pose.lElbow,.20),lerp3(pose.lShoulder,pose.lElbow,.34),clamp(S*.215,9,15),COL.blue,COL.blue);
-
-  leg(pose.rHip,pose.rKnee,pose.rFoot,!!opts.highlightFoot);
-
-  const H=P(pose.head);
-  if(H){
-    const hr=clamp(S*.34,13,23);
-    ctx.save();
-    ctx.fillStyle=COL.skin;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(1.7,S*.045);
-    ctx.beginPath();ctx.ellipse(H.x-hr*.88,H.y+hr*.05,hr*.18,hr*.28,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.ellipse(H.x+hr*.88,H.y+hr*.05,hr*.18,hr*.28,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.ellipse(H.x,H.y,hr*.90,hr,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-
-    ctx.fillStyle=COL.hair;ctx.lineJoin='round';
-    ctx.beginPath();
-    ctx.moveTo(H.x-hr*.90,H.y-hr*.18);
-    ctx.lineTo(H.x-hr*.74,H.y-hr*.70);
-    ctx.lineTo(H.x-hr*.38,H.y-hr*.58);
-    ctx.lineTo(H.x-hr*.10,H.y-hr*1.02);
-    ctx.lineTo(H.x+hr*.10,H.y-hr*.74);
-    ctx.lineTo(H.x+hr*.42,H.y-hr*.96);
-    ctx.lineTo(H.x+hr*.46,H.y-hr*.62);
-    ctx.lineTo(H.x+hr*.82,H.y-hr*.72);
-    ctx.lineTo(H.x+hr*.70,H.y-hr*.30);
-    ctx.lineTo(H.x+hr*.90,H.y-hr*.12);
-    ctx.lineTo(H.x+hr*.70,H.y+hr*.10);
-    ctx.lineTo(H.x-hr*.68,H.y+hr*.08);
-    ctx.closePath();ctx.fill();ctx.stroke();
-
-    ctx.globalAlpha=.35;ctx.fillStyle=COL.hairHi;
-    ctx.beginPath();ctx.ellipse(H.x-hr*.25,H.y-hr*.55,hr*.28,hr*.13,-.35,0,Math.PI*2);ctx.fill();
-    ctx.globalAlpha=1;
-
-    const localFront=new THREE.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
-    const toCam=camera.position.clone().sub(pose.head).normalize();
-    if(localFront.dot(toCam)>0){
-      ctx.fillStyle=COL.eye;
-      ctx.beginPath();ctx.ellipse(H.x-hr*.23,H.y+hr*.10,hr*.055,hr*.11,0,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.ellipse(H.x+hr*.23,H.y+hr*.10,hr*.055,hr*.11,0,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle=COL.skinShade;ctx.lineWidth=Math.max(1,S*.025);ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(H.x-hr*.08,H.y+hr*.38);ctx.lineTo(H.x+hr*.08,H.y+hr*.38);ctx.stroke();
-    }
-    ctx.restore();
-  }
-}
-function drawCharacterOverlay(){
-  const w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-  if(characterCanvas.width!==Math.round(w*dpr)||characterCanvas.height!==Math.round(h*dpr)){
-    characterCanvas.width=Math.round(w*dpr);
-    characterCanvas.height=Math.round(h*dpr);
-  }
-  characterCtx.setTransform(dpr,0,0,dpr,0,0);
-  characterCtx.clearRect(0,0,w,h);
-
-  // Farther character first so near character visually wins if they overlap.
-  const items=[
-    {root:kicker,pose:poseFromRig(kicker)},
-    {root:pitcher,pose:poseFromRig(pitcher)}
-  ].sort((a,b)=>camera.position.distanceTo(b.pose.pelvis)-camera.position.distanceTo(a.pose.pelvis));
-
-  for(const item of items) drawApprovedPlayerOverlay(item.root,item.pose,{highlightFoot:false});
-}
 // Ball
 const ball=mesh(new THREE.SphereGeometry(.42,18,12),M.ball,world,true,true);
 ball.visible=false;
@@ -969,41 +813,85 @@ function classifyPitch(){
 function startSwing(lift=0){
   if(!ballState.active||ballState.phase!=='pitch')return;
   swingLift=Math.max(0,Math.min(1,lift));
-  swingStart=performance.now();swingActive=true;contactDone=false;
+  swingStart=performance.now()-85;swingActive=true;contactDone=false;
 }
 
 function updateKickerAnim(now){
   const r=kicker.userData.rig;
+
+  r.lArm.shoulder.rotation.x*=.82;
+  r.rArm.shoulder.rotation.x*=.82;
+  r.lLeg.hip.rotation.x*=.82;
+  r.lLeg.knee.rotation.x*=.82;
+
   if(!swingActive){
-    r.rLeg.hip.rotation.x=-.08;
+    r.rLeg.hip.rotation.x=-.06;
     r.rLeg.knee.rotation.x=.10;
+    r.pelvis.rotation.x*=.82;
+    r.pelvis.rotation.y*=.82;
     return;
   }
-  const t=Math.min(1,(now-swingStart)/430);
+
+  const t=Math.min(1,(now-swingStart)/560);
   let hip=0,knee=0;
-  if(t<.20){
-    const u=t/.20;hip=.55*u;knee=-.75*u;
-  }else if(t<.55){
-    const u=(t-.20)/.35;hip=.55-1.75*u;knee=-.75+1.05*u;
+
+  if(t<.24){
+    const u=t/.24;
+    hip=.55*u;knee=-.72*u;
+    r.pelvis.rotation.x=-.07*u;
+    r.pelvis.rotation.y=-.10*u;
+    r.lArm.shoulder.rotation.x=-.22*u;
+    r.rArm.shoulder.rotation.x=.24*u;
+  }else if(t<.58){
+    const u=(t-.24)/.34;
+    hip=.55-1.72*u;knee=-.72+1.02*u;
+    r.pelvis.rotation.x=-.07+.16*u;
+    r.pelvis.rotation.y=-.10+.24*u;
+    r.lArm.shoulder.rotation.x=-.22+.40*u;
+    r.rArm.shoulder.rotation.x=.24-.46*u;
   }else{
-    const u=(t-.55)/.45;hip=-1.20+1.12*u;knee=.30-.20*u;
+    const u=(t-.58)/.42;
+    hip=-1.17+1.10*u;knee=.30-.20*u;
+    r.pelvis.rotation.x=.09*(1-u);
+    r.pelvis.rotation.y=.14*(1-u);
+    r.lArm.shoulder.rotation.x=.18*(1-u);
+    r.rArm.shoulder.rotation.x=-.22*(1-u);
   }
+
   r.rLeg.hip.rotation.x=hip;
   r.rLeg.knee.rotation.x=knee;
-  r.pelvis.rotation.y=.08*Math.sin(Math.min(1,t)*Math.PI);
-  if(t>=1){swingActive=false;r.pelvis.rotation.y=0}
+
+  if(t>=1){
+    swingActive=false;
+    r.pelvis.rotation.set(0,0,0);
+  }
 }
 
 function updatePitcherAnim(now){
   const r=pitcher.userData.rig;
-  let p=ballState.phase==='windup'?Math.min(1,(now-windupStart)/820):1;
-  if(ballState.phase==='idle'||ballState.phase==='hit')p=0;
-  const load=Math.min(1,p/.25);
-  const throwP=Math.max(0,Math.min(1,(p-.25)/.35));
-  r.rArm.shoulder.rotation.x=.55*load-1.55*throwP;
-  r.rArm.elbow.rotation.x=-.55*load+.85*throwP;
-  r.lLeg.hip.rotation.x=-.35*throwP;
-  r.pelvis.rotation.x=.08*throwP;
+  let p=ballState.phase==='windup'?Math.min(1,(now-windupStart)/820):0;
+
+  r.pelvis.rotation.x*=.78;
+  r.pelvis.rotation.y*=.78;
+  r.lArm.shoulder.rotation.x*=.78;
+  r.rArm.shoulder.rotation.x*=.78;
+  r.rArm.elbow.rotation.x*=.78;
+  r.lLeg.hip.rotation.x*=.78;
+  r.lLeg.knee.rotation.x*=.78;
+
+  if(p<=0)return;
+
+  const load=Math.min(1,p/.28);
+  const drive=Math.max(0,Math.min(1,(p-.28)/.34));
+  const follow=Math.max(0,Math.min(1,(p-.62)/.38));
+
+  r.rArm.shoulder.rotation.x=.55*load-1.65*drive+.78*follow;
+  r.rArm.elbow.rotation.x=-.48*load+.64*drive-.20*follow;
+  r.lArm.shoulder.rotation.x=-.24*load+.38*drive-.14*follow;
+  r.lLeg.hip.rotation.x=-.42*load+.28*drive+.10*follow;
+  r.lLeg.knee.rotation.x=.28*load-.18*drive;
+  r.pelvis.rotation.x=.06*load-.12*drive+.06*follow;
+  r.pelvis.rotation.y=-.06*load+.12*drive-.06*follow;
 }
 
 function detectKickContact(){
@@ -1023,16 +911,27 @@ function detectKickContact(){
   };
   let type=null,quality=0;
   const df=p.distanceTo(foot);
-  if(df<=.78){type='FOOT';quality=Math.max(0,1-df/.78)}
+  // Forgiving contact: if the visible ball overlaps the visible foot/leg, count it.
+  if(df<=1.05){type='FOOT';quality=Math.max(0,1-df/1.05)}
   else{
     const ds=pointSegDist(p,knee,foot);
-    if(ds<=.55){type='SHIN';quality=Math.max(0,1-ds/.55)}
+    if(ds<=.78){type='SHIN';quality=Math.max(0,1-ds/.78)}
     else{
       const dl=pointSegDist(p,hip,knee);
-      if(dl<=.48){type='LEG';quality=Math.max(0,1-dl/.48)}
+      if(dl<=.68){type='LEG';quality=Math.max(0,1-dl/.68)}
     }
   }
-  if(!type)return false;
+  if(!type){
+    // Final visual-contact fallback: during a live swing, a ball passing through the visible
+    // kicking lane should not ghost through the leg due to small rig/overlay discrepancies.
+    const laneDx=Math.abs(p.x-KICKER.x);
+    const laneDz=Math.abs(p.z-KICKER.z);
+    if(laneDx<=.95 && laneDz<=2.10 && p.y<=1.65){
+      type='FOOT';quality=.35;
+    }else{
+      return false;
+    }
+  }
 
   contactDone=true;swingActive=true;
   const base=type==='FOOT'?27:type==='SHIN'?22:18;
@@ -1182,10 +1081,6 @@ function resize(){
   const r=stage.getBoundingClientRect();
   const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));
   renderer.setSize(w,h,false);
-  const dpr=Math.min(devicePixelRatio||1,2);
-  characterCanvas.width=Math.max(1,Math.round(w*dpr));
-  characterCanvas.height=Math.max(1,Math.round(h*dpr));
-  characterCtx.setTransform(dpr,0,0,dpr,0,0);
   camera.aspect=w/h;camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stage);resize();
@@ -1198,7 +1093,6 @@ function animate(now){
   ball.visible=ballState.active;
   updateHud();
   renderer.render(scene,camera);
-  drawCharacterOverlay();
   requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
