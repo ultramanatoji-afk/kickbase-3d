@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.4.0</title>
+<title>KICK BASE 3D — Three.js v1.4.1</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -51,7 +51,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.1</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -63,7 +63,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.4.0</b>
+    <b style="color:#ffd166">VERSION 1.4.1</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -105,7 +105,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">WebGLの深度バッファで床・壁・柱・Crocs・キャラの前後関係を処理。Canvas 2DのPainter順依存を廃止。</div>
+  <div id="note">Three.jsのZバッファは維持。配色・キャラ比率・フラット表現は承認済みv1.3デザインへ復帰。</div>
 </div>
 </div>
 
@@ -125,15 +125,13 @@ try{
   throw e;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.shadowMap.enabled=false;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.02;
+renderer.toneMapping=THREE.NoToneMapping;
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0xcbd0cc);
-scene.fog=new THREE.Fog(0xcbd0cc,62,105);
+scene.background=new THREE.Color(0xc6cecf);
+scene.fog=null;
 
 const camera=new THREE.PerspectiveCamera(46,1,.08,180);
 let currentView='kicker';
@@ -141,29 +139,26 @@ const orbit={target:new THREE.Vector3(16.05,.92,12.8),yaw:0,pitch:0,dist:20};
 let dragging=false,lastX=0,lastY=0,pinchDist=0;
 
 const C={
-  tile:0xbd7447,grout:0x746b63,cream:0xeee6d5,creamSide:0xd8ceba,
-  dark:0x24282a,green:0x56733d,greenDark:0x3c592d,blue:0x315fa8,
-  white:0xf2f2ee,skin:0xefb27f,hair:0x342a25,shorts:0x20252a,sole:0xf4f1e8
+  // v1.3 approved palette
+  tile:0xb87348, grout:0x7f766d, cream:0xeee6d5, creamSide:0xd8ceba,
+  outline:0x171a1d, dark:0x24282a, green:0x56733d, greenDark:0x3c592d,
+  blue:0x315fa8, white:0xf2f2ee, skin:0xefb27f, skinShade:0xd99668,
+  hair:0x342a25, hairHi:0x4a3a31, shorts:0x20252a, sole:0xf4f1e8, eye:0x1b1a18
 };
 
-const mat=(color,rough=.78,metal=.02)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+// Flat materials intentionally reproduce the old Canvas look.
+// WebGL still provides the depth buffer, but lighting no longer changes the approved colors.
+const mat=(color)=>new THREE.MeshBasicMaterial({color});
 const M={
-  tile:mat(C.tile,.9), cream:mat(C.cream,.92), creamSide:mat(C.creamSide,.94),
-  pillar:mat(0xe8dfcd,.9), dark:mat(C.dark,.72,.15), green:mat(C.green,.96),
-  greenDark:mat(C.greenDark,.98), blue:mat(C.blue,.7), white:mat(C.white,.82),
-  skin:mat(C.skin,.9), hair:mat(C.hair,.92), shorts:mat(C.shorts,.82),
-  sole:mat(C.sole,.85), ball:mat(0xe6dfd4,.78), drain:mat(0x242629,.58,.68),
-  glass:new THREE.MeshPhysicalMaterial({color:0x8da2a5,roughness:.18,metalness:.02,transparent:true,opacity:.48}),
+  tile:mat(C.tile), cream:mat(C.cream), creamSide:mat(C.creamSide),
+  pillar:mat(0xe8dfcd), dark:mat(C.dark), green:mat(C.green),
+  greenDark:mat(C.greenDark), blue:mat(C.blue), white:mat(C.white),
+  skin:mat(C.skin), hair:mat(C.hair), hairHi:mat(C.hairHi), shorts:mat(C.shorts),
+  sole:mat(C.sole), outline:mat(C.outline), ball:mat(0xe6dfd4), drain:mat(0x242629),
+  eye:mat(C.eye),
+  glass:new THREE.MeshBasicMaterial({color:0x8da2a5,transparent:true,opacity:.48,depthWrite:false}),
   grout:new THREE.LineBasicMaterial({color:C.grout,transparent:true,opacity:.78}),
 };
-
-scene.add(new THREE.HemisphereLight(0xfff4df,0x77857c,1.85));
-const sun=new THREE.DirectionalLight(0xfff1d8,2.25);
-sun.position.set(8,22,-6);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-45;sun.shadow.camera.right=55;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-12;
-sun.shadow.camera.near=1;sun.shadow.camera.far=90;
-scene.add(sun);
 
 
 const world=new THREE.Group();scene.add(world);
@@ -177,7 +172,7 @@ const KICKER={x:16.12,z:3.65};
 const BATTER_CENTER=16.12,BATTER_X_RANGE=5.0;
 
 function mesh(geo,material,parent=world,cast=true,receive=true){
-  const o=new THREE.Mesh(geo,material);o.castShadow=cast;o.receiveShadow=receive;parent.add(o);return o;
+  const o=new THREE.Mesh(geo,material);o.castShadow=false;o.receiveShadow=false;parent.add(o);return o;
 }
 function box(x,y,z,w,h,d,material=M.cream,parent=world){
   const o=mesh(new THREE.BoxGeometry(w,h,d),material,parent);
@@ -211,27 +206,24 @@ floorShape.closePath();
 function tileTexture(){
   const c=document.createElement('canvas');c.width=c.height=128;
   const x=c.getContext('2d');
-  x.fillStyle='#bd7447';x.fillRect(0,0,128,128);
-  const g=x.createLinearGradient(0,0,128,128);
-  g.addColorStop(0,'rgba(255,210,165,.08)');g.addColorStop(1,'rgba(70,25,8,.06)');
-  x.fillStyle=g;x.fillRect(0,0,128,128);
-  x.strokeStyle='#746b63';x.lineWidth=5;
+  x.fillStyle='#b87348';x.fillRect(0,0,128,128);
+  x.strokeStyle='#7f766d';x.lineWidth=5;
   x.strokeRect(1.5,1.5,125,125);
   const t=new THREE.CanvasTexture(c);
   t.wrapS=t.wrapT=THREE.RepeatWrapping;
-  t.repeat.set(46.7,47.3);
+  // ShapeGeometry UVs use the floor's world-space X/Z values here:
+  // repeat 1 = exactly one visible tile per game unit.
+  t.repeat.set(1,1);
   t.colorSpace=THREE.SRGBColorSpace;
   t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   return t;
 }
-const floorMat=new THREE.MeshStandardMaterial({map:tileTexture(),color:0xffffff,roughness:.9,metalness:0});
+const floorMat=new THREE.MeshBasicMaterial({map:tileTexture(),color:0xffffff});
 const floorGeo=new THREE.ShapeGeometry(floorShape);
 const floor=mesh(floorGeo,floorMat,world,false,true);
 floor.rotation.x=Math.PI/2;
 floor.position.y=0;
 
-// subtle glossy floor response without changing tile color
-floorMat.envMapIntensity=.15;
 
 // --- Walls: red/high and purple/low classification ---
 wallSegment(leftWallX,-3.31,34.50,-3.31,ceilingH,highT,M.creamSide);
@@ -333,60 +325,111 @@ for(let y=1;y<4;y+=.8){
 }
 
 // --- Character rig (same design for kicker and pitcher) ---
+const OUTLINE_MAT=new THREE.LineBasicMaterial({color:C.outline,transparent:true,opacity:.95});
+function outlinedMesh(geo,material,parent,scale=1.005){
+  const o=mesh(geo,material,parent,false,false);
+  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geo,24),OUTLINE_MAT);
+  edges.scale.setScalar(scale);
+  o.add(edges);
+  return o;
+}
+function outlinedBox(x,y,z,w,h,d,material,parent){
+  const o=outlinedMesh(new THREE.BoxGeometry(w,h,d),material,parent,1.008);
+  o.position.set(x,y,z);return o;
+}
 function makeRig(facing=1){
   const root=new THREE.Group();world.add(root);
   root.userData.facing=facing;
 
+  // Approved v1.3 silhouette:
+  // large rounded head, short torso, readable legs and oversized blue shoes.
   const pelvis=new THREE.Group();pelvis.position.y=1.02;root.add(pelvis);
 
-  const torso=box(0,.52,0,.88,1.08,.44,M.white,pelvis);
-  // blue collar + sleeve bands
-  box(0,1.03,-.005,.40,.08,.46,M.blue,pelvis);
-  box(-.49,.72,0,.11,.28,.42,M.blue,pelvis);
-  box(.49,.72,0,.11,.28,.42,M.blue,pelvis);
+  // Shirt: short, broad, simple.
+  const torso=outlinedBox(0,.36,0,.78,.72,.38,M.white,pelvis);
+  outlinedBox(0,.70,.005,.35,.065,.40,M.blue,pelvis);
+  outlinedBox(-.43,.49,0,.11,.22,.39,M.blue,pelvis);
+  outlinedBox(.43,.49,0,.11,.22,.39,M.blue,pelvis);
 
-  const shorts=box(0,-.02,0,.82,.42,.47,M.shorts,pelvis);
-  box(-.37,-.02,.245,.055,.38,.02,M.white,pelvis);
-  box(.37,-.02,.245,.055,.38,.02,M.white,pelvis);
+  // Shorts with clear white side stripes.
+  const shorts=outlinedBox(0,-.05,0,.68,.38,.43,M.shorts,pelvis);
+  outlinedBox(-.295,-.05,.222,.052,.34,.018,M.white,pelvis);
+  outlinedBox(.295,-.05,.222,.052,.34,.018,M.white,pelvis);
 
-  const headG=new THREE.Group();headG.position.set(0,1.48,0);pelvis.add(headG);
-  const head=mesh(new THREE.SphereGeometry(.42,18,12),M.skin,headG);head.scale.set(.92,1.05,.9);
-  const hair=mesh(new THREE.SphereGeometry(.445,16,10,0,Math.PI*2,0,Math.PI*.56),M.hair,headG);
-  hair.position.y=.12;
-  // face points toward local +Z; rotate root for pitcher
-  for(const x of [-.14,.14]){
-    const eye=mesh(new THREE.SphereGeometry(.025,8,6),mat(0x1b1a18,.9),headG,false,false);
-    eye.position.set(x,.02,.372*facing);
+  // Head centered at the same approximate height as old pose.head (2.24).
+  const headG=new THREE.Group();headG.position.set(0,1.20,0);pelvis.add(headG);
+  const headGeo=new THREE.SphereGeometry(.35,12,9);
+  const head=outlinedMesh(headGeo,M.skin,headG,1.012);
+  head.scale.set(.92,1.05,.88);
+
+  // Hair cap + small spikes, preserving the old dark rounded/spiky silhouette.
+  const hair=outlinedMesh(new THREE.SphereGeometry(.365,12,8,0,Math.PI*2,0,Math.PI*.57),M.hair,headG,1.008);
+  hair.position.y=.10;
+  hair.scale.set(.98,1.0,.94);
+  for(const [x,y,z,rz,sx] of [
+    [-.25,.29,.02,-.35,.85],[-.12,.34,.02,-.18,1.0],[.02,.36,.02,.08,.95],
+    [.17,.34,.02,.23,.92],[.29,.27,.02,.38,.80]
+  ]){
+    const spike=outlinedMesh(new THREE.ConeGeometry(.095,.27,5),M.hair,headG,1.006);
+    spike.position.set(x,y,z);spike.rotation.z=rz;spike.scale.x=sx;
   }
+  // subtle hair highlight patch
+  const hi=mesh(new THREE.SphereGeometry(.09,8,6),M.hairHi,headG,false,false);
+  hi.scale.set(1.6,.55,.35);hi.position.set(-.13,.28,.30);
+
+  // Face always points local +Z. Pitcher root is rotated 180deg.
+  for(const x of [-.12,.12]){
+    const eye=mesh(new THREE.SphereGeometry(.024,7,5),M.eye,headG,false,false);
+    eye.position.set(x,.01,.312);
+  }
+  const mouth=outlinedBox(0,-.12,.323,.13,.018,.018,mat(C.skinShade),headG);
 
   function leg(x){
-    const hip=new THREE.Group();hip.position.set(x,-.18,0);pelvis.add(hip);
-    const thigh=mesh(new THREE.CylinderGeometry(.13,.145,.63,8),M.skin,hip);thigh.position.y=-.31;
-    const knee=new THREE.Group();knee.position.y=-.62;hip.add(knee);
-    const shin=mesh(new THREE.CylinderGeometry(.105,.12,.60,8),M.skin,knee);shin.position.y=-.30;
-    const sock=mesh(new THREE.CylinderGeometry(.12,.12,.29,8),M.white,knee);sock.position.y=-.43;
-    const band1=mesh(new THREE.CylinderGeometry(.123,.123,.045,8),M.blue,knee);band1.position.y=-.31;
-    const band2=mesh(new THREE.CylinderGeometry(.123,.123,.045,8),M.blue,knee);band2.position.y=-.39;
-    const shoeG=new THREE.Group();shoeG.position.set(0,-.62,.15*facing);knee.add(shoeG);
-    const shoe=box(0,0,.12*facing,.34,.18,.66,M.blue,shoeG);
-    box(0,-.105,.12*facing,.37,.07,.70,M.sole,shoeG);
+    const hip=new THREE.Group();hip.position.set(x,-.02,0);pelvis.add(hip);
+
+    const upperGeo=new THREE.CylinderGeometry(.115,.13,.45,7);
+    const thigh=outlinedMesh(upperGeo,M.skin,hip,1.01);thigh.position.y=-.225;
+
+    const knee=new THREE.Group();knee.position.y=-.45;hip.add(knee);
+    const lowerGeo=new THREE.CylinderGeometry(.095,.105,.44,7);
+    const shin=outlinedMesh(lowerGeo,M.skin,knee,1.01);shin.position.y=-.22;
+
+    // White sock occupies the lower leg and carries two blue bands.
+    const sock=outlinedMesh(new THREE.CylinderGeometry(.108,.108,.27,7),M.white,knee,1.01);
+    sock.position.y=-.315;
+    for(const yy of [-.215,-.285]){
+      const band=mesh(new THREE.CylinderGeometry(.112,.112,.043,7),M.blue,knee,false,false);
+      band.position.y=yy;
+    }
+
+    // Oversized approved blue shoe.
+    const shoeG=new THREE.Group();shoeG.position.set(0,-.47,.12);knee.add(shoeG);
+    outlinedBox(0,0,.08,.43,.20,.72,M.blue,shoeG);
+    outlinedBox(0,-.115,.08,.46,.075,.75,M.sole,shoeG);
+    // two white diagonal-ish marks represented by slim bars
+    const mark1=outlinedBox(-.07,.025,.31,.045,.055,.23,M.sole,shoeG);
+    mark1.rotation.x=-.20;
+    const mark2=outlinedBox(.07,.025,.31,.045,.055,.23,M.sole,shoeG);
+    mark2.rotation.x=-.20;
     return {hip,knee,shoeG,shin};
   }
-  const lLeg=leg(-.27), rLeg=leg(.27);
+  const lLeg=leg(-.28), rLeg=leg(.28);
 
   function arm(x){
-    const shoulder=new THREE.Group();shoulder.position.set(x,.78,0);pelvis.add(shoulder);
-    const upper=mesh(new THREE.CylinderGeometry(.095,.105,.50,8),M.skin,shoulder);upper.position.y=-.25;
-    const elbow=new THREE.Group();elbow.position.y=-.49;shoulder.add(elbow);
-    const lower=mesh(new THREE.CylinderGeometry(.075,.09,.48,8),M.skin,elbow);lower.position.y=-.24;
-    const hand=mesh(new THREE.SphereGeometry(.105,10,8),M.skin,elbow);hand.position.y=-.50;
+    const shoulder=new THREE.Group();shoulder.position.set(x,.54,0);pelvis.add(shoulder);
+    const upper=outlinedMesh(new THREE.CylinderGeometry(.085,.095,.34,7),M.skin,shoulder,1.01);
+    upper.position.y=-.17;
+    const elbow=new THREE.Group();elbow.position.y=-.34;shoulder.add(elbow);
+    const lower=outlinedMesh(new THREE.CylinderGeometry(.07,.082,.34,7),M.skin,elbow,1.01);
+    lower.position.y=-.17;
+    const hand=outlinedMesh(new THREE.SphereGeometry(.095,8,6),M.skin,elbow,1.01);
+    hand.position.y=-.36;
     return {shoulder,elbow,hand};
   }
-  const lArm=arm(-.52),rArm=arm(.52);
+  const lArm=arm(-.45),rArm=arm(.45);
 
-  // proportions / stance
   lLeg.hip.rotation.z=-.04;rLeg.hip.rotation.z=.04;
-  lArm.shoulder.rotation.z=.16;rArm.shoulder.rotation.z=-.16;
+  lArm.shoulder.rotation.z=.18;rArm.shoulder.rotation.z=-.18;
 
   root.userData.rig={pelvis,lLeg,rLeg,lArm,rArm,headG};
   return root;
