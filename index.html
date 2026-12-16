@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.4.3</title>
+<title>KICK BASE 3D — Three.js v1.4.4</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -53,7 +53,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.3</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.4</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -66,7 +66,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.4.3</b>
+    <b style="color:#ffd166">VERSION 1.4.4</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -109,7 +109,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">フィールドはv1.3.18仕様をThree.jsへ忠実移植。右側植栽・芝・巾木・窓・ドア・排水口・最低ライン・天井を復元。</div>
+  <div id="note">フィールドはv1.3.18仕様をThree.jsへ忠実移植。キッカー視点はホーム壁の内側へ移動し、壁に遮られないよう修正。</div>
 </div>
 </div>
 
@@ -809,7 +809,7 @@ let windupStart=0,swingStart=0,swingLift=0,swingActive=false,contactDone=false;
 
 // --- Camera presets + free orbit ---
 const presets={
-  kicker:{pos:[16.05,3.10,-7.15],target:[16.05,.92,12.8],fov:46},
+  kicker:{pos:[16.05,3.10,-1.65],target:[16.05,.95,12.8],fov:46},
   pitcher:{pos:[20.15,4.45,43.4],target:[16.05,.92,11.2],fov:48},
   top:{pos:[22,65,24],target:[22,0,28],fov:43},
   hr:{pos:[22,4.2,61],target:[18,1.3,25],fov:48}
