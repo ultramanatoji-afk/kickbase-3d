@@ -3,1888 +3,770 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.3.18</title>
+<title>KICK BASE 3D — Three.js v1.4.0</title>
 <style>
-  :root { color-scheme: dark; }
-  html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
-  #app { height:100%; display:flex; flex-direction:column; }
-  header { height:54px; padding:0 14px; display:flex; align-items:center; justify-content:space-between;
-           background:#15191d; border-bottom:1px solid #2c3339; flex:0 0 auto; }
-  header .title { font-weight:800; letter-spacing:.08em; font-size:15px; }
-  header .sub { color:#8f9aa3; font-size:11px; }
-  #stage { position:relative; flex:1 1 auto; min-height:0; background:linear-gradient(#d8d4ca,#bfc7ca); }
-  canvas { width:100%; height:100%; display:block; touch-action:none; }
-  #hud { position:absolute; left:10px; top:10px; background:#101317d9; border:1px solid #353c43;
-         border-radius:10px; padding:8px 10px; font-size:11px; line-height:1.45; pointer-events:none; }
-  #orientation { position:absolute; right:10px; top:10px; background:#101317d9; border:1px solid #353c43;
-         border-radius:10px; padding:8px 10px; font-size:11px; line-height:1.45; pointer-events:none; text-align:right; }
-  #controls { flex:0 0 auto; padding:8px; display:flex; gap:7px; flex-wrap:wrap; background:#15191d;
-              border-top:1px solid #2c3339; }
-  button { border:1px solid #3d474f; background:#252b31; color:#f2f5f7; padding:9px 12px; border-radius:9px;
-           font-size:12px; font-weight:650; }
-  button.active { background:#e8a24a; color:#17120d; border-color:#e8a24a; }
-  #note { flex-basis:100%; color:#8f9aa3; font-size:10px; padding:0 3px 2px; }
-  #gamehud { position:absolute; left:10px; bottom:10px; min-width:205px; background:#101317e8; border:1px solid #353c43;
-             border-radius:10px; padding:9px 11px; font-size:11px; line-height:1.45; pointer-events:none; }
-  #gamehud .call { font-size:14px; font-weight:800; letter-spacing:.04em; }
-  #gamehud .count { font-variant-numeric:tabular-nums; margin-top:3px; }
-  #pitchPanel { flex-basis:100%; display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:7px 3px 0; border-top:1px solid #2b3238; }
-  #pitchPanel label { display:flex; align-items:center; gap:6px; font-size:11px; color:#cbd2d8; }
-  #pitchPanel input[type=range] { width:126px; accent-color:#e8a24a; }
-  #pitchPanel .readout { min-width:50px; color:#f1c27d; font-variant-numeric:tabular-nums; font-size:11px; }
-  #pitchPanel .preset { padding:7px 10px; }
-  #pitchBtn { background:#e8a24a; color:#17120d; border-color:#e8a24a; min-width:72px; }
-  #pitchBtn:disabled { opacity:.55; }
-  #oneHandPanel { flex-basis:100%; display:flex; align-items:center; gap:10px; padding:7px 3px 0; border-top:1px solid #2b3238; }
-  #oneHandPad { position:relative; flex:1 1 280px; height:88px; border-radius:16px; border:1px solid #4c5962;
-                background:linear-gradient(180deg,#222a30,#182026); touch-action:none; overflow:hidden; user-select:none; }
-  #oneHandPad.active { border-color:#70c9ff; box-shadow:0 0 18px #4bbcff33 inset; }
-  #padCenter { position:absolute; left:50%; top:9px; bottom:9px; width:1px; background:#5f6a71; opacity:.55; }
-  #padGuide { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
-              color:#c4cdd3; font-size:11px; line-height:1.45; pointer-events:none; }
-  #padGuide b { color:#fff; font-size:12px; }
-  #padThumb { position:absolute; left:50%; top:62%; width:34px; height:34px; border-radius:50%; transform:translate(-50%,-50%);
-              background:#61b9e8; border:2px solid #d8f4ff; box-shadow:0 3px 10px #0008; pointer-events:none; }
-  #padLift { min-width:82px; font-size:11px; color:#9fdcff; font-variant-numeric:tabular-nums; text-align:center; }
-  #timingHud { position:absolute; left:50%; top:10px; transform:translateX(-50%); width:min(390px,52vw); min-width:220px;
-               background:#101317e8; border:1px solid #353c43; border-radius:11px; padding:8px 10px 9px; pointer-events:none; }
-  #timingLabel { text-align:center; font-size:12px; font-weight:800; letter-spacing:.05em; margin-bottom:5px; }
-  #timingTrack { position:relative; height:13px; border-radius:8px; background:#30363b; overflow:visible; border:1px solid #515a61; }
-  #timingZone { position:absolute; top:0; bottom:0; background:#4eaf63; border-radius:7px; opacity:.72; }
-  #timingPerfect { position:absolute; top:1px; bottom:1px; background:#88f29a; border-radius:6px; box-shadow:0 0 7px #7dff91aa; }
-  #timingMarker { position:absolute; top:50%; width:16px; height:16px; border-radius:50%; background:#ffd166; border:2px solid #fff7da;
-                  transform:translate(-50%,-50%); box-shadow:0 0 0 2px #0007; left:0%; }
-  #timingHint { text-align:center; margin-top:5px; font-size:10px; color:#adb7be; }
-  #timingHud.ready { border-color:#63d979; box-shadow:0 0 18px #4bd86655; }
-  #timingHud.ready #timingLabel { color:#8cff9d; font-size:15px; }
-  #kickFlash { position:absolute; left:50%; top:43%; transform:translate(-50%,-50%) scale(.82); opacity:0; pointer-events:none;
-               font-size:34px; font-weight:900; letter-spacing:.08em; color:#fff; background:#28a94dcc; border:2px solid #aaffb8;
-               border-radius:14px; padding:9px 18px; text-shadow:0 2px 3px #0009; transition:opacity .07s,transform .07s; }
-  #kickFlash.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
-  @media (max-width:600px){ #pitchPanel input[type=range]{width:105px;} #gamehud{min-width:180px;} #timingHud{width:56vw;min-width:190px;} #kickFlash{font-size:28px;} #oneHandPad{height:94px;} }
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#101214;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#app{height:100%;display:flex;flex-direction:column}
+header{height:52px;flex:0 0 auto;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#15191d;border-bottom:1px solid #2c3339}
+.title{font-size:14px;font-weight:850;letter-spacing:.08em}.sub{font-size:10px;color:#929da5}
+#stage{position:relative;flex:1 1 auto;min-height:0;background:#c9cfcc}
+#view{width:100%;height:100%;display:block;touch-action:none}
+.panel{position:absolute;background:#101317d9;border:1px solid #353c43;border-radius:10px;padding:7px 9px;font-size:10px;line-height:1.4;pointer-events:none}
+#hud{left:8px;top:8px}
+#cameraHud{right:8px;top:8px;text-align:right;max-width:45vw}
+#timing{left:50%;top:8px;transform:translateX(-50%);width:min(360px,48vw);min-width:205px}
+#timingLabel{text-align:center;font-size:12px;font-weight:850;margin-bottom:4px}
+#track{height:12px;border:1px solid #515a61;background:#30363b;border-radius:7px;position:relative}
+#zone{position:absolute;top:0;bottom:0;background:#4eaf63aa;border-radius:6px}
+#perfect{position:absolute;top:1px;bottom:1px;background:#8cf29aaa;border-radius:5px}
+#marker{position:absolute;top:50%;width:15px;height:15px;border-radius:50%;background:#ffd166;border:2px solid #fff7da;transform:translate(-50%,-50%);left:0}
+#timingHint{text-align:center;color:#aeb8bf;margin-top:4px}
+#gameHud{left:8px;bottom:8px;min-width:190px}
+#call{font-size:13px;font-weight:850}
+#controls{flex:0 0 auto;background:#15191d;border-top:1px solid #2c3339;padding:7px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{border:1px solid #3d474f;background:#252b31;color:#f2f5f7;padding:8px 10px;border-radius:9px;font-size:11px;font-weight:700}
+button.active,#pitchBtn{background:#e8a24a;color:#17120d;border-color:#e8a24a}
+label{font-size:10px;color:#ccd3d8;display:flex;gap:5px;align-items:center}
+input[type=range]{width:110px;accent-color:#e8a24a}
+.readout{min-width:48px;font-size:10px;color:#f1c27d}
+#padRow{flex-basis:100%;display:flex;gap:8px;align-items:center;border-top:1px solid #2b3238;padding-top:6px}
+#oneHandPad{height:76px;flex:1 1 260px;border-radius:15px;border:1px solid #4c5962;background:linear-gradient(#222a30,#182026);position:relative;touch-action:none;user-select:none;overflow:hidden}
+#oneHandPad.active{border-color:#70c9ff;box-shadow:0 0 18px #4bbcff33 inset}
+#padCenter{position:absolute;left:50%;top:8px;bottom:8px;width:1px;background:#65707888}
+#padGuide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:#c4cdd3;pointer-events:none}
+#padThumb{position:absolute;left:50%;top:62%;width:32px;height:32px;border-radius:50%;transform:translate(-50%,-50%);background:#61b9e8;border:2px solid #d8f4ff;box-shadow:0 3px 10px #0008;pointer-events:none}
+#note{flex-basis:100%;font-size:9px;color:#8f9aa3;padding:0 2px 2px}
+#fatal{display:none;position:absolute;inset:20px;background:#351919e8;border:1px solid #a44;border-radius:12px;padding:16px;color:#fff;z-index:20}
+@media(max-width:650px){
+  header{height:48px}.title{font-size:12px}.sub{font-size:9px}
+  #timing{width:44vw;min-width:185px}
+  #oneHandPad{height:82px}
+  input[type=range]{width:94px}
+  button{padding:8px 9px}
+}
 </style>
 </head>
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.18</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.0</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
+
 <div id="stage">
-<canvas id="c"></canvas>
-  <div id="hud">
-    <b>PLAN LOCKED</b><br>
+  <canvas id="view"></canvas>
+  <div id="fatal"></div>
+
+  <div id="hud" class="panel">
+    <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
-    Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.18</b><br>Per-tile depth-sorted floor
+    Ceiling: 9.25 tiles<br>
+    <b style="color:#ffd166">VERSION 1.4.0</b>
   </div>
-  <div id="orientation">
-    X＋ → 右<br>
-    Z＋ → HR側<br>
-    キッカー/投手視点：スクショ用カメラ自由操作<br>
-    <span id="camReadout" style="font-size:9px;color:#8fa1ad"></span>
+
+  <div id="cameraHud" class="panel">
+    ドラッグ：回転　ピンチ/ホイール：ズーム<br>
+    <span id="camReadout"></span>
   </div>
-  <div id="timingHud">
+
+  <div id="timing" class="panel">
     <div id="timingLabel">投球待ち</div>
-    <div id="timingTrack"><div id="timingZone"></div><div id="timingPerfect"></div><div id="timingMarker"></div></div>
-    <div id="timingHint">緑ならキック可能／明るい中央はPERFECT</div>
+    <div id="track"><div id="zone"></div><div id="perfect"></div><div id="marker"></div></div>
+    <div id="timingHint">投球後、パッドを離すとスイング</div>
   </div>
-  <div id="kickFlash">KICK!</div>
-  <div id="gamehud">
-    <div id="pitchCall" class="call">READY</div>
-    <div class="count">S <b id="strikeCount">0</b>　B <b id="ballCount">0</b>　OUT <b id="outCount">0</b></div>
-    <div>バウンド <b id="bounceCount">0</b>　<span id="pitchReason">投球待ち</span></div>
-    <div>打球 <b id="hitStatus">—</b>　最高到達Z <b id="maxZReadout">—</b></div>
+
+  <div id="gameHud" class="panel">
+    <div id="call">READY</div>
+    <div id="reason">投球待ち</div>
+    <div>S <span id="strikeCount">0</span> / B <span id="ballCount">0</span> / OUT <span id="outCount">0</span></div>
+    <div>bounce <span id="bounceCount">0</span> / maxZ <span id="maxZReadout">—</span></div>
   </div>
 </div>
+
 <div id="controls">
-  <button data-view="top" class="active">平面図確認</button>
-  <button data-view="kicker">キッカー</button>
-  <button data-view="pitcher">投手</button>
+  <button data-view="kicker" class="active">キッカー視点</button>
+  <button data-view="pitcher">投手視点</button>
+  <button data-view="top">上空</button>
   <button data-view="hr">HR側</button>
-  <button id="roof">天井 OFF</button>
-  <button id="reset">視点リセット</button>
-  <div id="pitchPanel">
-    <button id="pitchBtn">投球</button>
-    <button class="preset" data-aim="-4.0">左</button>
-    <button class="preset" data-aim="0">中央</button>
-    <button class="preset" data-aim="4.0">右</button>
-    <label>狙い <input id="aimSlider" type="range" min="-7" max="7" step="0.1" value="0"></label>
-    <span id="aimReadout" class="readout">中央</span>
-    <label>球速 <input id="speedSlider" type="range" min="70" max="300" step="5" value="100"></label>
-    <span id="speedReadout" class="readout">100%</span>
-    <button id="countReset">カウントリセット</button>
-  </div>
-  <div id="oneHandPanel">
-    <div id="oneHandPad" aria-label="片手打撃操作エリア">
+
+  <label>投球位置 <input id="aimSlider" type="range" min="-4" max="4" value="0" step=".1"></label>
+  <span id="aimReadout" class="readout">中央</span>
+  <label>速度 <input id="speedSlider" type="range" min="70" max="135" value="100" step="1"></label>
+  <span id="speedReadout" class="readout">100%</span>
+  <button id="pitchBtn">PITCH</button>
+
+  <div id="padRow">
+    <div id="oneHandPad">
       <div id="padCenter"></div>
-      <div id="padGuide"><span><b>左右ドラッグ＝打者移動</b><br>離す＝キック　／　↑フリック＝すくい上げ</span></div>
+      <div id="padGuide"><b>片手操作</b><br>左右＝打者移動　上へ弾いて離す＝高めのキック</div>
       <div id="padThumb"></div>
     </div>
-    <div id="padLift">通常キック</div>
+    <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">床を1タイル単位に分割して個別奥行き判定　／　カメラ・壁・キャラ配置は変更なし</div>
+  <div id="note">WebGLの深度バッファで床・壁・柱・Crocs・キャラの前後関係を処理。Canvas 2DのPainter順依存を廃止。</div>
 </div>
 </div>
-<script>
-(() => {
-const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
-const DPR = Math.min(window.devicePixelRatio || 1, 2);
 
-const geom = {"coordinate_system": {"origin_pixel": [99.0, 355.0], "axis": {"x": "right", "z": "down/toward HR zone"}, "units": "tile", "pixels_per_tile": 16.0, "note": "Derived from the 10-tile strike-zone span (~160 px) in the supplied plan."}, "outer_blue_boundary_vertices_tile": [[-2.44, -3.31], [34.5, -3.31], [34.56, 28.81], [37.25, 31.44], [46.44, 31.62], [46.38, 62.75], [-2.56, 62.75]], "strike_zone": {"left": [11.12, 5.56], "right": [21.12, 5.56], "width_tiles": 10.0, "crocs_toe_direction": "+z (toward pitcher)"}, "nearest_pillar_line_provisional_z": 17.7, "low_wall_provisional": {"start": [0.25, 44.5], "end": [44.5, 44.5]}, "hr_zone_A_labelled_2BH_provisional": {"top_left": [0.31, 45.62], "bottom_right": [44.31, 61.25]}, "hr_zone_B_labelled_HOMERUN_provisional": {"top_left": [1.31, 53.06], "bottom_right": [43.44, 60.56]}, "objects": [{"name": "柱A（上左）", "type": "pillar", "pixel_x": 114.5, "pixel_y": 636.0, "tile_x": 0.96875, "tile_z": 17.5625}, {"name": "柱B（上右）", "type": "pillar", "pixel_x": 559.5, "pixel_y": 638.0, "tile_x": 28.78125, "tile_z": 17.6875}, {"name": "柱C（下左）", "type": "pillar", "pixel_x": 112.5, "pixel_y": 1046.0, "tile_x": 0.84375, "tile_z": 43.1875}, {"name": "柱D（下中央）", "type": "pillar", "pixel_x": 550.0, "pixel_y": 1047.0, "tile_x": 28.1875, "tile_z": 43.25}, {"name": "柱E（下右）", "type": "pillar", "pixel_x": 745.0, "pixel_y": 1047.5, "tile_x": 40.375, "tile_z": 43.28125}, {"name": "P", "type": "fielder", "pixel_x": 355.1, "pixel_y": 880.99, "tile_x": 16.01, "tile_z": 32.87}, {"name": "1B", "type": "fielder", "pixel_x": 147.7, "pixel_y": 949.74, "tile_x": 3.04, "tile_z": 37.17}, {"name": "RF", "type": "fielder", "pixel_x": 294.69, "pixel_y": 994.93, "tile_x": 12.23, "tile_z": 40.0}, {"name": "SS", "type": "fielder", "pixel_x": 547.0, "pixel_y": 941.78, "tile_x": 28.0, "tile_z": 36.67}, {"name": "3B", "type": "fielder", "pixel_x": 528.54, "pixel_y": 718.26, "tile_x": 26.85, "tile_z": 22.7}, {"name": "赤いボール位置", "type": "marker", "pixel_x": 356.05, "pixel_y": 420.51, "tile_x": 16.07, "tile_z": 4.09}, {"name": "ストライクゾーン左端", "type": "strike_zone", "pixel_x": 277.0, "pixel_y": 444.0, "tile_x": 11.12, "tile_z": 5.56}, {"name": "ストライクゾーン右端", "type": "strike_zone", "pixel_x": 437.0, "pixel_y": 444.0, "tile_x": 21.12, "tile_z": 5.56}, {"name": "右側黒オブジェクト中心", "type": "obstacle", "pixel_x": 787.97, "pixel_y": 968.45, "tile_x": 43.06, "tile_z": 38.34}]};
-const poly = geom.outer_blue_boundary_vertices_tile.map(([x,z]) => ({x,z}));
-const pillars = geom.objects.filter(o => o.type === 'pillar').map(o => ({x:o.tile_x,z:o.tile_z,name:o.name}));
-const strike = geom.strike_zone;
-const ceilingH = 9.25;       // ≈2.78m if tile ≈30cm
-const pillarW = 2.45;        // visual estimate from photos
-const lowWallH = 2.05;       // ≈0.62m
-const wallT = .32;
-const wallH = 8.5;
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
-const colors = {
-  tile:'#bd7447', grout:'#746b63', cream:'#eee6d5', creamSide:'#d8ceba',
-  dark:'#2a2927', net:'#7e837f', green:'#56733d', greenDark:'#3c592d',
-  croc:'#24282a', zone:'#b8cfa4', hr:'#527d39', white:'#f4f1e8',
-  blue:'#335b83'
+const canvas=document.getElementById('view');
+const stage=document.getElementById('stage');
+const fatal=document.getElementById('fatal');
+
+let renderer;
+try{
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+}catch(e){
+  fatal.style.display='block';
+  fatal.textContent='WebGLを開始できませんでした: '+e.message;
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.02;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xcbd0cc);
+scene.fog=new THREE.Fog(0xcbd0cc,62,105);
+
+const camera=new THREE.PerspectiveCamera(46,1,.08,180);
+let currentView='kicker';
+const orbit={target:new THREE.Vector3(16.05,.92,12.8),yaw:0,pitch:0,dist:20};
+let dragging=false,lastX=0,lastY=0,pinchDist=0;
+
+const C={
+  tile:0xbd7447,grout:0x746b63,cream:0xeee6d5,creamSide:0xd8ceba,
+  dark:0x24282a,green:0x56733d,greenDark:0x3c592d,blue:0x315fa8,
+  white:0xf2f2ee,skin:0xefb27f,hair:0x342a25,shorts:0x20252a,sole:0xf4f1e8
 };
 
-let showRoof = false, showCoords = false;
-let faces=[], lines=[], labels=[];
-let camera = {pos:{x:22,y:65,z:24}, target:{x:22,y:0,z:28}, fov:43};
-let currentView='top';
-let dragging=false, lastX=0, lastY=0;
-let orbit = {yaw:0.0, pitch:1.2, dist:72, target:{x:22,y:0,z:28}};
-let pinchDist=0;
-
-
-// ---- PITCHING + KICKING PROTOTYPE v1.2 ----
-const pitchGeom={
-  pitcher:{x:16.01,z:32.87},
-  strikeZ:strike.left[1],
-  strikeLeft:strike.left[0],
-  strikeRight:strike.right[0],
-  crocs:[
-    {x:strike.left[0]-.48,z:strike.left[1],w:.78,d:1.12},
-    {x:strike.right[0]+.48,z:strike.right[1],w:.78,d:1.12}
-  ]
+const mat=(color,rough=.78,metal=.02)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const M={
+  tile:mat(C.tile,.9), cream:mat(C.cream,.92), creamSide:mat(C.creamSide,.94),
+  pillar:mat(0xe8dfcd,.9), dark:mat(C.dark,.72,.15), green:mat(C.green,.96),
+  greenDark:mat(C.greenDark,.98), blue:mat(C.blue,.7), white:mat(C.white,.82),
+  skin:mat(C.skin,.9), hair:mat(C.hair,.92), shorts:mat(C.shorts,.82),
+  sole:mat(C.sole,.85), ball:mat(0xe6dfd4,.78), drain:mat(0x242629,.58,.68),
+  glass:new THREE.MeshPhysicalMaterial({color:0x8da2a5,roughness:.18,metalness:.02,transparent:true,opacity:.48}),
+  grout:new THREE.LineBasicMaterial({color:C.grout,transparent:true,opacity:.78}),
 };
-const physicsPillars=[
-  {x:.96875,z:17.5625,w:2.9375,d:3.25},
-  {x:28.78125,z:17.6875,w:2.3125,d:3.0},
-  {x:.84375,z:43.1875,w:2.9375,d:3.125},
-  {x:28.1875,z:43.25,w:3.25,d:3.0},
-  {x:40.375,z:43.28125,w:2.25,d:2.9375}
+
+scene.add(new THREE.HemisphereLight(0xfff4df,0x77857c,1.85));
+const sun=new THREE.DirectionalLight(0xfff1d8,2.25);
+sun.position.set(8,22,-6);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-45;sun.shadow.camera.right=55;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-12;
+sun.shadow.camera.near=1;sun.shadow.camera.far=90;
+scene.add(sun);
+
+
+const world=new THREE.Group();scene.add(world);
+const ceilingH=9.25;
+const highT=.42, lowH=2.45, lowT=.80;
+const leftWallX=-.5625;
+const bottomRearZ=44.75,bottomCenterZ=44.35,bottomFrontZ=43.95;
+const strikeLeft=11.12,strikeRight=21.12,strikeZ=5.56;
+const pitcherPos={x:16.01,z:32.87};
+const KICKER={x:16.12,z:3.65};
+const BATTER_CENTER=16.12,BATTER_X_RANGE=5.0;
+
+function mesh(geo,material,parent=world,cast=true,receive=true){
+  const o=new THREE.Mesh(geo,material);o.castShadow=cast;o.receiveShadow=receive;parent.add(o);return o;
+}
+function box(x,y,z,w,h,d,material=M.cream,parent=world){
+  const o=mesh(new THREE.BoxGeometry(w,h,d),material,parent);
+  o.position.set(x,y,z);return o;
+}
+function cylBetween(a,b,r,material,parent){
+  const va=new THREE.Vector3(a.x,a.y,a.z), vb=new THREE.Vector3(b.x,b.y,b.z);
+  const d=vb.clone().sub(va),L=d.length();
+  const o=mesh(new THREE.CylinderGeometry(r,r,L,8),material,parent);
+  o.position.copy(va).add(vb).multiplyScalar(.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+  return o;
+}
+function wallSegment(ax,az,bx,bz,h,t=highT,material=M.creamSide){
+  const dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz);
+  const o=box((ax+bx)/2,h/2,(az+bz)/2,L,h,t,material);
+  o.rotation.y=-Math.atan2(dz,dx);
+  return o;
+}
+
+// --- Floor shape with stable WebGL depth ---
+const floorPts=[
+  [-.3525,-3.31],[34.29,-3.31],[34.29,22.25],[34.46,28.81],
+  [37.15,31.44],[46.34,31.62],[46.34,bottomFrontZ],[-.3525,bottomFrontZ]
 ];
-const pitchBall={
-  r:.42, pos:v(16.01,.42,31.70), vel:v(0,0,0), active:false, visible:false,
-  bounces:0, age:0, lastZ:31.70, trail:[], result:'READY', reason:'投球待ち',
-  phase:'idle', maxZ:31.70, passedMinimum:false, wallTouches:0, ceilingTouches:0, hitBounces:0, lastWasHit:false,
-  pendingCall:null
-};
-const countState={strikes:0,balls:0,outs:0};
-let pitchAnim=false, pitchLastTs=0;
-const PITCH_GRAVITY=24.0;
+const floorShape=new THREE.Shape();
+floorShape.moveTo(floorPts[0][0],floorPts[0][1]);
+for(let i=1;i<floorPts.length;i++)floorShape.lineTo(floorPts[i][0],floorPts[i][1]);
+floorShape.closePath();
 
-// Visual kick animation. During an incoming pitch the kicking leg automatically
-// winds up and swings through the contact window so timing can be read visually.
-let kickVisual={
-  active:false,start:0,duration:390,contactT:.42,startSwing:-.55,
-  contactX:16, contactZ:5.5, impactUntil:0
-};
-let pitcherVisual={
-  active:false,start:0,duration:820,releaseT:.56,released:false,
-  targetX:16,speed:14
-};
-let pendingKick=null;
-const MIN_HIT_Z=geom.nearest_pillar_line_provisional_z;
-const KICK_WINDOW={zMin:3.0,zMax:10.5,yMax:3.2};
-const PERFECT_WINDOW={zMin:5.2,zMax:8.2,yMax:2.8};
-const TIMING_TRACK={zStart:14.0,zEnd:3.2};
-const KICKER={x:(strike.left[0]+strike.right[0])/2,z:3.65};
-const BATTER_CENTER=(strike.left[0]+strike.right[0])/2;
-const BATTER_X_RANGE=5.0;
-const CONTACT_X_TOL=1.25;
-const PITCH_EXIT_Z=-1.5;
+function tileTexture(){
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const x=c.getContext('2d');
+  x.fillStyle='#bd7447';x.fillRect(0,0,128,128);
+  const g=x.createLinearGradient(0,0,128,128);
+  g.addColorStop(0,'rgba(255,210,165,.08)');g.addColorStop(1,'rgba(70,25,8,.06)');
+  x.fillStyle=g;x.fillRect(0,0,128,128);
+  x.strokeStyle='#746b63';x.lineWidth=5;
+  x.strokeRect(1.5,1.5,125,125);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(46.7,47.3);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+const floorMat=new THREE.MeshStandardMaterial({map:tileTexture(),color:0xffffff,roughness:.9,metalness:0});
+const floorGeo=new THREE.ShapeGeometry(floorShape);
+const floor=mesh(floorGeo,floorMat,world,false,true);
+floor.rotation.x=Math.PI/2;
+floor.position.y=0;
 
-// Physics wall segments. Heights mirror the current v1.0.6 arena geometry.
-const PHYS_LEFT_X=-0.5625;
-const PHYS_LOW_H=2.45, PHYS_LOW_T=.80, PHYS_HIGH_T=.42;
-const PHYS_BOTTOM_REAR_Z=44.75, PHYS_BOTTOM_CENTER_Z=44.35;
-const physicsWalls=[
-  {a:{x:PHYS_LEFT_X,z:-3.31},b:{x:34.50,z:-3.31},h:ceilingH,t:PHYS_HIGH_T},
-  {a:{x:PHYS_LEFT_X,z:-3.31},b:{x:PHYS_LEFT_X,z:62.75},h:ceilingH,t:PHYS_HIGH_T},
-  {a:{x:34.50,z:-3.31},b:{x:34.50,z:22.25},h:ceilingH,t:PHYS_HIGH_T},
-  {a:{x:34.50,z:22.25},b:{x:46.44,z:22.25},h:ceilingH,t:PHYS_HIGH_T},
-  {a:{x:34.50,z:22.25},b:{x:34.56,z:28.81},h:PHYS_LOW_H,t:PHYS_LOW_T},
-  {a:{x:34.56,z:28.81},b:{x:37.25,z:31.44},h:PHYS_LOW_H,t:PHYS_LOW_T},
-  {a:{x:37.25,z:31.44},b:{x:46.44,z:31.62},h:PHYS_LOW_H,t:PHYS_LOW_T},
-  {a:{x:PHYS_LEFT_X,z:62.75},b:{x:46.38,z:62.75},h:PHYS_LOW_H,t:PHYS_LOW_T}
+// subtle glossy floor response without changing tile color
+floorMat.envMapIntensity=.15;
+
+// --- Walls: red/high and purple/low classification ---
+wallSegment(leftWallX,-3.31,34.50,-3.31,ceilingH,highT,M.creamSide);
+wallSegment(leftWallX,-3.31,leftWallX,62.75,ceilingH,highT,M.creamSide);
+wallSegment(34.50,-3.31,34.50,22.25,ceilingH,highT,M.creamSide);
+wallSegment(34.50,22.25,46.44,22.25,ceilingH,highT,M.creamSide);
+wallSegment(34.50,22.25,34.56,28.81,lowH,lowT,M.creamSide);
+wallSegment(34.56,28.81,37.25,31.44,lowH,lowT,M.creamSide);
+wallSegment(37.25,31.44,46.44,31.62,lowH,lowT,M.creamSide);
+wallSegment(leftWallX,62.75,46.38,62.75,lowH,lowT,M.creamSide);
+
+// 2BH low wall split around C/D/E
+const bottomSegments=[
+  [leftWallX+.21,.84375-2.9375/2],
+  [.84375+2.9375/2,28.1875-3.25/2],
+  [28.1875+3.25/2,40.375-2.25/2],
+  [40.375+2.25/2,46.44]
 ];
-const bottomWallXSegments=[
-  [PHYS_LEFT_X+.21, .84375-2.9375/2],
-  [.84375+2.9375/2, 28.1875-3.25/2],
-  [28.1875+3.25/2, 40.375-2.25/2],
-  [40.375+2.25/2, 46.44]
+for(const [x0,x1] of bottomSegments) wallSegment(x0,bottomCenterZ,x1,bottomCenterZ,lowH,lowT,M.creamSide);
+
+// Pillars
+const pillarDefs=[
+  [.96875,17.5625,2.9375,3.25],
+  [28.78125,17.6875,2.3125,3.0],
+  [.84375,43.1875,2.9375,3.125],
+  [28.1875,43.25,3.25,3.0],
+  [40.375,43.28125,2.25,2.9375]
 ];
-for(const seg of bottomWallXSegments) physicsWalls.push({a:{x:seg[0],z:PHYS_BOTTOM_CENTER_Z},b:{x:seg[1],z:PHYS_BOTTOM_CENTER_Z},h:PHYS_LOW_H,t:PHYS_LOW_T});
-
-function updatePitchReadouts(){
-  const aim=Number(document.getElementById('aimSlider').value);
-  const speed=Number(document.getElementById('speedSlider').value);
-  const aimText=Math.abs(aim)<.05?'中央':`${aim<0?'左':'右'} ${Math.abs(aim).toFixed(1)}t`;
-  document.getElementById('aimReadout').textContent=aimText;
-  document.getElementById('speedReadout').textContent=`${speed}%`;
-}
-function setBatterOffset(off){
-  off=Math.max(-BATTER_X_RANGE,Math.min(BATTER_X_RANGE,off));
-  KICKER.x=BATTER_CENTER+off;
-  buildScene(); render();
-}
-function updateTimingHud(){
-  const hud=document.getElementById('timingHud');
-  const label=document.getElementById('timingLabel');
-  const hint=document.getElementById('timingHint');
-  const marker=document.getElementById('timingMarker');
-  const zone=document.getElementById('timingZone');
-  const perfect=document.getElementById('timingPerfect');
-  const flash=document.getElementById('kickFlash');
-  const kb=document.getElementById('kickBtn');
-  const span=TIMING_TRACK.zStart-TIMING_TRACK.zEnd;
-  const zToPct=z=>Math.max(0,Math.min(1,(TIMING_TRACK.zStart-z)/span))*100;
-  const zoneLeft=zToPct(KICK_WINDOW.zMax), zoneRight=zToPct(KICK_WINDOW.zMin);
-  zone.style.left=`${zoneLeft}%`; zone.style.width=`${zoneRight-zoneLeft}%`;
-  const perfectLeft=zToPct(PERFECT_WINDOW.zMax), perfectRight=zToPct(PERFECT_WINDOW.zMin);
-  perfect.style.left=`${perfectLeft}%`; perfect.style.width=`${perfectRight-perfectLeft}%`;
-
-  if(pitchBall.phase==='windup' && pitchBall.active){
-    hud.classList.remove('ready'); flash.classList.remove('show');
-    marker.style.left='0%';
-    label.textContent='PITCHER';
-    hint.textContent='投球モーション中…';
-  }else if(pitchBall.phase==='pitch' && pitchBall.active){
-    const pct=zToPct(pitchBall.pos.z); marker.style.left=`${pct}%`;
-    const timingReady=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
-    const perfectNow=pitchBall.pos.z>=PERFECT_WINDOW.zMin && pitchBall.pos.z<=PERFECT_WINDOW.zMax && pitchBall.pos.y<=PERFECT_WINDOW.yMax;
-    const xError=pitchBall.pos.x-KICKER.x;
-    const aligned=Math.abs(xError)<=CONTACT_X_TOL;
-    const fullyReady=timingReady && aligned;
-    hud.classList.toggle('ready',fullyReady);
-    flash.classList.toggle('show',fullyReady);
-    if(kb) kb.disabled=!timingReady;
-
-    if(fullyReady && perfectNow){
-      label.textContent='PERFECT!'; hint.textContent='ここからスイングすれば足先で当てやすい'; flash.textContent='SWING!';
-    }else if(fullyReady){
-      label.textContent='KICK OK'; hint.textContent='離してスイング → 脚に触れれば打球'; flash.textContent='SWING!';
-    }else if(timingReady){
-      label.textContent='横位置を合わせる';
-      const move=xError>0?'右':'左';
-      hint.textContent=`打者を${move}へ ${Math.abs(xError).toFixed(1)} タイル`;
-      flash.textContent='ALIGN';
-    }else if(pitchBall.pos.z>KICK_WINDOW.zMax){
-      label.textContent='ボール接近中';
-      const xErrorNow=pitchBall.pos.x-KICKER.x;
-      const move=Math.abs(xErrorNow)<=CONTACT_X_TOL?'位置OK':`打者を${xErrorNow>0?'右':'左'}へ ${Math.abs(xErrorNow).toFixed(1)}t`;
-      hint.textContent=`${move} ／ あと ${(pitchBall.pos.z-KICK_WINDOW.zMax).toFixed(1)}t`;
-    }else{
-      label.textContent='タイミング終了'; hint.textContent='次の投球へ';
-    }
-  }else{
-    hud.classList.remove('ready'); flash.classList.remove('show');
-    if(pitchBall.phase==='hit' || pitchBall.lastWasHit){
-      marker.style.left='100%'; label.textContent='KICKED'; hint.textContent='打球を追跡中';
-    }else if(pitchBall.phase==='through' && pitchBall.active){
-      marker.style.left='100%'; label.textContent='通過中'; hint.textContent='判定済み・ボールはそのまま後方へ';
-    }else{
-      marker.style.left='0%'; label.textContent='投球待ち'; hint.textContent='まず左右位置を合わせ、緑でキック';
-    }
-  }
-}
-function updateGameHud(){
-  document.getElementById('strikeCount').textContent=countState.strikes;
-  document.getElementById('ballCount').textContent=countState.balls;
-  document.getElementById('outCount').textContent=countState.outs;
-  document.getElementById('bounceCount').textContent=pitchBall.phase==='hit'?pitchBall.hitBounces:pitchBall.bounces;
-  document.getElementById('pitchCall').textContent=pitchBall.result;
-  document.getElementById('pitchReason').textContent=pitchBall.reason;
-  document.getElementById('hitStatus').textContent=(pitchBall.phase==='hit'||pitchBall.lastWasHit)?(pitchBall.passedMinimum?'最低ライン通過':'最低ライン未通過'):'—';
-  document.getElementById('maxZReadout').textContent=(pitchBall.phase==='hit'||pitchBall.lastWasHit)?pitchBall.maxZ.toFixed(1):'—';
-  updateTimingHud();
-}
-function resetPitchBall(){
-  pendingKick=null; kickVisual.active=false;
-  pitcherVisual.active=false; pitcherVisual.released=false;
-  pitchBall.pos=v(pitchGeom.pitcher.x,.78,pitchGeom.pitcher.z);
-  pitchBall.vel=v(0,0,0); pitchBall.active=false; pitchBall.visible=false;
-  pitchBall.bounces=0; pitchBall.hitBounces=0; pitchBall.age=0; pitchBall.lastZ=pitchBall.pos.z; pitchBall.trail=[];
-  pitchBall.phase='idle'; pitchBall.maxZ=pitchBall.pos.z; pitchBall.passedMinimum=false; pitchBall.wallTouches=0; pitchBall.ceilingTouches=0; pitchBall.lastWasHit=false; pitchBall.pendingCall=null;
-  const kb=document.getElementById('kickBtn'); if(kb){ kb.disabled=true; kb.classList.remove('active'); }
-}
-function resetCounts(){
-  countState.strikes=0; countState.balls=0; countState.outs=0;
-  pitchBall.result='READY'; pitchBall.reason='カウントをリセット';
-  resetPitchBall(); updateGameHud(); render();
-}
-function startPitch(){
-  if(pitchBall.active) return;
-
-  const aim=Number(document.getElementById('aimSlider').value);
-  const speedPct=Number(document.getElementById('speedSlider').value);
-  const center=(pitchGeom.strikeLeft+pitchGeom.strikeRight)/2;
-
-  resetPitchBall();
-
-  pitcherVisual.active=true;
-  pitcherVisual.start=performance.now();
-  pitcherVisual.released=false;
-  pitcherVisual.targetX=center+aim;
-  pitcherVisual.speed=14.0*(speedPct/100);
-
-  const pose=getPitcherPose(0);
-  pitchBall.pos=v(pose.rHand.x,pose.rHand.y,pose.rHand.z);
-  pitchBall.lastZ=pitchBall.pos.z;
-  pitchBall.vel=v(0,0,0);
-  pitchBall.visible=true;
-  pitchBall.active=true;
-  pitchBall.phase='windup';
-  pitchBall.lastWasHit=false;
-  pitchBall.result='PITCH';
-  pitchBall.reason='ピッチャー投球モーション中…';
-
-  document.getElementById('pitchBtn').disabled=true;
-  const kb=document.getElementById('kickBtn'); if(kb) kb.disabled=true;
-  updateGameHud();
-
-  if(!pitchAnim){
-    pitchAnim=true;
-    pitchLastTs=0;
-    requestAnimationFrame(pitchFrame);
-  }
-}
-function finishPitch(call,reason){
-  if(!pitchBall.active || pitchBall.phase==='hit' || pitchBall.pendingCall) return;
-  pendingKick=null;
-
-  // Ruling is fixed here, but the ball remains live visually and keeps moving.
-  pitchBall.pendingCall={call,reason};
-  pitchBall.phase='through';
-  pitchBall.result=call;
-  pitchBall.reason=`${reason} / ボール通過中`;
-  const kb=document.getElementById('kickBtn'); if(kb){ kb.disabled=true; kb.classList.remove('active'); }
-  updateGameHud();
+for(const [x,z,w,d] of pillarDefs){
+  box(x,ceilingH/2,z,w,ceilingH,d,M.pillar);
+  box(x,.12,z,w+.24,.24,d+.24,M.creamSide);
 }
 
-function finalizePitchAfterPass(){
-  if(!pitchBall.pendingCall) return;
-  const {call,reason}=pitchBall.pendingCall;
-  pitchBall.pendingCall=null;
-  pitchBall.active=false;
-  pitchBall.visible=false;
-
-  let finalCall=call, finalReason=reason;
-  if(call==='STRIKE'){
-    countState.strikes++;
-    if(countState.strikes>=3){
-      countState.strikes=0; countState.balls=0; countState.outs++;
-      finalCall='OUT'; finalReason=`三振アウト（${reason}）`;
-      if(countState.outs>=3){
-        countState.outs=0;
-        finalCall='CHANGE';
-        finalReason='3アウト・攻守交代';
-      }
-    }
-  }else{
-    countState.balls++;
-    if(countState.balls>=4){
-      countState.strikes=0; countState.balls=0;
-      finalCall='WALK';
-      finalReason=`四球（${reason}）`;
-    }
-  }
-
-  pitchBall.phase='idle';
-  pitchBall.result=finalCall;
-  pitchBall.reason=finalReason;
-  document.getElementById('pitchBtn').disabled=false;
-  const kb=document.getElementById('kickBtn'); if(kb){ kb.disabled=true; kb.classList.remove('active'); }
-  updateGameHud();
-}
-
-function ballHitsCroc(){
-  for(const c of pitchGeom.crocs){
-    if(Math.abs(pitchBall.pos.x-c.x)<=c.w/2+pitchBall.r &&
-       Math.abs(pitchBall.pos.z-c.z)<=c.d/2+pitchBall.r &&
-       pitchBall.pos.y-pitchBall.r<=.55) return true;
-  }
-  return false;
-}
-function collidePillars(){
-  let hit=false;
-  for(const p of physicsPillars){
-    const dx=pitchBall.pos.x-p.x, dz=pitchBall.pos.z-p.z;
-    const px=p.w/2+pitchBall.r-Math.abs(dx), pz=p.d/2+pitchBall.r-Math.abs(dz);
-    if(px>0 && pz>0 && pitchBall.pos.y-pitchBall.r<ceilingH){
-      if(px<pz){
-        pitchBall.pos.x=p.x+Math.sign(dx||1)*(p.w/2+pitchBall.r+.01);
-        pitchBall.vel.x*=-.82;
-      }else{
-        pitchBall.pos.z=p.z+Math.sign(dz||1)*(p.d/2+pitchBall.r+.01);
-        pitchBall.vel.z*=-.82;
-      }
-      hit=true;
-    }
-  }
-  return hit;
-}
-function collideWalls(){
-  let hit=false;
-  for(const w of physicsWalls){
-    if(pitchBall.pos.y-pitchBall.r>w.h) continue;
-    const abx=w.b.x-w.a.x, abz=w.b.z-w.a.z;
-    const apx=pitchBall.pos.x-w.a.x, apz=pitchBall.pos.z-w.a.z;
-    const l2=abx*abx+abz*abz || 1;
-    const t=Math.max(0,Math.min(1,(apx*abx+apz*abz)/l2));
-    const qx=w.a.x+abx*t, qz=w.a.z+abz*t;
-    let dx=pitchBall.pos.x-qx, dz=pitchBall.pos.z-qz;
-    let d=Math.hypot(dx,dz);
-    const minD=pitchBall.r+w.t/2;
-    if(d<minD){
-      if(d<1e-5){ dx=-abz; dz=abx; d=Math.hypot(dx,dz)||1; }
-      const nx=dx/d, nz=dz/d;
-      pitchBall.pos.x=qx+nx*(minD+.015);
-      pitchBall.pos.z=qz+nz*(minD+.015);
-      const vn=pitchBall.vel.x*nx+pitchBall.vel.z*nz;
-      if(vn<0){
-        pitchBall.vel.x-=(1.82*vn)*nx;
-        pitchBall.vel.z-=(1.82*vn)*nz;
-      }
-      hit=true;
-    }
-  }
-  return hit;
-}
-function attemptKick(liftAmount=0){
-  if(!pitchBall.active || pitchBall.phase!=='pitch' || pendingKick) return;
-
-  // User release starts the physical swing. The ball is NOT hit yet.
-  const center=(PERFECT_WINDOW.zMin+PERFECT_WINDOW.zMax)/2;
-  const span=Math.max(.1,(KICK_WINDOW.zMax-KICK_WINDOW.zMin)/2);
-  const autoSwing=Math.max(-1,Math.min(1,(center-pitchBall.pos.z)/span));
-  kickVisual.active=true;
-  kickVisual.start=performance.now();
-  kickVisual.startSwing=Math.max(-.85,Math.min(.20,autoSwing));
-  const contactDelay=(kickVisual.duration*kickVisual.contactT)/1000;
-  kickVisual.contactX=pitchBall.pos.x + pitchBall.vel.x*contactDelay;
-  kickVisual.contactZ=pitchBall.pos.z + pitchBall.vel.z*contactDelay;
-  pendingKick={liftAmount:Math.max(0,Math.min(1,liftAmount)), resolved:false};
-
-  pitchBall.reason='スイング中… 脚または足先に触れれば打球';
-  updateGameHud();
-}
-
-function pointSegmentDistance3D(p,a,b){
-  const ab=sub(b,a), ap=sub(p,a);
-  const l2=dot(ab,ab)||1;
-  const t=Math.max(0,Math.min(1,dot(ap,ab)/l2));
-  const q=add(a,mul(ab,t));
-  return {distance:len(sub(p,q)),point:q,t};
-}
-
-function detectKickLegContact(){
-  if(!kickVisual.active || !pitchBall.active || pitchBall.phase!=='pitch') return null;
-  const pose=getKickerPose();
-
-  const shoeD=len(sub(pitchBall.pos,pose.rFoot));
-  const shin=pointSegmentDistance3D(pitchBall.pos,pose.rKnee,pose.rFoot);
-  const thigh=pointSegmentDistance3D(pitchBall.pos,pose.rHip,pose.rKnee);
-
-  // Ball radius is .42 tile. These extra radii approximate the visible shoe/leg thickness
-  // and intentionally make contact forgiving: if it looks like it touches, it counts.
-  const shoeLimit=pitchBall.r+.56;
-  const shinLimit=pitchBall.r+.30;
-  const thighLimit=pitchBall.r+.26;
-
-  if(shoeD<=shoeLimit) return {kind:'FOOT',distance:shoeD,limit:shoeLimit,pose,point:pose.rFoot};
-  if(shin.distance<=shinLimit) return {kind:'SHIN',distance:shin.distance,limit:shinLimit,pose,point:shin.point};
-  if(thigh.distance<=thighLimit) return {kind:'LEG',distance:thigh.distance,limit:thighLimit,pose,point:thigh.point};
-  return null;
-}
-
-function resolveKickContact(liftAmount=0,contact=null){
-  if(!pitchBall.active || pitchBall.phase!=='pitch') return;
-  if(!contact) contact=detectKickLegContact();
-  if(!contact) return;
-
-  kickVisual.impactUntil=performance.now()+120;
-
-  const perfectCenter=(PERFECT_WINDOW.zMin+PERFECT_WINDOW.zMax)/2;
-  const halfTiming=(KICK_WINDOW.zMax-KICK_WINDOW.zMin)/2;
-  const timingOffset=Math.max(-1.25,Math.min(1.25,(pitchBall.pos.z-perfectCenter)/halfTiming));
-  const xError=pitchBall.pos.x-KICKER.x;
-
-  const contactQuality=Math.max(0,Math.min(1,1-contact.distance/contact.limit));
-  const timingQuality=Math.max(0,1-Math.min(1,Math.abs(timingOffset)));
-
-  let baseSpeed, launchBase, liftScale, kindText;
-  if(contact.kind==='FOOT'){
-    baseSpeed=27; launchBase=19; liftScale=24; kindText='足先';
-  }else if(contact.kind==='SHIN'){
-    baseSpeed=22; launchBase=13; liftScale=16; kindText='すね';
-  }else{
-    baseSpeed=18; launchBase=8; liftScale=10; kindText='脚';
-  }
-
-  const quality=Math.max(.18,Math.min(1,.58*contactQuality+.42*timingQuality));
-  const perfectNow=contact.kind==='FOOT' && contactQuality>.62 && Math.abs(timingOffset)<.26;
-  const timingText=perfectNow?'PERFECT':'CONTACT';
-
-  // Physical contact always sends the ball forward. Timing/contact point still steer it.
-  const dirDeg=Math.max(-48,Math.min(48,-timingOffset*34 + xError*6.5));
-  const launchDeg=Math.max(6,Math.min(48,
-    launchBase + (1-quality)*5 + Math.max(0,Math.min(1,liftAmount))*liftScale
-  ));
-  const speed=baseSpeed + quality*8 + (perfectNow?2.2:0);
-
-  const dir=dirDeg*Math.PI/180;
-  const launch=launchDeg*Math.PI/180;
-  const horiz=Math.cos(launch)*speed;
-  pitchBall.vel=v(
-    Math.sin(dir)*horiz,
-    Math.sin(launch)*speed+1.2,
-    Math.max(8,Math.cos(dir)*horiz)
-  );
-
-  pitchBall.phase='hit';
-  pitchBall.lastWasHit=true;
-  pitchBall.age=0;
-  pitchBall.hitBounces=0;
-  pitchBall.maxZ=pitchBall.pos.z;
-  pitchBall.passedMinimum=pitchBall.pos.z>=MIN_HIT_Z;
-  pitchBall.wallTouches=0;
-  pitchBall.ceilingTouches=0;
-  pitchBall.result=timingText;
-
-  const dirText=Math.abs(dirDeg)<8?'中央':dirDeg<0?'引っ張り':'逆方向';
-  const trajText=launchDeg<20?'低弾道':launchDeg<31?'中弾道':launchDeg<42?'高弾道':'超高弾道';
-  pitchBall.reason=`${kindText}接触 / ${timingText} / ${dirText} / ${trajText}`;
-  pitchBall.trail=[];
-  pendingKick=null;
-  updateGameHud();
-}
-
-function finishHit(call,reason){
-  if(!pitchBall.active || pitchBall.phase!=='hit') return;
-  pendingKick=null;
-  pitchBall.active=false; pitchBall.phase='idle';
-  let finalCall=call, finalReason=reason;
-  if(call==='OUT'){
-    countState.strikes=0; countState.balls=0; countState.outs++;
-    if(countState.outs>=3){ countState.outs=0; finalCall='CHANGE'; finalReason='3アウト・攻守交代'; }
-  }else if(call==='IN PLAY'){
-    countState.strikes=0; countState.balls=0;
-  }
-  pitchBall.result=finalCall; pitchBall.reason=finalReason;
-  document.getElementById('pitchBtn').disabled=false;
-  const kb=document.getElementById('kickBtn'); if(kb){ kb.disabled=true; kb.classList.remove('active'); }
-  updateGameHud();
-}
-function updateHit(dt){
-  pitchBall.age+=dt;
-  pitchBall.lastZ=pitchBall.pos.z;
-  pitchBall.vel.y-=PITCH_GRAVITY*dt;
-  pitchBall.pos.x+=pitchBall.vel.x*dt;
-  pitchBall.pos.y+=pitchBall.vel.y*dt;
-  pitchBall.pos.z+=pitchBall.vel.z*dt;
-  pitchBall.maxZ=Math.max(pitchBall.maxZ,pitchBall.pos.z);
-  if(pitchBall.maxZ>=MIN_HIT_Z) pitchBall.passedMinimum=true;
-
-  if(pitchBall.pos.y<=pitchBall.r){
-    pitchBall.pos.y=pitchBall.r;
-    if(pitchBall.vel.y<0){
-      pitchBall.hitBounces++;
-      const bounce=-pitchBall.vel.y*.52;
-      pitchBall.vel.y=bounce>.80?bounce:0;
-      pitchBall.vel.x*=.92; pitchBall.vel.z*=.92;
-    }
-  }
-  if(pitchBall.pos.y+pitchBall.r>=ceilingH){
-    pitchBall.pos.y=ceilingH-pitchBall.r;
-    pitchBall.vel.y=-Math.abs(pitchBall.vel.y)*.34;
-    pitchBall.vel.x*=.72; pitchBall.vel.z*=.72;
-    pitchBall.ceilingTouches++;
-    pitchBall.reason='天井直撃！ 打球が失速';
-  }
-  if(collidePillars()) pitchBall.wallTouches++;
-  if(collideWalls()) pitchBall.wallTouches++;
-
-  // Rolling friction once vertical motion is almost gone.
-  if(pitchBall.pos.y<=pitchBall.r+.01 && Math.abs(pitchBall.vel.y)<.15){
-    const drag=Math.exp(-0.55*dt); pitchBall.vel.x*=drag; pitchBall.vel.z*=drag;
-  }
-
-  pitchBall.trail.push({x:pitchBall.pos.x,y:pitchBall.pos.y,z:pitchBall.pos.z});
-  if(pitchBall.trail.length>60) pitchBall.trail.shift();
-
-  // Leaving the mapped arena is a foul in this prototype.
-  if(!pointInPoly(pitchBall.pos.x,pitchBall.pos.z) && pitchBall.age>.18){
-    finishHit('FOUL',`場外 / 最大Z ${pitchBall.maxZ.toFixed(1)}`); return;
-  }
-
-  const horizSpeed=Math.hypot(pitchBall.vel.x,pitchBall.vel.z);
-  const settled=pitchBall.age>1.0 && pitchBall.pos.y<=pitchBall.r+.02 && Math.abs(pitchBall.vel.y)<.18 && horizSpeed<.72;
-  if(settled || pitchBall.age>9){
-    if(!pitchBall.passedMinimum) finishHit('OUT',`最低到達ライン未達（最大Z ${pitchBall.maxZ.toFixed(1)}）`);
-    else finishHit('IN PLAY',`最低ライン通過 / 壁・柱${pitchBall.wallTouches}回 / 天井${pitchBall.ceilingTouches}回`);
-    return;
-  }
-  updateGameHud();
-}
-function updatePitch(dt){
-  if(!pitchBall.active) return;
-  dt=Math.min(dt,.025);
-
-  if(pitchBall.phase==='windup'){
-    const pt=Math.max(0,Math.min(1,(performance.now()-pitcherVisual.start)/pitcherVisual.duration));
-    const pose=getPitcherPose(pt);
-    pitchBall.pos=v(pose.rHand.x,pose.rHand.y,pose.rHand.z);
-    pitchBall.lastZ=pitchBall.pos.z;
-
-    if(!pitcherVisual.released && pt>=pitcherVisual.releaseT){
-      pitcherVisual.released=true;
-
-      const release=v(pose.rHand.x,pose.rHand.y,pose.rHand.z);
-      const speed=pitcherVisual.speed;
-      const travel=Math.max(.70,(release.z-pitchGeom.strikeZ)/speed);
-
-      pitchBall.pos=release;
-      pitchBall.lastZ=release.z;
-      pitchBall.vel=v(
-        (pitcherVisual.targetX-release.x)/travel,
-        -.8,
-        -speed
-      );
-      pitchBall.bounces=0;
-      pitchBall.age=0;
-      pitchBall.trail=[{x:release.x,y:release.y,z:release.z}];
-      pitchBall.phase='pitch';
-      pitchBall.reason='投球中… キック可能範囲でキック！';
-    }
-
-    updateGameHud();
-    return;
-  }
-
-  if(pitcherVisual.active && performance.now()-pitcherVisual.start>=pitcherVisual.duration){
-    pitcherVisual.active=false;
-  }
-
-  if(pitchBall.phase==='hit'){
-    updateHit(dt);
-    return;
-  }
-
-  // A judged pitch keeps travelling naturally until it passes behind the batter.
-  if(pitchBall.phase==='through'){
-    pitchBall.age+=dt;
-    pitchBall.lastZ=pitchBall.pos.z;
-    pitchBall.vel.y-=PITCH_GRAVITY*dt;
-    pitchBall.pos.x+=pitchBall.vel.x*dt;
-    pitchBall.pos.y+=pitchBall.vel.y*dt;
-    pitchBall.pos.z+=pitchBall.vel.z*dt;
-
-    if(pitchBall.pos.y<=pitchBall.r){
-      pitchBall.pos.y=pitchBall.r;
-      if(pitchBall.vel.y<0){
-        pitchBall.bounces++;
-        pitchBall.vel.y=Math.max(-pitchBall.vel.y*.52,3.2);
-        pitchBall.vel.x*=.997;
-        pitchBall.vel.z*=.997;
-      }
-    }
-    if(pitchBall.pos.y+pitchBall.r>=ceilingH){
-      pitchBall.pos.y=ceilingH-pitchBall.r;
-      pitchBall.vel.y=-Math.abs(pitchBall.vel.y)*.65;
-    }
-
-    pitchBall.trail.push({x:pitchBall.pos.x,y:pitchBall.pos.y,z:pitchBall.pos.z});
-    if(pitchBall.trail.length>34) pitchBall.trail.shift();
-
-    if(pitchBall.pos.z<=PITCH_EXIT_Z || pitchBall.age>6){
-      finalizePitchAfterPass();
-      return;
-    }
-    updateGameHud();
-    return;
-  }
-
-  pitchBall.age+=dt;
-  pitchBall.lastZ=pitchBall.pos.z;
-  pitchBall.vel.y-=PITCH_GRAVITY*dt;
-  pitchBall.pos.x+=pitchBall.vel.x*dt;
-  pitchBall.pos.y+=pitchBall.vel.y*dt;
-  pitchBall.pos.z+=pitchBall.vel.z*dt;
-
-  if(pitchBall.pos.y<=pitchBall.r){
-    pitchBall.pos.y=pitchBall.r;
-    if(pitchBall.vel.y<0){
-      pitchBall.bounces++;
-      pitchBall.vel.y=Math.max(-pitchBall.vel.y*.52,4.0);
-      pitchBall.vel.x*=.997;
-      pitchBall.vel.z*=.997;
-    }
-  }
-  if(pitchBall.pos.y+pitchBall.r>=ceilingH){
-    pitchBall.pos.y=ceilingH-pitchBall.r;
-    pitchBall.vel.y=-Math.abs(pitchBall.vel.y)*.65;
-  }
-  collidePillars();
-
-  pitchBall.trail.push({x:pitchBall.pos.x,y:pitchBall.pos.y,z:pitchBall.pos.z});
-  if(pitchBall.trail.length>34) pitchBall.trail.shift();
-
-  const kickNow=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
-  if(kickNow) pitchBall.reason='KICK OK！ 親指を離してスイング';
-
-  // Continuous 3D collision: if the visible kicking leg/shoe touches the ball, it is a hit.
-  if(pendingKick && kickVisual.active){
-    const contact=detectKickLegContact();
-    if(contact){
-      const lift=pendingKick.liftAmount;
-      resolveKickContact(lift,contact);
-      if(pitchBall.phase==='hit') return;
-    }
-
-    const kt=(performance.now()-kickVisual.start)/kickVisual.duration;
-    if(kt>=.92 && pitchBall.phase==='pitch'){
-      const lift=pendingKick.liftAmount;
-      pendingKick=null;
-      finishPitch('STRIKE','空振り / 脚に接触せず');
-      return;
-    }
-  }
-
-  if(ballHitsCroc()){
-    finishPitch('BALL',`クロックス接触 / ${pitchBall.bounces}バウンド`);
-    return;
-  }
-
-  if(pitchBall.lastZ>pitchGeom.strikeZ && pitchBall.pos.z<=pitchGeom.strikeZ){
-    const inside=pitchBall.pos.x>=pitchGeom.strikeLeft && pitchBall.pos.x<=pitchGeom.strikeRight;
-    if(pitchBall.bounces<3) finishPitch('BALL',`${pitchBall.bounces}バウンド（3回未満）`);
-    else if(!inside) finishPitch('BALL',`ゾーン外 / ${pitchBall.bounces}バウンド`);
-    else finishPitch('STRIKE',`ゾーン通過 / ${pitchBall.bounces}バウンド`);
-    return;
-  }
-
-  // Failsafe: if it somehow never crosses the line, keep it moving until behind the batter,
-  // then rule it a ball.
-  if(pitchBall.age>5 || pitchBall.pos.z<PITCH_EXIT_Z-2 || Math.abs(pitchBall.pos.x)>60){
-    finishPitch('BALL',`ゾーン未通過 / ${pitchBall.bounces}バウンド`);
-    return;
-  }
-
-  updateGameHud();
-}
-
-function pitchFrame(ts){
-  if(!pitchLastTs) pitchLastTs=ts;
-  const dt=(ts-pitchLastTs)/1000; pitchLastTs=ts;
-  updatePitch(dt); render();
-  if(pitchBall.active || kickVisual.active){ requestAnimationFrame(pitchFrame); }
-  else { pitchAnim=false; pitchLastTs=0; render(); }
-}
-
-function v(x,y,z){ return {x,y,z}; }
-function add(a,b){ return v(a.x+b.x,a.y+b.y,a.z+b.z); }
-function sub(a,b){ return v(a.x-b.x,a.y-b.y,a.z-b.z); }
-function mul(a,s){ return v(a.x*s,a.y*s,a.z*s); }
-function dot(a,b){ return a.x*b.x+a.y*b.y+a.z*b.z; }
-function cross(a,b){ return v(a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x); }
-function len(a){ return Math.hypot(a.x,a.y,a.z); }
-function norm(a){ const l=len(a)||1; return mul(a,1/l); }
-
-function pointInPolygon(x,z,shape){
-  let inside=false;
-  for(let i=0,j=shape.length-1;i<shape.length;j=i++){
-    const a=shape[i], b=shape[j];
-    const hit=((a.z>z)!=(b.z>z)) && (x < (b.x-a.x)*(z-a.z)/(b.z-a.z+1e-9)+a.x);
-    if(hit) inside=!inside;
-  }
-  return inside;
-}
-function pointInPoly(x,z){ return pointInPolygon(x,z,poly); }
-
-function face(pts, fill, stroke=null, alpha=1, tag=''){
-  faces.push({pts,fill,stroke,alpha,tag});
-}
-function line(a,b,color='#555',width=1,alpha=1,dash=[]){
-  lines.push({a,b,color,width,alpha,dash});
-}
-function label(p,text,opts={}){
-  labels.push({p,text,size:opts.size||11,color:opts.color||'#20252a',bg:opts.bg||null,bold:opts.bold||false,anchor:opts.anchor||'center'});
-}
-function box(cx,cy,cz,w,h,d,top=colors.cream,side=colors.creamSide,tag=''){
-  const x0=cx-w/2,x1=cx+w/2,y0=cy-h/2,y1=cy+h/2,z0=cz-d/2,z1=cz+d/2;
-  face([v(x0,y1,z0),v(x1,y1,z0),v(x1,y1,z1),v(x0,y1,z1)],top,null,1,tag);
-  face([v(x0,y0,z0),v(x1,y0,z0),v(x1,y1,z0),v(x0,y1,z0)],side,null,1,tag);
-  face([v(x1,y0,z0),v(x1,y0,z1),v(x1,y1,z1),v(x1,y1,z0)],side,null,1,tag);
-  face([v(x1,y0,z1),v(x0,y0,z1),v(x0,y1,z1),v(x1,y1,z1)],side,null,1,tag);
-  face([v(x0,y0,z1),v(x0,y0,z0),v(x0,y1,z0),v(x0,y1,z1)],side,null,1,tag);
-}
-
-function wallAlong(a,b,height=wallH,thickness=wallT, solid=true){
-  const dx=b.x-a.x, dz=b.z-a.z, L=Math.hypot(dx,dz), mx=(a.x+b.x)/2, mz=(a.z+b.z)/2;
-  if(!solid){
-    // waist wall + chain-link fence
-    const hw=3.35;
-    const dirx=dx/L, dirz=dz/L;
-    const nx=-dirz, nz=dirx;
-    if(Math.abs(dx) >= Math.abs(dz)) box(mx,hw/2,mz,L,hw,thickness,colors.cream,colors.creamSide,'halfwall');
-    else box(mx,hw/2,mz,thickness,hw,L,colors.cream,colors.creamSide,'halfwall');
-
-    // fence posts / top rail
-    const steps=Math.max(8,Math.floor(L/.95));
-    for(let i=0;i<=steps;i++){
-      const t=i/steps, px=a.x+dx*t, pz=a.z+dz*t;
-      line(v(px,hw,pz),v(px,ceilingH,pz),colors.net,.55,.7);
-    }
-    line(v(a.x,ceilingH,a.z),v(b.x,ceilingH,b.z),colors.net,.95,.78);
-
-    // dense diagonal mesh both directions to evoke real chain-link.
-    const rows=Math.max(6,Math.floor((ceilingH-hw)/.9));
-    for(let i=-rows;i<steps;i++){
-      let t0=i/steps, t1=(i+1.15)/steps;
-      let y0=hw, y1=ceilingH;
-      line(v(a.x+dx*t0,y0,a.z+dz*t0),v(a.x+dx*t1,y1,a.z+dz*t1),colors.net,.35,.45);
-      line(v(a.x+dx*(1-t0),y0,a.z+dz*(1-t0)),v(a.x+dx*(1-t1),y1,a.z+dz*(1-t1)),colors.net,.35,.45);
-    }
-    return;
-  }
-  if(Math.abs(dx) >= Math.abs(dz)) box(mx,height/2,mz,L,height,thickness,colors.cream,colors.creamSide,'wall');
-  else box(mx,height/2,mz,thickness,height,L,colors.cream,colors.creamSide,'wall');
-}
-
-
-function prismAlong(a,b,height,thickness,top=colors.cream,side=colors.creamSide,tag='wall'){
-  const dx=b.x-a.x, dz=b.z-a.z, L=Math.hypot(dx,dz)||1;
-  const nx=-dz/L*thickness/2, nz=dx/L*thickness/2;
-  const p1=v(a.x+nx,0,a.z+nz), p2=v(b.x+nx,0,b.z+nz);
-  const p3=v(b.x-nx,0,b.z-nz), p4=v(a.x-nx,0,a.z-nz);
-  const q1=v(p1.x,height,p1.z), q2=v(p2.x,height,p2.z), q3=v(p3.x,height,p3.z), q4=v(p4.x,height,p4.z);
-  face([q1,q2,q3,q4],top,null,1,tag);
-  face([p1,p2,q2,q1],side,null,1,tag);
-  face([p2,p3,q3,q2],side,null,1,tag);
-  face([p3,p4,q4,q3],side,null,1,tag);
-  face([p4,p1,q1,q4],side,null,1,tag);
-}
-
-
-function addCroc(cx,cz,side){
-  const g = [];
-  // simple clog silhouette, toe points +Z
-  box(cx,.20,cz,.78,.34,1.12,colors.croc,'#171a1b','croc');
-  box(cx,.36,cz-.40,.64,.10,.22,colors.croc,'#171a1b','croc');
-  // holes on toe
-  for(const ox of [-.22,0,.22]) for(const oz of [.12,.34]){
-    face([
-      v(cx+ox-.055,.376,cz+oz-.055),v(cx+ox+.055,.376,cz+oz-.055),
-      v(cx+ox+.055,.376,cz+oz+.055),v(cx+ox-.055,.376,cz+oz+.055)
-    ],'#090a0a',null,.9,'croc-hole');
+// Home-side wall details: 2 groups x 2 panes + gray door
+box(3.0,3.0,-3.06,2.2,6.0,.10,mat(0x6e7678,.7,.15));
+for(const cx of [13.0,20.3]){
+  for(const ox of [-1.45,1.45]){
+    const frame=box(cx+ox,4.75,-3.075,2.5,2.35,.06,mat(0x454b4d,.62,.25));
+    const glass=box(cx+ox,4.75,-3.105,2.22,2.05,.035,M.glass);
   }
 }
 
-function drawStableCrocs(b,w,h){
-  const drawFace=(pts,fill,stroke='#171a1b',alpha=1,lw=1)=>{
-    const q=pts.map(p=>project(p,b,w,h));
-    if(q.some(p=>!p)) return;
-    ctx.save();
-    ctx.globalAlpha=alpha;
-    ctx.fillStyle=fill;
-    ctx.strokeStyle=stroke;
-    ctx.lineWidth=lw;
-    ctx.beginPath();
-    ctx.moveTo(q[0].x,q[0].y);
-    for(let i=1;i<q.length;i++) ctx.lineTo(q[i].x,q[i].y);
-    ctx.closePath();
-    ctx.fill();
-    if(stroke) ctx.stroke();
-    ctx.restore();
-  };
+// Grass behind 2BH wall
+const grass=box(22.8,-.08,53.75,46.1,.16,17.75,M.green,world);
+grass.receiveShadow=true;
+// crop grass visually with rear wall; side excess is hidden by arena perspective enough for prototype
 
-  // Each Croc is drawn as its own mini 3D object AFTER floor/walls/lines.
-  // This removes it from the arena's average-depth face sort, which caused it
-  // to be painted underneath the large floor polygon from some camera angles.
-  for(const c of pitchGeom.crocs){
-    const cx=c.x, cz=c.z;
-    const x0=cx-.39, x1=cx+.39;
-    const z0=cz-.56, z1=cz+.56;
-    const y0=.035, y1=.37;
-
-    const pts={
-      a:v(x0,y0,z0), b0:v(x1,y0,z0), c0:v(x1,y0,z1), d:v(x0,y0,z1),
-      A:v(x0,y1,z0), B:v(x1,y1,z0), C:v(x1,y1,z1), D:v(x0,y1,z1)
-    };
-
-    // side faces first, then top, so shoe remains readable from low cameras.
-    drawFace([pts.a,pts.b0,pts.B,pts.A],'#202224','#141617',1,1.1);
-    drawFace([pts.b0,pts.c0,pts.C,pts.B],'#1d2022','#141617',1,1.1);
-    drawFace([pts.c0,pts.d,pts.D,pts.C],'#191b1d','#141617',1,1.1);
-    drawFace([pts.d,pts.a,pts.A,pts.D],'#222527','#141617',1,1.1);
-    drawFace([pts.A,pts.B,pts.C,pts.D],colors.croc,'#111315',1,1.3);
-
-    // heel strap
-    const sx0=cx-.32, sx1=cx+.32, sz0=cz-.51, sz1=cz-.29, sy=.425;
-    drawFace([v(sx0,sy,sz0),v(sx1,sy,sz0),v(sx1,sy,sz1),v(sx0,sy,sz1)],colors.croc,'#111315',1,1.1);
-
-    // holes rendered last and always visible on the upper surface.
-    for(const ox of [-.22,0,.22]) for(const oz of [.12,.34]){
-      drawFace([
-        v(cx+ox-.055,.438,cz+oz-.055),
-        v(cx+ox+.055,.438,cz+oz-.055),
-        v(cx+ox+.055,.438,cz+oz+.055),
-        v(cx+ox-.055,.438,cz+oz+.055)
-      ],'#090a0a',null,.95,0);
-    }
+// HR plants ~150 cm
+function plant(x,z,s=1){
+  const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
+  cylBetween({x:0,y:0,z:0},{x:0,y:1.15*s,z:0},.08,M.greenDark,g);
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI*2/6;
+    const leaf=mesh(new THREE.SphereGeometry(.38*s,7,5),M.green,g);
+    leaf.scale.set(.75,1.45,.55);
+    leaf.position.set(Math.cos(a)*.38*s,1.1*s+((i%2)*.18),Math.sin(a)*.38*s);
   }
 }
+for(let z=54;z<61;z+=2.35)for(let x=1.3;x<44;x+=3.0)plant(x,z,.78+((x+z)%3)*.05);
 
+// Crocs: dedicated geometry, real depth testing
+function croc(x,z){
+  const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
+  const shoe=box(0,.18,0,.78,.34,1.12,M.dark,g);
+  // toe slightly rounder
+  const toe=mesh(new THREE.SphereGeometry(.43,12,7),M.dark,g);
+  toe.scale.set(.9,.36,.85);toe.position.set(0,.22,.36);
+  box(0,.37,-.42,.66,.10,.23,M.dark,g);
+  // holes
+  for(const ox of [-.21,0,.21])for(const oz of [.14,.36]){
+    const h=mesh(new THREE.CylinderGeometry(.055,.055,.012,10),mat(0x090a0a,.9),g,false,false);
+    h.rotation.x=Math.PI/2;h.position.set(ox,.372,oz);
+  }
+  return g;
+}
+croc(strikeLeft-.48,strikeZ);
+croc(strikeRight+.48,strikeZ);
 
-function grassRect(x0,z0,x1,z1){
-  face([v(x0,.028,z0),v(x1,.028,z0),v(x1,.028,z1),v(x0,.028,z1)],
-       '#66894f',null,1,'grass');
-  // subtle mowing / texture lines
-  for(let z=z0+.6; z<z1; z+=1.2){
-    line(v(x0,.035,z),v(x1,.035,z),'#77995e',.45,.55);
+// Round metal drains: HOME + 1B
+function drain(x,z){
+  const g=new THREE.Group();g.position.set(x,.018,z);world.add(g);
+  const disc=mesh(new THREE.CylinderGeometry(.43,.43,.035,32),M.drain,g,false,true);
+  disc.position.y=.018;
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    const slot=box(Math.cos(a)*.20,.041,Math.sin(a)*.20,.055,.018,.26,mat(0x0e1011,.65,.4),g);
+    slot.rotation.y=-a;
   }
 }
-function plantCluster(cx,cz,s=1){
-  // shrub mass capped around 1.5 m high
-  box(cx,.20,cz,2.20*s,.30,1.80*s,'#40522f','#304226','plant-base');
-  const foliage=[
-    [-.68,1.85,-.10, 1.40,2.60,1.25],
-    [-.18,2.20, .10, 1.70,3.00,1.45],
-    [ .42,2.25,-.02, 1.75,3.05,1.45],
-    [ .86,1.80, .14, 1.30,2.45,1.15],
-    [-.42,2.60, .02, 1.30,2.00,1.15],
-    [ .22,2.75, .08, 1.45,1.80,1.20],
-  ];
-  for(const [ox,oy,oz,w,h,d] of foliage){
-    box(cx+ox*s,oy*s,cz+oz*s,w*s,h*s,d*s,'#557b42','#3d6232','plant');
-  }
-}
-function roundDrain(cx,cz,r=.62){
-  // Photo reference: flush dark metal drain with concentric curved slots.
-  const N=36, outer=[], inner=[];
-  for(let i=0;i<N;i++){
-    const a=Math.PI*2*i/N;
-    outer.push(v(cx+Math.cos(a)*r,.046,cz+Math.sin(a)*r));
-    inner.push(v(cx+Math.cos(a)*r*.86,.052,cz+Math.sin(a)*r*.86));
-  }
-  face(outer,'#2b2e2f','#111315',1,'drain-rim');
-  face(inner,'#45494a','#1b1e20',1,'drain-plate');
-  // segmented concentric slot rings like the real drain cover
-  const rings=[.20,.34,.48,.64];
-  for(let ri=0;ri<rings.length;ri++){
-    const rr=r*rings[ri];
-    const gap=(ri%2)*Math.PI/4;
-    for(let q=0;q<4;q++){
-      const a0=gap+q*Math.PI/2+.18;
-      const a1=gap+q*Math.PI/2+Math.PI/2-.18;
-      const steps=7;
-      for(let j=0;j<steps;j++){
-        const aa=a0+(a1-a0)*j/steps, bb=a0+(a1-a0)*(j+1)/steps;
-        line(v(cx+Math.cos(aa)*rr,.060,cz+Math.sin(aa)*rr),
-             v(cx+Math.cos(bb)*rr,.060,cz+Math.sin(bb)*rr),'#141718',2.0,.98);
-      }
-    }
-  }
-  // short connecting slots toward the center
-  for(let q=0;q<4;q++){
-    const a=q*Math.PI/2+Math.PI/4;
-    line(v(cx+Math.cos(a)*r*.08,.061,cz+Math.sin(a)*r*.08),
-         v(cx+Math.cos(a)*r*.17,.061,cz+Math.sin(a)*r*.17),'#141718',1.8,.98);
-  }
-}
-function firstBasePad(cx,cz){
-  const r=.74;
-  face([v(cx,.05,cz-r),v(cx+r,.05,cz),v(cx,.05,cz+r),v(cx-r,.05,cz)],'#f2efe7','#c9c5bb',1,'first-base');
-}
-function planterBox(cx,cz,w,d){
-  box(cx,.68,cz,w,1.36,d,'#efebe3','#d6d1c7','planter-box');
-  const leaves=[
-    [-1.4,2.2,-.2,1.2,2.0,.35,-.7],[-.8,2.5,.3,1.35,2.2,.35,.1],[-.3,2.15,-.4,1.25,1.9,.35,-.25],
-    [.4,2.45,.1,1.35,2.15,.35,.3],[1.0,2.2,-.25,1.25,2.0,.35,.65],[1.55,2.35,.28,1.05,1.8,.35,.95]
-  ];
-  for(const [ox,oy,oz,lw,lh,ld,sk] of leaves){
-    face([
-      v(cx+ox-lw/2,oy,cz+oz), v(cx+ox,oy+lh,cz+oz+sk*.22), v(cx+ox+lw/2,oy,cz+oz+ld)
-    ],'#6b8e51','#4e733a',1,'leaf');
-    face([
-      v(cx+ox-lw/2,oy,cz+oz+ld*.25), v(cx+ox,oy+lh*.88,cz+oz+ld*.6), v(cx+ox+lw/2,oy,cz+oz+ld*.1)
-    ],'#7da45e','#587e44',1,'leaf');
-  }
-}
-function windowSet(cx,y,z){
-  const totalW=3.25, totalH=.95, frame=.14, depth=.17;
-  box(cx,y,z,totalW,totalH,depth,'#d6d1c7','#b9b3a8','window-frame');
-  box(cx-.80,y,z-.10,1.38,.66,.08,'#2f3c41','#223036','window-pane');
-  box(cx+.80,y,z-.10,1.38,.66,.08,'#2f3c41','#223036','window-pane');
-  box(cx,y,z-.11,frame,.78,.10,'#5f6768','#4d5556','window-mullion');
+drain(4.20,.65);
+drain(1.20,31.85);
+
+// distant right-side court / buildings as background cues
+box(51,1.8,20,8,3.6,28,mat(0x8d9894,.95),world);
+for(let y=1;y<4;y+=.8){
+  const pts=[new THREE.Vector3(47,y,6),new THREE.Vector3(47,y,34)];
+  const geo=new THREE.BufferGeometry().setFromPoints(pts);
+  world.add(new THREE.Line(geo,new THREE.LineBasicMaterial({color:0x5f6b68,transparent:true,opacity:.55})));
 }
 
-function buildScene(){
-  faces=[]; lines=[]; labels=[];
+// --- Character rig (same design for kicker and pitcher) ---
+function makeRig(facing=1){
+  const root=new THREE.Group();world.add(root);
+  root.userData.facing=facing;
 
-  const [pA,pB,pC,pD,pE]=pillars;
-  const dims={
-    // Measured directly from the yellow pillar rectangles in the supplied plan.
-    '柱A（上左）':{w:2.9375,d:3.2500},
-    '柱B（上右）':{w:2.3125,d:3.0000},
-    '柱C（下左）':{w:2.9375,d:3.1250},
-    '柱D（下中央）':{w:3.2500,d:3.0000},
-    '柱E（下右）':{w:2.2500,d:2.9375}
-  };
-  const dA=dims[pA.name], dC=dims[pC.name];
+  const pelvis=new THREE.Group();pelvis.position.y=1.02;root.add(pelvis);
 
-  // User-marked wall classification:
-  // RED = ceiling-height wall; PURPLE = low wall.
-  const highH=ceilingH;
-  const highT=.42;
-  const lowH=2.45;          // roughly seated/waist height
-  const lowT=.80;
-  const transitionZ=22.25; // red-to-purple transition on the plan-right side
-  const outerRightX=poly[4].x;
-  const leftWallX=((pA.x-dA.w/2)+(pC.x-dC.w/2))/2;
+  const torso=box(0,.52,0,.88,1.08,.44,M.white,pelvis);
+  // blue collar + sleeve bands
+  box(0,1.03,-.005,.40,.08,.46,M.blue,pelvis);
+  box(-.49,.72,0,.11,.28,.42,M.blue,pelvis);
+  box(.49,.72,0,.11,.28,.42,M.blue,pelvis);
 
-  // ---- TILE FLOOR ----
-  // Orange playing floor follows the plan boundary and stops at the 2BH low wall.
-  // C/D/E all share the same 2BH-facing rear face at Z=44.75.
-  // The low wall must sit BETWEEN the columns, not behind them.
-  // Therefore the wall's 2BH-facing face is exactly Z=44.75 and its body extends toward the field.
-  const bottomColumnRearZ=44.75;
-  const bottomLowCenter=bottomColumnRearZ-lowT/2;
-  const bottomLowFront=bottomColumnRearZ-lowT;   // field-facing wall face
-  const bottomLowBack=bottomColumnRearZ;        // 2BH-facing face, flush with column rear faces
-  const tilePoly=[
-    {x:leftWallX+highT/2,z:poly[0].z},
-    {x:poly[1].x-highT/2,z:poly[1].z},
-    {x:poly[1].x-highT/2,z:transitionZ},
-    {x:poly[2].x-.10,z:poly[2].z},
-    {x:poly[3].x-.10,z:poly[3].z},
-    {x:poly[4].x-.10,z:poly[4].z},
-    {x:poly[4].x-.10,z:bottomLowFront},
-    {x:leftWallX+highT/2,z:bottomLowFront}
-  ];
-  // Important: do NOT use one giant floor polygon here.
-  // With Canvas 2D painter sorting, one huge polygon has only one average depth,
-  // so a wall can incorrectly paint over the whole floor at low camera angles.
-  // Split the floor into clipped 1x1 tile faces so every tile receives its own depth.
+  const shorts=box(0,-.02,0,.82,.42,.47,M.shorts,pelvis);
+  box(-.37,-.02,.245,.055,.38,.02,M.white,pelvis);
+  box(.37,-.02,.245,.055,.38,.02,M.white,pelvis);
 
-  const clipPolyHalfPlane=(pts,axis,value,keepGreater)=>{
-    const out=[];
-    if(!pts.length) return out;
-    const coord=p=>axis==='x'?p.x:p.z;
-    const inside=p=>keepGreater ? coord(p)>=value-1e-7 : coord(p)<=value+1e-7;
-    const intersect=(a,b)=>{
-      const av=coord(a), bv=coord(b);
-      const den=bv-av;
-      const t=Math.abs(den)<1e-9 ? 0 : (value-av)/den;
-      return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
-    };
-    for(let i=0;i<pts.length;i++){
-      const a=pts[i], b=pts[(i+1)%pts.length];
-      const ia=inside(a), ib=inside(b);
-      if(ia && ib){
-        out.push({...b});
-      }else if(ia && !ib){
-        out.push(intersect(a,b));
-      }else if(!ia && ib){
-        out.push(intersect(a,b));
-        out.push({...b});
-      }
-    }
-    return out;
-  };
-
-  const clipPolyToRect=(polyPts,x0,z0,x1,z1)=>{
-    let q=polyPts.map(p=>({x:p.x,z:p.z}));
-    q=clipPolyHalfPlane(q,'x',x0,true);
-    q=clipPolyHalfPlane(q,'x',x1,false);
-    q=clipPolyHalfPlane(q,'z',z0,true);
-    q=clipPolyHalfPlane(q,'z',z1,false);
-    return q;
-  };
-
-  const polyArea2D=pts=>{
-    let a=0;
-    for(let i=0;i<pts.length;i++){
-      const p=pts[i], q=pts[(i+1)%pts.length];
-      a+=p.x*q.z-q.x*p.z;
-    }
-    return Math.abs(a)*.5;
-  };
-
-  let minX=Math.floor(Math.min(...tilePoly.map(p=>p.x))), maxX=Math.ceil(Math.max(...tilePoly.map(p=>p.x)));
-  let minZ=Math.floor(Math.min(...tilePoly.map(p=>p.z))), maxZ=Math.ceil(bottomLowFront);
-
-  for(let x=minX;x<maxX;x++){
-    for(let z=minZ;z<maxZ;z++){
-      const clipped=clipPolyToRect(tilePoly,x,z,x+1,Math.min(z+1,bottomLowFront));
-      if(clipped.length>=3 && polyArea2D(clipped)>.002){
-        face(clipped.map(p=>v(p.x,0,p.z)),colors.tile,null,1,'tile-cell');
-      }
-    }
+  const headG=new THREE.Group();headG.position.set(0,1.48,0);pelvis.add(headG);
+  const head=mesh(new THREE.SphereGeometry(.42,18,12),M.skin,headG);head.scale.set(.92,1.05,.9);
+  const hair=mesh(new THREE.SphereGeometry(.445,16,10,0,Math.PI*2,0,Math.PI*.56),M.hair,headG);
+  hair.position.y=.12;
+  // face points toward local +Z; rotate root for pitcher
+  for(const x of [-.14,.14]){
+    const eye=mesh(new THREE.SphereGeometry(.025,8,6),mat(0x1b1a18,.9),headG,false,false);
+    eye.position.set(x,.02,.372*facing);
   }
 
-  // Grout lines remain separate and slightly above the tile faces.
-  for(let x=minX;x<=maxX;x++) for(let z=minZ;z<maxZ;z++){
-    if(pointInPolygon(x+.01,z+.5,tilePoly)||pointInPolygon(x-.01,z+.5,tilePoly))
-      line(v(x,.016,z),v(x,.016,Math.min(z+1,bottomLowFront)),colors.grout,.58,.70);
+  function leg(x){
+    const hip=new THREE.Group();hip.position.set(x,-.18,0);pelvis.add(hip);
+    const thigh=mesh(new THREE.CylinderGeometry(.13,.145,.63,8),M.skin,hip);thigh.position.y=-.31;
+    const knee=new THREE.Group();knee.position.y=-.62;hip.add(knee);
+    const shin=mesh(new THREE.CylinderGeometry(.105,.12,.60,8),M.skin,knee);shin.position.y=-.30;
+    const sock=mesh(new THREE.CylinderGeometry(.12,.12,.29,8),M.white,knee);sock.position.y=-.43;
+    const band1=mesh(new THREE.CylinderGeometry(.123,.123,.045,8),M.blue,knee);band1.position.y=-.31;
+    const band2=mesh(new THREE.CylinderGeometry(.123,.123,.045,8),M.blue,knee);band2.position.y=-.39;
+    const shoeG=new THREE.Group();shoeG.position.set(0,-.62,.15*facing);knee.add(shoeG);
+    const shoe=box(0,0,.12*facing,.34,.18,.66,M.blue,shoeG);
+    box(0,-.105,.12*facing,.37,.07,.70,M.sole,shoeG);
+    return {hip,knee,shoeG,shin};
   }
-  for(let z=minZ;z<=maxZ;z++) for(let x=minX;x<maxX;x++){
-    if(pointInPolygon(x+.5,z+.01,tilePoly)||pointInPolygon(x+.5,z-.01,tilePoly))
-      line(v(x,.016,z),v(x+1,.016,z),colors.grout,.58,.70);
+  const lLeg=leg(-.27), rLeg=leg(.27);
+
+  function arm(x){
+    const shoulder=new THREE.Group();shoulder.position.set(x,.78,0);pelvis.add(shoulder);
+    const upper=mesh(new THREE.CylinderGeometry(.095,.105,.50,8),M.skin,shoulder);upper.position.y=-.25;
+    const elbow=new THREE.Group();elbow.position.y=-.49;shoulder.add(elbow);
+    const lower=mesh(new THREE.CylinderGeometry(.075,.09,.48,8),M.skin,elbow);lower.position.y=-.24;
+    const hand=mesh(new THREE.SphereGeometry(.105,10,8),M.skin,elbow);hand.position.y=-.50;
+    return {shoulder,elbow,hand};
   }
-  face([v(-.5,.024,8),v(17,.024,8),v(17,.024,12),v(-.5,.024,12)],'#d08a5a',null,.09,'floor-glow');
-  face([v(10,.024,28),v(31,.024,28),v(31,.024,32),v(10,.024,32)],'#d99361',null,.07,'floor-glow');
+  const lArm=arm(-.52),rArm=arm(.52);
 
-  // ---- 2BH / HOMERUN GRASS ----
-  const grassX0=leftWallX+highT/2;
-  const grassX1=poly[5].x-.25;
-  const grassZ0=bottomLowBack+.04;
-  const grassZ1=poly[5].z-lowT/2;
-  grassRect(grassX0,grassZ0,grassX1,grassZ1);
+  // proportions / stance
+  lLeg.hip.rotation.z=-.04;rLeg.hip.rotation.z=.04;
+  lArm.shoulder.rotation.z=.16;rArm.shoulder.rotation.z=-.16;
 
-  // HR plants on the rear portion of the grass, approx 150 cm.
-  const hrB=geom.hr_zone_B_labelled_HOMERUN_provisional;
-  for(let z=Math.max(hrB.top_left[1],53.2);z<grassZ1-1.0;z+=2.35){
-    for(let x=grassX0+1.6;x<grassX1-1.4;x+=3.0){
-      const k=(Math.round(x*5)+Math.round(z*7))%4;
-      plantCluster(x+(k-1.5)*.15,z+((k%2)-.5)*.16,.90+k*.035);
-    }
-  }
-
-  // ---- SIDE PLANT AREA ----
-  // User-marked: plants are OUTSIDE the orange field, on the non-field side of the purple wall.
-  const sideGarden=[
-    v(poly[1].x+.40,.025,transitionZ+.35),
-    v(outerRightX-.55,.025,transitionZ+.35),
-    v(outerRightX-.55,.025,poly[4].z-.45),
-    v(poly[3].x+.35,.025,poly[3].z-.35),
-    v(poly[2].x+.38,.025,poly[2].z-.15)
-  ];
-  face(sideGarden,'#728f58','#557242',1,'side-garden');
-  for(const [x,z,sx] of [
-    [36.2,23.8,.74],[38.0,24.7,.83],[40.2,25.4,.88],[42.2,26.0,.82],[44.1,26.6,.74],
-    [36.4,26.8,.82],[38.5,28.0,.90],[40.6,29.0,.82],[42.8,29.5,.78],[44.5,29.8,.72]
-  ]) plantCluster(x,z,sx);
-
-  // ---- HIGH WALLS (RED IN USER PLAN) ----
-  prismAlong({x:leftWallX,z:poly[0].z},{x:poly[1].x,z:poly[1].z},highH,highT,colors.cream,colors.creamSide,'high-wall');
-  // entire left side is high wall per markup
-  prismAlong({x:leftWallX,z:poly[0].z},{x:leftWallX,z:poly[6].z},highH,highT,colors.cream,colors.creamSide,'high-wall');
-  // plan-right upper vertical high wall
-  prismAlong({x:poly[1].x,z:poly[1].z},{x:poly[1].x,z:transitionZ},highH,highT,colors.cream,colors.creamSide,'high-wall');
-  // short high wall extending outward to the right at transition
-  prismAlong({x:poly[1].x,z:transitionZ},{x:outerRightX,z:transitionZ},highH,highT,colors.cream,colors.creamSide,'high-wall');
-
-  // ---- LOW WALLS (PURPLE IN USER PLAN) ----
-  prismAlong({x:poly[1].x,z:transitionZ},{x:poly[2].x,z:poly[2].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
-  prismAlong(poly[2],poly[3],lowH,lowT,colors.cream,colors.creamSide,'low-wall');
-  prismAlong(poly[3],poly[4],lowH,lowT,colors.cream,colors.creamSide,'low-wall');
-  // orange field / 2BH boundary:
-  // The wall is NOT continuous through columns C/D/E.
-  // It is split into four independent segments and each segment ends exactly at a column side face.
-  const dD=dims[pD.name], dE=dims[pE.name];
-  // Split wall at every column. A tiny 0.02-tile hidden overlap closes raster seams,
-  // but no visible wall passes through any column.
-  const seam=.02;
-  const bottomWallSegments=[
-    [leftWallX+highT/2, pC.x-dC.w/2+seam],
-    [pC.x+dC.w/2-seam, pD.x-dD.w/2+seam],
-    [pD.x+dD.w/2-seam, pE.x-dE.w/2+seam],
-    [pE.x+dE.w/2-seam, poly[4].x]
-  ];
-  for(const [x0,x1] of bottomWallSegments){
-    if(x1>x0+.02){
-      prismAlong({x:x0,z:bottomLowCenter},{x:x1,z:bottomLowCenter},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
-    }
-  }
-  // C/D/E themselves occupy the missing wall sections.
-  // The wall rear face and the C/D/E rear faces are the same Z plane (44.75).
-  // rear outer low wall below HOMERUN
-  prismAlong({x:leftWallX,z:poly[6].z},{x:poly[5].x,z:poly[5].z},lowH,lowT,colors.cream,colors.creamSide,'low-wall');
-
-  // ---- PILLARS ----
-  // Pillars remain separate structural objects; the 2BH low wall stops at each C/D/E side face.
-  for(const p of pillars){
-    const d=dims[p.name];
-    box(p.x,.16,p.z,d.w+.40,.32,d.d+.40,'#bbb4aa','#9d978e','pillar-base');
-    box(p.x,ceilingH/2,p.z,d.w,ceilingH,d.d,colors.cream,colors.creamSide,'pillar');
-  }
-
-  // ---- BASEBOARDS ON HIGH WALLS ----
-  for(const [a,b] of [
-    [{x:leftWallX,z:poly[0].z},{x:poly[1].x,z:poly[1].z}],
-    [{x:leftWallX,z:poly[0].z},{x:leftWallX,z:poly[6].z}],
-    [{x:poly[1].x,z:poly[1].z},{x:poly[1].x,z:transitionZ}],
-    [{x:poly[1].x,z:transitionZ},{x:outerRightX,z:transitionZ}]
-  ]) prismAlong(a,b,.28,.12,'#2d2925','#211e1b','baseboard');
-
-  // ---- STRIKE ZONE / CROCS ----
-  const sx0=strike.left[0], sx1=strike.right[0], sz=strike.left[1];
-  addCroc(sx0-.48,sz,'L'); addCroc(sx1+.48,sz,'R');
-  // Debug scene labels removed for gameplay clarity.
-
-  // ---- PHYSICAL BASES ----
-  const HOME={x:4.20,z:.65};
-  const FIRST={x:1.20,z:31.85};
-  roundDrain(HOME.x,HOME.z,.62);
-  roundDrain(FIRST.x,FIRST.z,.62);
-
-  // Minimum hit distance line.
-  const nz=geom.nearest_pillar_line_provisional_z;
-  line(v(-1.2,.05,nz),v(33.5,.05,nz),'#d44646',1.4,.85,[7,5]);
-
-  // ---- HOME WALL DETAILS ----
-  const strikeCenter=(sx0+sx1)/2;
-  const winSep=3.25;
-  windowSet(strikeCenter-winSep,5.20,-3.05);
-  windowSet(strikeCenter+winSep,5.20,-3.05);
-  box(3.0,3.0,-3.05,2.20,6.0,.22,'#676f71','#4f5658','door');
-  box(3.0,3.0,-2.92,2.00,5.70,.05,'#7d8587','#666e70','door-sheen');
-
-  // ---- ROOF / CEILING ----
-  if(showRoof){
-    // Roof spans the main covered structure including the side plant nook.
-    const roofPoly=[
-      v(leftWallX,ceilingH,poly[0].z),v(outerRightX,ceilingH,poly[0].z),
-      v(outerRightX,ceilingH,bottomLowBack),v(leftWallX,ceilingH,bottomLowBack)
-    ];
-    face(roofPoly,'#e4dacb',null,.92,'roof');
-    face([v(17.8,ceilingH+.03,10.2),v(20.5,ceilingH+.03,10.2),v(20.5,ceilingH+.03,12.9),v(17.8,ceilingH+.03,12.9)],'#ddd3c3','#c4b8a5',1,'ceiling-panel');
-    for(const [x,z] of [[12,20],[25,24],[35,14],[8,36]]){
-      const N=18, pts=[]; for(let i=0;i<N;i++){ const a=Math.PI*2*i/N; pts.push(v(x+Math.cos(a)*.45,ceilingH+.035,z+Math.sin(a)*.45)); }
-      face(pts,'#efe7d6','#d0c5b1',1,'ceiling-light');
-    }
-  }
+  root.userData.rig={pelvis,lLeg,rLeg,lArm,rArm,headG};
+  return root;
 }
-function setCameraView(name){
-  currentView=name;
-  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
-  if(name==='top'){
-    camera.fov=43;
-    orbit.target={x:22,y:0,z:28}; orbit.yaw=0; orbit.pitch=1.515; orbit.dist=71;
-  } else if(name==='kicker'){
-    // User screenshot reference: almost straight behind the kicker,
-    // close enough to read the character design while keeping both Crocs and pitcher visible.
-    camera.fov=46;
-    camera.pos={x:16.05,y:3.10,z:-7.15};
-    camera.target={x:16.05,y:.92,z:12.8};
-    syncOrbitFromCamera();
-  } else if(name==='pitcher'){
-    // Locked 3/4 rear-right camera:
-    // pitcher design is readable head-to-toe, with the release line and batter still visible.
-    camera.fov=48;
-    camera.pos={x:20.15,y:4.45,z:43.4};
-    camera.target={x:16.05,y:.92,z:11.2};
-    syncOrbitFromCamera();
-  } else if(name==='hr'){
-    camera.fov=48;
-    camera.pos={x:22,y:4.0,z:61}; camera.target={x:18,y:1.3,z:25}; syncOrbitFromCamera();
-  }
-  if(name==='top') syncCameraFromOrbit();
-  render();
-}
+const kicker=makeRig(1);kicker.position.set(KICKER.x,0,KICKER.z);
+const pitcher=makeRig(-1);pitcher.position.set(pitcherPos.x,0,pitcherPos.z);pitcher.rotation.y=Math.PI;
+
+// Ball
+const ball=mesh(new THREE.SphereGeometry(.42,18,12),M.ball,world,true,true);
+ball.visible=false;
+const ballState={
+  active:false,phase:'idle',pos:new THREE.Vector3(16.01,.42,31.70),vel:new THREE.Vector3(),
+  bounces:0,hitBounces:0,maxZ:31.7,passedMinimum:false,lastWasHit:false,
+  result:'READY',reason:'投球待ち',pendingCall:null,age:0
+};
+const count={strikes:0,balls:0,outs:0};
+const GRAV=24;
+const MIN_HIT_Z=17.7;
+let windupStart=0,swingStart=0,swingLift=0,swingActive=false,contactDone=false;
+
+// --- Camera presets + free orbit ---
+const presets={
+  kicker:{pos:[16.05,3.10,-7.15],target:[16.05,.92,12.8],fov:46},
+  pitcher:{pos:[20.15,4.45,43.4],target:[16.05,.92,11.2],fov:48},
+  top:{pos:[22,65,24],target:[22,0,28],fov:43},
+  hr:{pos:[22,4.2,61],target:[18,1.3,25],fov:48}
+};
 function syncOrbitFromCamera(){
-  orbit.target={...camera.target};
-  const d=sub(camera.pos,camera.target);
-  orbit.dist=len(d);
+  const d=camera.position.clone().sub(orbit.target);
+  orbit.dist=d.length();
   orbit.pitch=Math.asin(d.y/orbit.dist);
   orbit.yaw=Math.atan2(d.x,d.z);
 }
-function syncCameraFromOrbit(){
-  const cp=Math.cos(orbit.pitch), sp=Math.sin(orbit.pitch);
-  camera.pos={
-    x:orbit.target.x + orbit.dist*cp*Math.sin(orbit.yaw),
-    y:orbit.target.y + orbit.dist*sp,
-    z:orbit.target.z + orbit.dist*cp*Math.cos(orbit.yaw)
-  };
-  camera.target={...orbit.target};
+function syncCamera(){
+  const cp=Math.cos(orbit.pitch);
+  camera.position.set(
+    orbit.target.x+orbit.dist*cp*Math.sin(orbit.yaw),
+    orbit.target.y+orbit.dist*Math.sin(orbit.pitch),
+    orbit.target.z+orbit.dist*cp*Math.cos(orbit.yaw)
+  );
+  camera.lookAt(orbit.target);
 }
-
-function resize(){
-  const r=canvas.getBoundingClientRect();
-  canvas.width=Math.max(1,Math.round(r.width*DPR));
-  canvas.height=Math.max(1,Math.round(r.height*DPR));
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-  render();
+function setView(name){
+  currentView=name;
+  const p=presets[name];
+  camera.fov=p.fov;camera.updateProjectionMatrix();
+  camera.position.fromArray(p.pos);orbit.target.fromArray(p.target);
+  camera.lookAt(orbit.target);syncOrbitFromCamera();
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
 }
-function cameraBasis(){
-  const forward=norm(sub(camera.target,camera.pos));
-  const right=norm(cross(forward,v(0,1,0)));
-  const up=norm(cross(right,forward));
-  return {forward,right,up};
-}
-function camPoint(p,b){
-  const q=sub(p,camera.pos);
-  return {x:dot(q,b.right), y:dot(q,b.up), z:dot(q,b.forward)};
-}
-function project(p,b,w,h){
-  const q=camPoint(p,b);
-  if(q.z<=.12) return null;
-  const f=(h*.5)/Math.tan(camera.fov*Math.PI/360);
-  return {x:w*.5+q.x*f/q.z, y:h*.5-q.y*f/q.z, z:q.z};
-}
-function depth(pts,b){
-  return pts.reduce((s,p)=>s+camPoint(p,b).z,0)/pts.length;
-}
+setView('kicker');
 
-function drawPitchBall(b,w,h){
-  if(!pitchBall.visible) return;
-  // trail
-  if(pitchBall.trail.length>1){
-    ctx.save(); ctx.lineWidth=1.5;
-    for(let i=1;i<pitchBall.trail.length;i++){
-      const a=project(pitchBall.trail[i-1],b,w,h), d=project(pitchBall.trail[i],b,w,h);
-      if(!a||!d) continue;
-      ctx.globalAlpha=.08+.30*i/pitchBall.trail.length;
-      ctx.strokeStyle='#f0b35e'; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(d.x,d.y); ctx.stroke();
-    }
-    ctx.restore();
-  }
-  const p=project(pitchBall.pos,b,w,h); if(!p) return;
-  const edge=project(v(pitchBall.pos.x+pitchBall.r,pitchBall.pos.y,pitchBall.pos.z),b,w,h);
-  const ground=project(v(pitchBall.pos.x,.025,pitchBall.pos.z),b,w,h);
-  let rad=edge?Math.abs(edge.x-p.x):7; rad=Math.max(3,Math.min(26,rad));
-  if(ground){
-    ctx.save(); ctx.globalAlpha=Math.max(.08,.30-pitchBall.pos.y*.018); ctx.fillStyle='#111';
-    ctx.beginPath(); ctx.ellipse(ground.x,ground.y,rad*1.15,rad*.38,0,0,Math.PI*2); ctx.fill(); ctx.restore();
-  }
-  const g=ctx.createRadialGradient(p.x-rad*.35,p.y-rad*.35,rad*.15,p.x,p.y,rad);
-  g.addColorStop(0,'#fff7df'); g.addColorStop(.68,'#e9cf9d'); g.addColorStop(1,'#b98249');
-  ctx.save(); ctx.fillStyle=g; ctx.strokeStyle='#5b4128'; ctx.lineWidth=Math.max(1,rad*.10);
-  ctx.beginPath(); ctx.arc(p.x,p.y,rad,0,Math.PI*2); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle='#9b5f35'; ctx.lineWidth=Math.max(.8,rad*.055); ctx.globalAlpha=.8;
-  ctx.beginPath(); ctx.arc(p.x,p.y,rad*.62,-.85,.85); ctx.stroke();
-  ctx.beginPath(); ctx.arc(p.x,p.y,rad*.62,2.30,3.95); ctx.stroke();
-  if(pitchBall.phase==='pitch' && currentView==='kicker'){
-    const ready=pitchBall.pos.z>=KICK_WINDOW.zMin && pitchBall.pos.z<=KICK_WINDOW.zMax && pitchBall.pos.y<=KICK_WINDOW.yMax;
-    ctx.globalAlpha=1; ctx.strokeStyle=ready?'#79ff8d':'#ffe38a'; ctx.lineWidth=2.6;
-    ctx.beginPath(); ctx.arc(p.x,p.y,rad+6,0,Math.PI*2); ctx.stroke();
-  }
-  ctx.restore();
-}
-
-const PLAYER_COL={
-  outline:'#171a1d',
-  hair:'#342a25',
-  hairHi:'#4a3a31',
-  skin:'#efb27f',
-  skinShade:'#d99668',
-  shirt:'#f2f2ee',
-  blue:'#315fa8',
-  shorts:'#20252a',
-  sock:'#f5f4ee',
-  shoe:'#315fa8',
-  sole:'#f4f1e8',
-  eye:'#1b1a18'
-};
-
-function drawApprovedPlayerModel(b,w,h,pose,opts={}){
-  const COL=PLAYER_COL;
-  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
-  const lerp3=(a,c,t)=>v(a.x+(c.x-a.x)*t,a.y+(c.y-a.y)*t,a.z+(c.z-a.z)*t);
-  const P=p=>project(p,b,w,h);
-
-  const pPel=P(pose.pelvis), pChest=P(pose.chest);
-  if(!pPel||!pChest) return;
-
-  const pUp=P(v(pose.pelvis.x,pose.pelvis.y+1,pose.pelvis.z));
-  const S=clamp(pUp?Math.abs(pPel.y-pUp.y):42,24,72);
-
-  const capsule=(a,c,width,fill,outline=COL.outline)=>{
-    const A=P(a),C=P(c);if(!A||!C)return;
-    ctx.save();ctx.lineCap='round';
-    ctx.strokeStyle=outline;ctx.lineWidth=width+Math.max(2,S*.055);
-    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();
-    ctx.strokeStyle=fill;ctx.lineWidth=width;
-    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();ctx.restore();
-  };
-  const circle=(p,rad,fill,stroke=COL.outline)=>{
-    const q=P(p);if(!q)return;
-    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=Math.max(1.5,S*.04);
-    ctx.beginPath();ctx.arc(q.x,q.y,rad,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
-  };
-  const poly=(pts,fill)=>{
-    const q=pts.map(P);if(q.some(x=>!x))return;
-    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(2,S*.05);ctx.lineJoin='round';
-    ctx.beginPath();ctx.moveTo(q[0].x,q[0].y);
-    for(let i=1;i<q.length;i++)ctx.lineTo(q[i].x,q[i].y);
-    ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-  };
-  const shoe=(foot,knee,highlight=false)=>{
-    const F=P(foot),K=P(knee);if(!F||!K)return;
-    const sw=clamp(S*.44,16,30),sh=clamp(S*.19,8,14);
-    const ang=Math.atan2(F.y-K.y,F.x-K.x)+Math.PI/2;
-    ctx.save();ctx.translate(F.x,F.y);ctx.rotate(ang*.24);
-    ctx.fillStyle=COL.outline;ctx.beginPath();ctx.roundRect(-sw*.52,-sh*.62,sw*1.04,sh*1.24,sh*.46);ctx.fill();
-    ctx.fillStyle=highlight?'#3d78c8':COL.shoe;ctx.beginPath();ctx.roundRect(-sw*.48,-sh*.54,sw*.96,sh*.92,sh*.38);ctx.fill();
-    ctx.fillStyle=COL.sole;ctx.beginPath();ctx.roundRect(-sw*.48,sh*.17,sw*.96,sh*.28,sh*.10);ctx.fill();
-    ctx.strokeStyle=COL.sole;ctx.lineWidth=Math.max(2,S*.055);ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(-sw*.08,-sh*.35);ctx.lineTo(sw*.04,sh*.05);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(sw*.10,-sh*.35);ctx.lineTo(sw*.22,sh*.02);ctx.stroke();
-    ctx.restore();
-  };
-  const leg=(hip,knee,foot,highlight=false)=>{
-    const sockTop=lerp3(knee,foot,.34);
-    capsule(hip,knee,clamp(S*.22,9,16),COL.skin);
-    capsule(knee,sockTop,clamp(S*.19,8,14),COL.skin);
-    capsule(sockTop,foot,clamp(S*.20,8,15),COL.sock);
-    const b1=lerp3(sockTop,foot,.10),b2=lerp3(sockTop,foot,.20);
-    const b3=lerp3(sockTop,foot,.27),b4=lerp3(sockTop,foot,.35);
-    capsule(b1,b2,clamp(S*.205,9,15),COL.blue,COL.blue);
-    capsule(b3,b4,clamp(S*.205,9,15),COL.blue,COL.blue);
-    shoe(foot,knee,highlight);
-  };
-
-  // Shadow.
-  const sh=P(v(pose.pelvis.x,.02,pose.pelvis.z));
-  if(sh){
-    ctx.save();ctx.globalAlpha=.18;ctx.fillStyle='#111';
-    ctx.beginPath();ctx.ellipse(sh.x,sh.y,S*.56,S*.14,0,0,Math.PI*2);ctx.fill();ctx.restore();
-  }
-
-  // Rear arm.
-  const backShoulder=pose.rShoulder,backElbow=pose.rElbow,backHand=pose.rHand;
-  const bu=lerp3(backShoulder,backElbow,.30);
-  capsule(backShoulder,bu,clamp(S*.21,9,15),COL.shirt);
-  capsule(bu,backElbow,clamp(S*.16,7,12),COL.skin);
-  capsule(backElbow,backHand,clamp(S*.15,7,11),COL.skin);
-  circle(backHand,clamp(S*.095,4,7),COL.skin);
-  capsule(lerp3(backShoulder,backElbow,.20),lerp3(backShoulder,backElbow,.34),clamp(S*.215,9,15),COL.blue,COL.blue);
-
-  // Rear/support leg.
-  leg(pose.lHip,pose.lKnee,pose.lFoot,false);
-
-  // Shirt.
-  const shL=P(pose.lShoulder),shR=P(pose.rShoulder);
-  const waistL=P(v(pose.pelvis.x-.30,pose.pelvis.y+.04,pose.pelvis.z));
-  const waistR=P(v(pose.pelvis.x+.30,pose.pelvis.y+.04,pose.pelvis.z));
-  if(shL&&shR&&waistL&&waistR){
-    ctx.save();
-    ctx.fillStyle=COL.shirt;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(2,S*.05);ctx.lineJoin='round';
-    ctx.beginPath();ctx.moveTo(shL.x,shL.y);ctx.lineTo(shR.x,shR.y);
-    ctx.lineTo(waistR.x,waistR.y);ctx.lineTo(waistL.x,waistL.y);ctx.closePath();ctx.fill();ctx.stroke();
-    const neck=P(v(pose.chest.x,pose.chest.y+.23,pose.chest.z));
-    if(neck){
-      ctx.strokeStyle=COL.blue;ctx.lineWidth=Math.max(3,S*.075);ctx.lineCap='round';
-      ctx.beginPath();ctx.arc(neck.x,neck.y+S*.02,S*.16,.20*Math.PI,.80*Math.PI);ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Shorts.
-  const shortTopL=v(pose.pelvis.x-.31,pose.pelvis.y+.05,pose.pelvis.z);
-  const shortTopR=v(pose.pelvis.x+.31,pose.pelvis.y+.05,pose.pelvis.z);
-  const shortBL=lerp3(pose.lHip,pose.lKnee,.32);
-  const shortBR=lerp3(pose.rHip,pose.rKnee,.32);
-  poly([shortTopL,shortTopR,shortBR,shortBL],COL.shorts);
-  capsule(lerp3(shortTopL,shortBL,.20),lerp3(shortTopL,shortBL,.84),clamp(S*.055,2.5,4.5),COL.shirt,COL.shirt);
-  capsule(lerp3(shortTopR,shortBR,.20),lerp3(shortTopR,shortBR,.84),clamp(S*.055,2.5,4.5),COL.shirt,COL.shirt);
-
-  // Front arm.
-  const fu=lerp3(pose.lShoulder,pose.lElbow,.30);
-  capsule(pose.lShoulder,fu,clamp(S*.21,9,15),COL.shirt);
-  capsule(fu,pose.lElbow,clamp(S*.16,7,12),COL.skin);
-  capsule(pose.lElbow,pose.lHand,clamp(S*.15,7,11),COL.skin);
-  circle(pose.lHand,clamp(S*.095,4,7),COL.skin);
-  capsule(lerp3(pose.lShoulder,pose.lElbow,.20),lerp3(pose.lShoulder,pose.lElbow,.34),clamp(S*.215,9,15),COL.blue,COL.blue);
-
-  // Front/active leg.
-  leg(pose.rHip,pose.rKnee,pose.rFoot,!!opts.highlightFoot);
-
-  // Head / hair. Same construction for every role and every camera.
-  const H=P(pose.head);
-  if(H){
-    const hr=clamp(S*.34,13,23);
-    ctx.save();
-    ctx.fillStyle=COL.skin;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(1.7,S*.045);
-    ctx.beginPath();ctx.ellipse(H.x-hr*.88,H.y+hr*.05,hr*.18,hr*.28,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.ellipse(H.x+hr*.88,H.y+hr*.05,hr*.18,hr*.28,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.ellipse(H.x,H.y,hr*.90,hr,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-
-    ctx.fillStyle=COL.hair;ctx.lineJoin='round';
-    ctx.beginPath();
-    ctx.moveTo(H.x-hr*.90,H.y-hr*.18);
-    ctx.lineTo(H.x-hr*.74,H.y-hr*.70);
-    ctx.lineTo(H.x-hr*.38,H.y-hr*.58);
-    ctx.lineTo(H.x-hr*.10,H.y-hr*1.02);
-    ctx.lineTo(H.x+hr*.10,H.y-hr*.74);
-    ctx.lineTo(H.x+hr*.42,H.y-hr*.96);
-    ctx.lineTo(H.x+hr*.46,H.y-hr*.62);
-    ctx.lineTo(H.x+hr*.82,H.y-hr*.72);
-    ctx.lineTo(H.x+hr*.70,H.y-hr*.30);
-    ctx.lineTo(H.x+hr*.90,H.y-hr*.12);
-    ctx.lineTo(H.x+hr*.70,H.y+hr*.10);
-    ctx.lineTo(H.x-hr*.68,H.y+hr*.08);
-    ctx.closePath();ctx.fill();ctx.stroke();
-
-    ctx.globalAlpha=.35;ctx.fillStyle=COL.hairHi;
-    ctx.beginPath();ctx.ellipse(H.x-hr*.25,H.y-hr*.55,hr*.28,hr*.13,-.35,0,Math.PI*2);ctx.fill();
-    ctx.globalAlpha=1;
-
-    // Whether we see the face is determined geometrically, not by camera mode.
-    const frontVisible=(camera.pos.z-pose.pelvis.z)*(opts.facingZ||1)>0;
-    if(frontVisible){
-      ctx.fillStyle=COL.eye;
-      ctx.beginPath();ctx.ellipse(H.x-hr*.23,H.y+hr*.10,hr*.055,hr*.11,0,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.ellipse(H.x+hr*.23,H.y+hr*.10,hr*.055,hr*.11,0,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle=COL.skinShade;ctx.lineWidth=Math.max(1,S*.025);ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(H.x-hr*.08,H.y+hr*.38);ctx.lineTo(H.x+hr*.08,H.y+hr*.38);ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  if(opts.impact && pose.rFoot){
-    const F=P(pose.rFoot);
-    if(F){
-      ctx.save();ctx.globalAlpha=opts.impact;ctx.strokeStyle='#ffd45c';ctx.lineWidth=Math.max(2.5,S*.065);
-      ctx.beginPath();ctx.arc(F.x,F.y,S*.16+(1-opts.impact)*S*.18,0,Math.PI*2);ctx.stroke();
-      ctx.restore();
-    }
-  }
-}
-
-function getKickerPose(){
-  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
-  const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
-  const now=performance.now();
-
-  let t=0,inAction=false;
-  if(kickVisual.active){
-    inAction=true;t=clamp((now-kickVisual.start)/kickVisual.duration);
-    if(t>=1)kickVisual.active=false;
-  }
-
-  let approach=0;
-  if(pitchBall.active&&pitchBall.phase==='pitch'&&!inAction){
-    approach=clamp((13.0-pitchBall.pos.z)/6.5);
-  }
-
-  let back=approach*.55,follow=0;
-  if(inAction){
-    if(t<.18)back=.55+smooth(t/.18)*.45;
-    else if(t<kickVisual.contactT)back=1;
-    else if(t<.75){back=1;follow=smooth((t-kickVisual.contactT)/(.75-kickVisual.contactT));}
-    else{const r=smooth((t-.75)/.25);back=1-r;follow=1-r;}
-  }
-
-  const bodyDrop=.055*back;
-  const pelvis=v(KICKER.x-.05*back+.05*follow,1.02-bodyDrop,KICKER.z+.03*follow);
-  const chest=v(KICKER.x+.02*back-.05*follow,1.67-bodyDrop*.55,KICKER.z-.05*back+.09*follow);
-  const head=v(chest.x,2.24-bodyDrop*.35,chest.z-.02*back);
-
-  const lHip=v(pelvis.x-.28,pelvis.y,pelvis.z);
-  const lKnee=v(KICKER.x-.39,.57-.08*back,KICKER.z+.06);
-  const lFoot=v(KICKER.x-.48,.10,KICKER.z+.31);
-  const rHip=v(pelvis.x+.28,pelvis.y,pelvis.z);
-
-  let rKnee,rFoot;
-  if(inAction&&t<.18){
-    const u=smooth(t/.18);
-    rKnee=v(KICKER.x+.36,.62+.17*u,KICKER.z-.18-.42*u);
-    rFoot=v(KICKER.x+.42,.12+.12*u,KICKER.z-.38-.72*u);
-  }else if(inAction&&t<=kickVisual.contactT){
-    const u=clamp((t-.18)/(kickVisual.contactT-.18));
-    const thigh=smooth(u),snap=smooth(clamp((u-.35)/.65));
-    const targetX=KICKER.x+clamp(kickVisual.contactX-KICKER.x,-.60,.60);
-    const targetZ=kickVisual.contactZ;
-    rKnee=v(KICKER.x+.36+(targetX-KICKER.x)*.34*thigh,.76-.12*thigh,KICKER.z-.60+(targetZ-(KICKER.z-.60))*.58*thigh);
-    rFoot=v(KICKER.x+.42+(targetX-(KICKER.x+.42))*snap,.20-.08*snap,KICKER.z-1.10+(targetZ-(KICKER.z-1.10))*snap);
-  }else if(inAction&&t<.75){
-    const u=smooth((t-kickVisual.contactT)/(.75-kickVisual.contactT));
-    const cx=KICKER.x+clamp(kickVisual.contactX-KICKER.x,-.60,.60),cz=kickVisual.contactZ;
-    rKnee=v(cx-.05*u,.64+.20*Math.sin(u*Math.PI),cz+.10+.78*u);
-    rFoot=v(cx-.14*u,.12+.36*Math.sin(u*Math.PI),cz+.14+1.18*u);
-  }else{
-    rKnee=v(KICKER.x+.35,.58+.12*back,KICKER.z-.08-.32*back);
-    rFoot=v(KICKER.x+.42,.10+.06*back,KICKER.z-.26-.58*back);
-  }
-
-  const lShoulder=v(chest.x-.43,1.75-bodyDrop*.45,chest.z);
-  const rShoulder=v(chest.x+.43,1.75-bodyDrop*.45,chest.z);
-  const lElbow=v(lShoulder.x-.25,1.43,lShoulder.z+.18*back+.11*follow);
-  const rElbow=v(rShoulder.x+.25,1.43,rShoulder.z-.18*back-.16*follow);
-  const lHand=v(lElbow.x-.15,1.20,lElbow.z+.07);
-  const rHand=v(rElbow.x+.15,1.20,rElbow.z-.07);
-
-  return {pelvis,chest,head,lHip,lKnee,lFoot,rHip,rKnee,rFoot,lShoulder,rShoulder,lElbow,rElbow,lHand,rHand};
-}
-
-function getPitcherPose(progress=null){
-  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
-  const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
-  const p=progress===null
-    ? (pitcherVisual.active?clamp((performance.now()-pitcherVisual.start)/pitcherVisual.duration):0)
-    : clamp(progress);
-
-  const baseX=pitchGeom.pitcher.x, baseZ=pitchGeom.pitcher.z;
-  const F=(lx,y,lz)=>v(baseX+lx,y,baseZ-lz); // pitcher faces -Z
-
-  let load=0,throwing=0,follow=0,recover=0;
-  if(p<.22) load=smooth(p/.22);
-  else if(p<pitcherVisual.releaseT){load=1;throwing=smooth((p-.22)/(pitcherVisual.releaseT-.22));}
-  else if(p<.82){load=1;throwing=1;follow=smooth((p-pitcherVisual.releaseT)/(.82-pitcherVisual.releaseT));}
-  else{recover=smooth((p-.82)/.18);load=1-recover;throwing=1-recover;follow=1-recover;}
-
-  const pelvis=F(-.04*load,1.02-.05*load,.08*throwing+.10*follow);
-  const chest=F(.02,1.67-.03*load,.05*throwing+.13*follow);
-  const head=F(.02,2.24,.03*follow);
-
-  // Left/support leg steps toward the batter.
-  const lHip=F(-.28,pelvis.y,0);
-  const lKnee=F(-.32,.56,.04+.28*throwing);
-  const lFoot=F(-.36,.10,.22+.52*throwing);
-
-  const rHip=F(.28,pelvis.y,0);
-  const rKnee=F(.34,.58,-.04-.16*follow);
-  const rFoot=F(.42,.10,-.24-.34*follow);
-
-  const lShoulder=F(-.43,1.75,.03);
-  const rShoulder=F(.43,1.75,.03);
-
-  // Left arm balances. Right arm performs a low underhand roll/throw.
-  const lElbow=F(-.68,1.42,-.08+.22*throwing);
-  const lHand=F(-.82,1.18,-.12+.30*throwing);
-
-  let rElbow,rHand;
-  if(p<.22){
-    const u=smooth(p/.22);
-    rElbow=F(.58,1.38,-.12-.42*u);
-    rHand=F(.66,1.02,-.18-.62*u);
-  }else if(p<pitcherVisual.releaseT){
-    const u=smooth((p-.22)/(pitcherVisual.releaseT-.22));
-    rElbow=F(.58,1.35-.28*u,-.54+1.20*u);
-    rHand=F(.66,1.00-.40*u,-.80+1.72*u);
-  }else{
-    const u=smooth((p-pitcherVisual.releaseT)/(1-pitcherVisual.releaseT));
-    rElbow=F(.58,1.07+.28*u,.66+.58*u);
-    rHand=F(.66,.60+.52*u,.92+.78*u);
-  }
-
-  return {pelvis,chest,head,lHip,lKnee,lFoot,rHip,rKnee,rFoot,lShoulder,rShoulder,lElbow,rElbow,lHand,rHand};
-}
-
-function drawKickerCharacter(b,w,h){
-  const pose=getKickerPose();
-  const ready=pitchBall.active&&pitchBall.phase==='pitch'&&
-    pitchBall.pos.z>=KICK_WINDOW.zMin&&pitchBall.pos.z<=KICK_WINDOW.zMax&&
-    Math.abs(pitchBall.pos.x-KICKER.x)<=CONTACT_X_TOL;
-  const impact=Math.max(0,Math.min(1,(kickVisual.impactUntil-performance.now())/120));
-  drawApprovedPlayerModel(b,w,h,pose,{facingZ:1,highlightFoot:ready,impact});
-}
-
-function drawPitcherCharacter(b,w,h){
-  const pose=getPitcherPose();
-  drawApprovedPlayerModel(b,w,h,pose,{facingZ:-1,highlightFoot:false,impact:0});
-}
-
-function render(){
-  const r=canvas.getBoundingClientRect(), w=r.width,h=r.height;
-  const cr=document.getElementById('camReadout');
-  if(cr){
-    cr.textContent=`CAM ${camera.pos.x.toFixed(2)},${camera.pos.y.toFixed(2)},${camera.pos.z.toFixed(2)} → ${camera.target.x.toFixed(2)},${camera.target.y.toFixed(2)},${camera.target.z.toFixed(2)} / FOV ${camera.fov}`;
-  }
-  ctx.clearRect(0,0,w,h);
-  // sky/background
-  const grad=ctx.createLinearGradient(0,0,0,h);
-  grad.addColorStop(0,'#d9d4c8'); grad.addColorStop(.6,'#c6cecf'); grad.addColorStop(1,'#9daf92');
-  ctx.fillStyle=grad; ctx.fillRect(0,0,w,h);
-
-  const b=cameraBasis();
-  const drawFaces=faces.filter(f=>f.tag!=='croc' && f.tag!=='croc-hole').slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
-  for(const f of drawFaces){
-    const pp=f.pts.map(p=>project(p,b,w,h));
-    if(pp.some(p=>!p)) continue;
-    ctx.beginPath(); ctx.moveTo(pp[0].x,pp[0].y);
-    for(let i=1;i<pp.length;i++) ctx.lineTo(pp[i].x,pp[i].y);
-    ctx.closePath();
-    ctx.globalAlpha=f.alpha;
-    ctx.fillStyle=f.fill; ctx.fill();
-    if(f.stroke){ctx.strokeStyle=f.stroke;ctx.lineWidth=.8;ctx.stroke();}
-  }
-  ctx.globalAlpha=1;
-
-  const drawLines=lines.slice().sort((A,B)=>{
-    const da=(camPoint(A.a,b).z+camPoint(A.b,b).z)/2, db=(camPoint(B.a,b).z+camPoint(B.b,b).z)/2;
-    return db-da;
-  });
-  for(const L of drawLines){
-    const a=project(L.a,b,w,h), d=project(L.b,b,w,h); if(!a||!d) continue;
-    ctx.save(); ctx.globalAlpha=L.alpha; ctx.strokeStyle=L.color; ctx.lineWidth=L.width; ctx.setLineDash(L.dash||[]);
-    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.stroke();ctx.restore();
-  }
-
-  drawStableCrocs(b,w,h);
-
-  // Camera-only strike guide. It does not alter arena geometry.
-  if(currentView==='kicker'){
-    const left=project(v(pitchGeom.strikeLeft,.07,pitchGeom.strikeZ),b,w,h);
-    const right=project(v(pitchGeom.strikeRight,.07,pitchGeom.strikeZ),b,w,h);
-    if(left&&right){
-      ctx.save();
-      ctx.strokeStyle='#70c9ff';
-      ctx.globalAlpha=.78;
-      ctx.lineWidth=2.4;
-      ctx.setLineDash([8,7]);
-      ctx.beginPath();ctx.moveTo(left.x,left.y);ctx.lineTo(right.x,right.y);ctx.stroke();
-      ctx.setLineDash([]);
-      for(let i=0;i<=10;i++){
-        const u=i/10;
-        const x=left.x+(right.x-left.x)*u;
-        const y=left.y+(right.y-left.y)*u;
-        ctx.fillStyle=(i===0||i===10)?'#b9ecff':'#70c9ff';
-        ctx.beginPath();ctx.arc(x,y,(i===0||i===10)?5:2.5,0,Math.PI*2);ctx.fill();
-      }
-      ctx.font='700 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
-      ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='#c8efff';ctx.globalAlpha=.95;
-      ctx.fillText('10 tiles / Crocs間', (left.x+right.x)/2, (left.y+right.y)/2-8);
-      ctx.restore();
-    }
-    for(const c of pitchGeom.crocs){
-      const q=project(v(c.x,.08,c.z),b,w,h);
-      if(q){
-        ctx.save();ctx.strokeStyle='#b9ecff';ctx.lineWidth=2.5;ctx.globalAlpha=.92;
-        ctx.beginPath();ctx.arc(q.x,q.y,10,0,Math.PI*2);ctx.stroke();ctx.restore();
-      }
-    }
-  }
-
-  const actors=[
-    {p:v(KICKER.x,1.1,KICKER.z),draw:()=>drawKickerCharacter(b,w,h)},
-    {p:v(pitchGeom.pitcher.x,1.1,pitchGeom.pitcher.z),draw:()=>drawPitcherCharacter(b,w,h)}
-  ].sort((A,B)=>camPoint(B.p,b).z-camPoint(A.p,b).z);
-  for(const a of actors) a.draw();
-
-  drawPitchBall(b,w,h);
-
-  if(showCoords || currentView!=='top'){
-    const drawLabels=labels.map(l=>({l,p:project(l.p,b,w,h)})).filter(x=>x.p).sort((a,b)=>b.p.z-a.p.z);
-    for(const {l,p} of drawLabels){
-      ctx.font=`${l.bold?'700':'500'} ${l.size}px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`;
-      const tw=ctx.measureText(l.text).width, pad=4;
-      if(l.bg){ctx.fillStyle=l.bg;ctx.fillRect(p.x-tw/2-pad,p.y-l.size-2,tw+pad*2,l.size+7);}
-      ctx.fillStyle=l.color;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(l.text,p.x,p.y+2);
-    }
-  }
-}
-
-function isGameplayCameraLocked(){
-  return false;
-}
-function rotate(dx,dy){
-  orbit.yaw -= dx*.008;
-  orbit.pitch = Math.max(-.08,Math.min(1.54,orbit.pitch+dy*.006));
-  syncCameraFromOrbit(); render();
-}
-function zoom(delta){
-  orbit.dist=Math.max(5,Math.min(115,orbit.dist*delta));
-  syncCameraFromOrbit(); render();
-}
-
-// ---- ONE-HAND BATTING CONTROL v1.3.2 ----
-const oneHandPad=document.getElementById('oneHandPad');
-const padThumb=document.getElementById('padThumb');
-const padLift=document.getElementById('padLift');
-let padState={active:false,pointerId:null,startY:0,lastY:0};
-
-function padSetFromPointer(e){
-  const r=oneHandPad.getBoundingClientRect();
-  const px=Math.max(0,Math.min(r.width,e.clientX-r.left));
-  const normX=px/r.width;
-  const off=(normX-.5)*2*BATTER_X_RANGE;
-  setBatterOffset(off);
-  padThumb.style.left=`${normX*100}%`;
-
-  const up=Math.max(0,padState.startY-e.clientY);
-  const lift=Math.max(0,Math.min(1,up/110));
-  padThumb.style.top=`${Math.max(18,62-lift*38)}%`;
-  padLift.textContent=lift<.10?'通常キック':`すくい上げ ${Math.round(lift*100)}%`;
-  padState.lastY=e.clientY;
-  return lift;
-}
-oneHandPad.addEventListener('pointerdown',e=>{
-  padState.active=true; padState.pointerId=e.pointerId; padState.startY=e.clientY; padState.lastY=e.clientY;
-  oneHandPad.setPointerCapture(e.pointerId); oneHandPad.classList.add('active');
-  padSetFromPointer(e);
-});
-oneHandPad.addEventListener('pointermove',e=>{
-  if(!padState.active || e.pointerId!==padState.pointerId) return;
-  padSetFromPointer(e);
-});
-function finishPadGesture(e){
-  if(!padState.active || e.pointerId!==padState.pointerId) return;
-  const lift=padSetFromPointer(e);
-  padState.active=false; padState.pointerId=null; oneHandPad.classList.remove('active');
-  padThumb.style.top='62%';
-  if(pitchBall.active && pitchBall.phase==='pitch') attemptKick(lift);
-  setTimeout(()=>{ if(!padState.active) padLift.textContent='通常キック'; },350);
-}
-oneHandPad.addEventListener('pointerup',finishPadGesture);
-oneHandPad.addEventListener('pointercancel',e=>{
-  if(e.pointerId!==padState.pointerId) return;
-  padState.active=false; padState.pointerId=null; oneHandPad.classList.remove('active'); padThumb.style.top='62%';
-});
-
-canvas.addEventListener('pointerdown',e=>{
-  dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);
-});
+canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointermove',e=>{
   if(!dragging)return;
-  rotate(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;
+  orbit.yaw-=(e.clientX-lastX)*.008;
+  orbit.pitch=Math.max(-.08,Math.min(1.50,orbit.pitch+(e.clientY-lastY)*.006));
+  lastX=e.clientX;lastY=e.clientY;syncCamera();
 });
 canvas.addEventListener('pointerup',()=>dragging=false);
 canvas.addEventListener('pointercancel',()=>dragging=false);
-canvas.addEventListener('wheel',e=>{
-  e.preventDefault();
-  zoom(e.deltaY>0?1.08:.92);
-},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();orbit.dist=Math.max(4.8,Math.min(115,orbit.dist*(e.deltaY>0?1.08:.92)));syncCamera()},{passive:false});
 canvas.addEventListener('touchstart',e=>{
-  if(e.touches.length===2){
-    pinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
-  }
+  if(e.touches.length===2)pinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
 },{passive:true});
 canvas.addEventListener('touchmove',e=>{
   if(e.touches.length===2){
     const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
-    if(pinchDist>0) zoom(pinchDist/d);
+    if(pinchDist){orbit.dist=Math.max(4.8,Math.min(115,orbit.dist*(pinchDist/d)));syncCamera()}
     pinchDist=d;
   }
 },{passive:true});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
 
-document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setCameraView(b.dataset.view)));
-document.getElementById('roof').onclick=()=>{
-  showRoof=!showRoof; document.getElementById('roof').textContent=`天井 ${showRoof?'ON':'OFF'}`; buildScene(); render();
-};
-document.getElementById('reset').onclick=()=>setCameraView(currentView);
+// --- UI ---
+const aimSlider=document.getElementById('aimSlider'),speedSlider=document.getElementById('speedSlider');
+function updateReadouts(){
+  const aim=+aimSlider.value,speed=+speedSlider.value;
+  document.getElementById('aimReadout').textContent=Math.abs(aim)<.05?'中央':`${aim<0?'左':'右'} ${Math.abs(aim).toFixed(1)}t`;
+  document.getElementById('speedReadout').textContent=`${speed}%`;
+}
+aimSlider.oninput=updateReadouts;speedSlider.oninput=updateReadouts;updateReadouts();
+
+function updateHud(){
+  document.getElementById('call').textContent=ballState.result;
+  document.getElementById('reason').textContent=ballState.reason;
+  document.getElementById('strikeCount').textContent=count.strikes;
+  document.getElementById('ballCount').textContent=count.balls;
+  document.getElementById('outCount').textContent=count.outs;
+  document.getElementById('bounceCount').textContent=ballState.phase==='hit'?ballState.hitBounces:ballState.bounces;
+  document.getElementById('maxZReadout').textContent=ballState.lastWasHit?ballState.maxZ.toFixed(1):'—';
+
+  const span=14-3.2;
+  const pct=z=>Math.max(0,Math.min(1,(14-z)/span))*100;
+  document.getElementById('zone').style.left=pct(10.5)+'%';
+  document.getElementById('zone').style.width=(pct(3.0)-pct(10.5))+'%';
+  document.getElementById('perfect').style.left=pct(8.2)+'%';
+  document.getElementById('perfect').style.width=(pct(5.2)-pct(8.2))+'%';
+
+  const label=document.getElementById('timingLabel'),hint=document.getElementById('timingHint'),marker=document.getElementById('marker');
+  if(ballState.phase==='windup'){
+    label.textContent='PITCHER';hint.textContent='投球モーション中…';marker.style.left='0%';
+  }else if(ballState.phase==='pitch'){
+    marker.style.left=pct(ballState.pos.z)+'%';
+    const ready=ballState.pos.z>=3&&ballState.pos.z<=10.5&&ballState.pos.y<=3.2;
+    label.textContent=ready?'KICK OK':'ボール接近中';
+    hint.textContent=ready?'パッドを離してスイング／脚に触れれば打球':'左右位置を合わせる';
+  }else if(ballState.phase==='hit'){
+    marker.style.left='100%';label.textContent='KICKED';hint.textContent='打球を追跡中';
+  }else{
+    marker.style.left='0%';label.textContent='投球待ち';hint.textContent='PITCH → パッドを離してスイング';
+  }
+
+  const cp=camera.position,t=orbit.target;
+  document.getElementById('camReadout').textContent=
+    `CAM ${cp.x.toFixed(2)},${cp.y.toFixed(2)},${cp.z.toFixed(2)} → ${t.x.toFixed(2)},${t.y.toFixed(2)},${t.z.toFixed(2)} / FOV ${camera.fov}`;
+}
+updateHud();
+
+// --- Pitch + batting ---
+function resetBall(){
+  ballState.active=false;ballState.phase='idle';ballState.pos.set(16.01,.42,31.70);ballState.vel.set(0,0,0);
+  ballState.bounces=0;ballState.hitBounces=0;ballState.maxZ=31.7;ballState.passedMinimum=false;
+  ballState.lastWasHit=false;ballState.pendingCall=null;ballState.age=0;
+  ball.visible=false;swingActive=false;contactDone=false;
+}
+function startPitch(){
+  resetBall();
+  ballState.active=true;ballState.phase='windup';ballState.result='PITCHING';ballState.reason='投球モーション';
+  ball.visible=true;windupStart=performance.now();
+  updateHud();
+}
 document.getElementById('pitchBtn').onclick=startPitch;
-document.getElementById('countReset').onclick=resetCounts;
-document.getElementById('aimSlider').addEventListener('input',updatePitchReadouts);
-document.getElementById('speedSlider').addEventListener('input',updatePitchReadouts);
-document.querySelectorAll('.preset').forEach(btn=>btn.addEventListener('click',()=>{
-  document.getElementById('aimSlider').value=btn.dataset.aim; updatePitchReadouts();
-}));
-window.addEventListener('resize',resize);
 
-updatePitchReadouts();
-setBatterOffset(0);
-updateGameHud();
-buildScene();
-setCameraView('top');
-resize();
-})();
+function finalizeCall(kind,reason){
+  ballState.result=kind;ballState.reason=reason;
+  if(kind==='STRIKE'){
+    count.strikes++;
+    if(count.strikes>=3){count.strikes=0;count.balls=0;count.outs++;ballState.reason='三振アウト'}
+  }else if(kind==='BALL'){
+    count.balls++;
+    if(count.balls>=4){count.strikes=0;count.balls=0;ballState.reason='フォアボール'}
+  }
+}
+function classifyPitch(){
+  // Crocs are explicitly BALL.
+  const crocs=[
+    {x:strikeLeft-.48,z:strikeZ,w:.78,d:1.12},
+    {x:strikeRight+.48,z:strikeZ,w:.78,d:1.12}
+  ];
+  for(const c of crocs){
+    if(Math.abs(ballState.pos.x-c.x)<=c.w/2+.42 && Math.abs(ballState.pos.z-c.z)<=c.d/2+.42 && ballState.pos.y<.9)
+      return ['BALL','Crocsに接触'];
+  }
+  if(ballState.bounces<=2)return ['BALL',`${ballState.bounces}バウンドでゾーン到達`];
+  if(ballState.pos.x>=strikeLeft&&ballState.pos.x<=strikeRight)return ['STRIKE',`${ballState.bounces}バウンドでゾーン内`];
+  return ['BALL','ゾーン外'];
+}
+
+function startSwing(lift=0){
+  if(!ballState.active||ballState.phase!=='pitch')return;
+  swingLift=Math.max(0,Math.min(1,lift));
+  swingStart=performance.now();swingActive=true;contactDone=false;
+}
+
+function updateKickerAnim(now){
+  const r=kicker.userData.rig;
+  if(!swingActive){
+    r.rLeg.hip.rotation.x=-.08;
+    r.rLeg.knee.rotation.x=.10;
+    return;
+  }
+  const t=Math.min(1,(now-swingStart)/430);
+  let hip=0,knee=0;
+  if(t<.20){
+    const u=t/.20;hip=.55*u;knee=-.75*u;
+  }else if(t<.55){
+    const u=(t-.20)/.35;hip=.55-1.75*u;knee=-.75+1.05*u;
+  }else{
+    const u=(t-.55)/.45;hip=-1.20+1.12*u;knee=.30-.20*u;
+  }
+  r.rLeg.hip.rotation.x=hip;
+  r.rLeg.knee.rotation.x=knee;
+  r.pelvis.rotation.y=.08*Math.sin(Math.min(1,t)*Math.PI);
+  if(t>=1){swingActive=false;r.pelvis.rotation.y=0}
+}
+
+function updatePitcherAnim(now){
+  const r=pitcher.userData.rig;
+  let p=ballState.phase==='windup'?Math.min(1,(now-windupStart)/820):1;
+  if(ballState.phase==='idle'||ballState.phase==='hit')p=0;
+  const load=Math.min(1,p/.25);
+  const throwP=Math.max(0,Math.min(1,(p-.25)/.35));
+  r.rArm.shoulder.rotation.x=.55*load-1.55*throwP;
+  r.rArm.elbow.rotation.x=-.55*load+.85*throwP;
+  r.lLeg.hip.rotation.x=-.35*throwP;
+  r.pelvis.rotation.x=.08*throwP;
+}
+
+function detectKickContact(){
+  if(!swingActive||contactDone||ballState.phase!=='pitch')return false;
+  kicker.updateMatrixWorld(true);
+  const rig=kicker.userData.rig;
+  const foot=new THREE.Vector3(),knee=new THREE.Vector3(),hip=new THREE.Vector3();
+  rig.rLeg.shoeG.getWorldPosition(foot);
+  rig.rLeg.knee.getWorldPosition(knee);
+  rig.rLeg.hip.getWorldPosition(hip);
+  const p=ballState.pos;
+
+  const pointSegDist=(pt,a,b)=>{
+    const ab=b.clone().sub(a),ap=pt.clone().sub(a);
+    const tt=Math.max(0,Math.min(1,ap.dot(ab)/(ab.lengthSq()||1)));
+    return pt.distanceTo(a.clone().add(ab.multiplyScalar(tt)));
+  };
+  let type=null,quality=0;
+  const df=p.distanceTo(foot);
+  if(df<=.78){type='FOOT';quality=Math.max(0,1-df/.78)}
+  else{
+    const ds=pointSegDist(p,knee,foot);
+    if(ds<=.55){type='SHIN';quality=Math.max(0,1-ds/.55)}
+    else{
+      const dl=pointSegDist(p,hip,knee);
+      if(dl<=.48){type='LEG';quality=Math.max(0,1-dl/.48)}
+    }
+  }
+  if(!type)return false;
+
+  contactDone=true;swingActive=true;
+  const base=type==='FOOT'?27:type==='SHIN'?22:18;
+  const horiz=base+quality*8;
+  const dx=Math.max(-.48,Math.min(.48,(p.x-KICKER.x)*.12));
+  ballState.vel.set(dx*horiz,8+(type==='FOOT'?19:type==='SHIN'?13:8)*(.55+.45*swingLift),Math.max(10,horiz*Math.sqrt(1-dx*dx)));
+  ballState.phase='hit';ballState.lastWasHit=true;ballState.hitBounces=0;ballState.maxZ=p.z;ballState.result='KICKED';ballState.reason=`${type}接触`;
+  return true;
+}
+
+// One-hand pad
+const pad=document.getElementById('oneHandPad'),thumb=document.getElementById('padThumb'),padLift=document.getElementById('padLift');
+let padPointer=null,padStartY=0,padLiftVal=0;
+function padMove(e){
+  if(padPointer!==e.pointerId)return;
+  const r=pad.getBoundingClientRect(),nx=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width*.42)));
+  const ny=Math.max(-1,Math.min(1,(e.clientY-r.top-r.height*.62)/(r.height*.48)));
+  KICKER.x=BATTER_CENTER+nx*BATTER_X_RANGE;kicker.position.x=KICKER.x;
+  padLiftVal=Math.max(0,Math.min(1,(padStartY-e.clientY)/(r.height*.65)));
+  thumb.style.left=(50+nx*42)+'%';thumb.style.top=(62+ny*26)+'%';
+  padLift.textContent=`LIFT ${Math.round(padLiftVal*100)}%`;
+}
+pad.addEventListener('pointerdown',e=>{
+  padPointer=e.pointerId;padStartY=e.clientY;padLiftVal=0;pad.classList.add('active');pad.setPointerCapture(e.pointerId);padMove(e);
+});
+pad.addEventListener('pointermove',padMove);
+function padEnd(e){
+  if(padPointer!==e.pointerId)return;
+  startSwing(padLiftVal);padPointer=null;pad.classList.remove('active');thumb.style.left='50%';thumb.style.top='62%';
+}
+pad.addEventListener('pointerup',padEnd);pad.addEventListener('pointercancel',padEnd);
+
+// --- Hit collision helpers ---
+const physicsWalls=[
+  [-.5625,-3.31,34.50,-3.31,9.25,.42],
+  [-.5625,-3.31,-.5625,62.75,9.25,.42],
+  [34.50,-3.31,34.50,22.25,9.25,.42],
+  [34.50,22.25,46.44,22.25,9.25,.42],
+  [34.50,22.25,34.56,28.81,2.45,.80],
+  [34.56,28.81,37.25,31.44,2.45,.80],
+  [37.25,31.44,46.44,31.62,2.45,.80],
+  [-.5625,62.75,46.38,62.75,2.45,.80],
+  [-.3525,44.35,-.625,44.35,2.45,.80]
+];
+for(const [x0,x1] of bottomSegments)physicsWalls.push([x0,bottomCenterZ,x1,bottomCenterZ,2.45,.80]);
+
+function collideHitWalls(){
+  const p=ballState.pos,r=.42;
+  // segment proximity in XZ; only collide when below wall top
+  if(p.y-r>ceilingH)return;
+  for(const W of physicsWalls){
+    const [ax,az,bx,bz,h,t]=W;if(p.y-r>h)continue;
+    const abx=bx-ax,abz=bz-az,L2=abx*abx+abz*abz||1;
+    const q=Math.max(0,Math.min(1,((p.x-ax)*abx+(p.z-az)*abz)/L2));
+    const cx=ax+abx*q,cz=az+abz*q,dx=p.x-cx,dz=p.z-cz,dist=Math.hypot(dx,dz);
+    if(dist<r+t/2 && dist>.0001){
+      const nx=dx/dist,nz=dz/dist,dot=ballState.vel.x*nx+ballState.vel.z*nz;
+      if(dot<0){
+        ballState.vel.x-=1.7*dot*nx;ballState.vel.z-=1.7*dot*nz;
+        ballState.vel.x*=.78;ballState.vel.z*=.78;
+        p.x=cx+nx*(r+t/2+.01);p.z=cz+nz*(r+t/2+.01);
+      }
+    }
+  }
+}
+
+function updateBall(dt,now){
+  if(!ballState.active)return;
+
+  if(ballState.phase==='windup'){
+    const p=Math.min(1,(now-windupStart)/820);
+    // hand-ish path from pitcher body
+    ballState.pos.set(pitcherPos.x+.58,1.15-.30*Math.sin(p*Math.PI),pitcherPos.z-.2-.7*p);
+    if(p>=.56){
+      ballState.phase='pitch';
+      const targetX=16.12+(+aimSlider.value);
+      const speed=14*(+speedSlider.value/100);
+      const dz=strikeZ-ballState.pos.z,dx=targetX-ballState.pos.x;
+      const horizontal=Math.hypot(dx,dz);
+      ballState.vel.set(dx/horizontal*speed,-1.8,dz/horizontal*speed);
+      ballState.bounces=0;ballState.age=0;ballState.result='LIVE';ballState.reason='投球中';
+    }
+  }else{
+    ballState.age+=dt;
+    ballState.vel.y-=GRAV*dt;
+    ballState.pos.addScaledVector(ballState.vel,dt);
+
+    if(ballState.pos.y<.42){
+      ballState.pos.y=.42;
+      if(ballState.vel.y<0){
+        ballState.vel.y=-ballState.vel.y*(ballState.phase==='hit'?.48:.56);
+        ballState.vel.x*=.985;ballState.vel.z*=.985;
+        if(ballState.phase==='hit')ballState.hitBounces++;else ballState.bounces++;
+      }
+    }
+    if(ballState.pos.y>.42+ceilingH-.42){
+      ballState.pos.y=ceilingH-.43;
+      if(ballState.vel.y>0){
+        ballState.vel.y=-Math.abs(ballState.vel.y)*.34;
+        ballState.vel.x*=.72;ballState.vel.z*=.72;
+      }
+    }
+
+    if(ballState.phase==='pitch'){
+      detectKickContact();
+      if(ballState.phase==='pitch' && ballState.pos.z<=strikeZ && !ballState.pendingCall){
+        const [kind,reason]=classifyPitch();
+        ballState.pendingCall=[kind,reason];
+        ballState.phase='through';
+      }
+    }else if(ballState.phase==='through'){
+      if(ballState.pos.z<=-1.5){
+        const [kind,reason]=ballState.pendingCall||['BALL','判定不能'];
+        finalizeCall(kind,reason);
+        ballState.active=false;ball.visible=false;ballState.phase='idle';
+      }
+    }else if(ballState.phase==='hit'){
+      collideHitWalls();
+      ballState.maxZ=Math.max(ballState.maxZ,ballState.pos.z);
+      if(ballState.pos.z>=MIN_HIT_Z)ballState.passedMinimum=true;
+      if(ballState.vel.length()<.55 && ballState.pos.y<=.44){
+        if(!ballState.passedMinimum){
+          count.outs++;ballState.result='OUT';ballState.reason='最低ライン未通過';
+        }else{
+          ballState.result='IN PLAY';ballState.reason='打球停止';
+        }
+        ballState.active=false;
+      }
+      if(ballState.age>8){ballState.active=false;ballState.result='IN PLAY';ballState.reason='打球追跡終了'}
+    }
+  }
+  ball.position.copy(ballState.pos);
+}
+
+// Resize
+function resize(){
+  const r=stage.getBoundingClientRect();
+  const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);resize();
+
+// Animation loop
+let last=performance.now();
+function animate(now){
+  const dt=Math.min(.032,(now-last)/1000);last=now;
+  updateKickerAnim(now);updatePitcherAnim(now);updateBall(dt,now);
+  ball.visible=ballState.active;
+  updateHud();
+  renderer.render(scene,camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
 </script>
 </body>
 </html>
