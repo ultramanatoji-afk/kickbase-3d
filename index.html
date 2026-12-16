@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Arena v1.3.16</title>
+<title>KICK BASE 3D — Arena v1.3.18</title>
 <style>
   :root { color-scheme: dark; }
   html,body { margin:0; height:100%; background:#101214; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; }
@@ -67,7 +67,7 @@
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.16</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — one-hand batting prototype v1.3.18</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 <div id="stage">
@@ -76,7 +76,7 @@
     <b>PLAN LOCKED</b><br>
     Strike zone: 10 tiles<br>
     Nearest pillar line: Z≈17.7<br>
-    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.16</b><br>Stable tile-floor render order
+    Red cones: excluded<br><b style="color:#ffd166">VERSION 1.3.18</b><br>Per-tile depth-sorted floor
   </div>
   <div id="orientation">
     X＋ → 右<br>
@@ -123,7 +123,7 @@
     </div>
     <div id="padLift">通常キック</div>
   </div>
-  <div id="note">投手角度は維持　／　床→目地→壁・柱の固定描画でタイル色を全視点統一</div>
+  <div id="note">床を1タイル単位に分割して個別奥行き判定　／　カメラ・壁・キャラ配置は変更なし</div>
 </div>
 </div>
 <script>
@@ -143,7 +143,7 @@ const wallT = .32;
 const wallH = 8.5;
 
 const colors = {
-  tile:'#b87348', grout:'#7f766d', cream:'#eee6d5', creamSide:'#d8ceba',
+  tile:'#bd7447', grout:'#746b63', cream:'#eee6d5', creamSide:'#d8ceba',
   dark:'#2a2927', net:'#7e837f', green:'#56733d', greenDark:'#3c592d',
   croc:'#24282a', zone:'#b8cfa4', hr:'#527d39', white:'#f4f1e8',
   blue:'#335b83'
@@ -818,8 +818,8 @@ function pointInPoly(x,z){ return pointInPolygon(x,z,poly); }
 function face(pts, fill, stroke=null, alpha=1, tag=''){
   faces.push({pts,fill,stroke,alpha,tag});
 }
-function line(a,b,color='#555',width=1,alpha=1,dash=[],tag=''){
-  lines.push({a,b,color,width,alpha,dash,tag});
+function line(a,b,color='#555',width=1,alpha=1,dash=[]){
+  lines.push({a,b,color,width,alpha,dash});
 }
 function label(p,text,opts={}){
   labels.push({p,text,size:opts.size||11,color:opts.color||'#20252a',bg:opts.bg||null,bold:opts.bold||false,anchor:opts.anchor||'center'});
@@ -1076,17 +1076,75 @@ function buildScene(){
     {x:poly[4].x-.10,z:bottomLowFront},
     {x:leftWallX+highT/2,z:bottomLowFront}
   ];
-  face(tilePoly.map(p=>v(p.x,0,p.z)),colors.tile,colors.grout,1,'tile-floor');
+  // Important: do NOT use one giant floor polygon here.
+  // With Canvas 2D painter sorting, one huge polygon has only one average depth,
+  // so a wall can incorrectly paint over the whole floor at low camera angles.
+  // Split the floor into clipped 1x1 tile faces so every tile receives its own depth.
+
+  const clipPolyHalfPlane=(pts,axis,value,keepGreater)=>{
+    const out=[];
+    if(!pts.length) return out;
+    const coord=p=>axis==='x'?p.x:p.z;
+    const inside=p=>keepGreater ? coord(p)>=value-1e-7 : coord(p)<=value+1e-7;
+    const intersect=(a,b)=>{
+      const av=coord(a), bv=coord(b);
+      const den=bv-av;
+      const t=Math.abs(den)<1e-9 ? 0 : (value-av)/den;
+      return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
+    };
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i], b=pts[(i+1)%pts.length];
+      const ia=inside(a), ib=inside(b);
+      if(ia && ib){
+        out.push({...b});
+      }else if(ia && !ib){
+        out.push(intersect(a,b));
+      }else if(!ia && ib){
+        out.push(intersect(a,b));
+        out.push({...b});
+      }
+    }
+    return out;
+  };
+
+  const clipPolyToRect=(polyPts,x0,z0,x1,z1)=>{
+    let q=polyPts.map(p=>({x:p.x,z:p.z}));
+    q=clipPolyHalfPlane(q,'x',x0,true);
+    q=clipPolyHalfPlane(q,'x',x1,false);
+    q=clipPolyHalfPlane(q,'z',z0,true);
+    q=clipPolyHalfPlane(q,'z',z1,false);
+    return q;
+  };
+
+  const polyArea2D=pts=>{
+    let a=0;
+    for(let i=0;i<pts.length;i++){
+      const p=pts[i], q=pts[(i+1)%pts.length];
+      a+=p.x*q.z-q.x*p.z;
+    }
+    return Math.abs(a)*.5;
+  };
 
   let minX=Math.floor(Math.min(...tilePoly.map(p=>p.x))), maxX=Math.ceil(Math.max(...tilePoly.map(p=>p.x)));
   let minZ=Math.floor(Math.min(...tilePoly.map(p=>p.z))), maxZ=Math.ceil(bottomLowFront);
+
+  for(let x=minX;x<maxX;x++){
+    for(let z=minZ;z<maxZ;z++){
+      const clipped=clipPolyToRect(tilePoly,x,z,x+1,Math.min(z+1,bottomLowFront));
+      if(clipped.length>=3 && polyArea2D(clipped)>.002){
+        face(clipped.map(p=>v(p.x,0,p.z)),colors.tile,null,1,'tile-cell');
+      }
+    }
+  }
+
+  // Grout lines remain separate and slightly above the tile faces.
   for(let x=minX;x<=maxX;x++) for(let z=minZ;z<maxZ;z++){
     if(pointInPolygon(x+.01,z+.5,tilePoly)||pointInPolygon(x-.01,z+.5,tilePoly))
-      line(v(x,.016,z),v(x,.016,Math.min(z+1,bottomLowFront)),colors.grout,.58,.70,[],'tile-grid');
+      line(v(x,.016,z),v(x,.016,Math.min(z+1,bottomLowFront)),colors.grout,.58,.70);
   }
   for(let z=minZ;z<=maxZ;z++) for(let x=minX;x<maxX;x++){
     if(pointInPolygon(x+.5,z+.01,tilePoly)||pointInPolygon(x+.5,z-.01,tilePoly))
-      line(v(x,.016,z),v(x+1,.016,z),colors.grout,.58,.70,[],'tile-grid');
+      line(v(x,.016,z),v(x+1,.016,z),colors.grout,.58,.70);
   }
   face([v(-.5,.024,8),v(17,.024,8),v(17,.024,12),v(-.5,.024,12)],'#d08a5a',null,.09,'floor-glow');
   face([v(10,.024,28),v(31,.024,28),v(31,.024,32),v(10,.024,32)],'#d99361',null,.07,'floor-glow');
@@ -1646,46 +1704,28 @@ function render(){
   ctx.fillStyle=grad; ctx.fillRect(0,0,w,h);
 
   const b=cameraBasis();
-
-  const paintFace=f=>{
+  const drawFaces=faces.filter(f=>f.tag!=='croc' && f.tag!=='croc-hole').slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
+  for(const f of drawFaces){
     const pp=f.pts.map(p=>project(p,b,w,h));
-    if(pp.some(p=>!p)) return;
-    ctx.save();
+    if(pp.some(p=>!p)) continue;
     ctx.beginPath(); ctx.moveTo(pp[0].x,pp[0].y);
     for(let i=1;i<pp.length;i++) ctx.lineTo(pp[i].x,pp[i].y);
     ctx.closePath();
     ctx.globalAlpha=f.alpha;
     ctx.fillStyle=f.fill; ctx.fill();
     if(f.stroke){ctx.strokeStyle=f.stroke;ctx.lineWidth=.8;ctx.stroke();}
-    ctx.restore();
-  };
-  const paintLine=L=>{
-    const a=project(L.a,b,w,h), d=project(L.b,b,w,h); if(!a||!d) return;
-    ctx.save();ctx.globalAlpha=L.alpha;ctx.strokeStyle=L.color;ctx.lineWidth=L.width;ctx.setLineDash(L.dash||[]);
+  }
+  ctx.globalAlpha=1;
+
+  const drawLines=lines.slice().sort((A,B)=>{
+    const da=(camPoint(A.a,b).z+camPoint(A.b,b).z)/2, db=(camPoint(B.a,b).z+camPoint(B.b,b).z)/2;
+    return db-da;
+  });
+  for(const L of drawLines){
+    const a=project(L.a,b,w,h), d=project(L.b,b,w,h); if(!a||!d) continue;
+    ctx.save(); ctx.globalAlpha=L.alpha; ctx.strokeStyle=L.color; ctx.lineWidth=L.width; ctx.setLineDash(L.dash||[]);
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.stroke();ctx.restore();
-  };
-  const lineDepth=L=>(camPoint(L.a,b).z+camPoint(L.b,b).z)/2;
-
-  // Ground is a dedicated first pass. Large walls can no longer be painter-sorted
-  // over the entire floor and fake a pale/white tile surface from low camera angles.
-  const groundTags=new Set(['tile-floor','floor-glow','grass','side-garden']);
-  const groundFaces=faces
-    .filter(f=>groundTags.has(f.tag))
-    .slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
-  for(const f of groundFaces) paintFace(f);
-
-  // Tile grout belongs to the floor and is painted before all walls/pillars.
-  const groundLines=lines.filter(L=>L.tag==='tile-grid').slice().sort((A,B)=>lineDepth(B)-lineDepth(A));
-  for(const L of groundLines) paintLine(L);
-
-  // Structural geometry always paints AFTER ground. Crocs remain in their own pass.
-  const structureFaces=faces
-    .filter(f=>!groundTags.has(f.tag) && f.tag!=='croc' && f.tag!=='croc-hole')
-    .slice().sort((A,B)=>depth(B.pts,b)-depth(A.pts,b));
-  for(const f of structureFaces) paintFace(f);
-
-  const structureLines=lines.filter(L=>L.tag!=='tile-grid').slice().sort((A,B)=>lineDepth(B)-lineDepth(A));
-  for(const L of structureLines) paintLine(L);
+  }
 
   drawStableCrocs(b,w,h);
 
