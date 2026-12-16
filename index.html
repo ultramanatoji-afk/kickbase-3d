@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.4.1</title>
+<title>KICK BASE 3D — Three.js v1.4.3</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -12,7 +12,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#101214;font-family:-a
 header{height:52px;flex:0 0 auto;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#15191d;border-bottom:1px solid #2c3339}
 .title{font-size:14px;font-weight:850;letter-spacing:.08em}.sub{font-size:10px;color:#929da5}
 #stage{position:relative;flex:1 1 auto;min-height:0;background:#c9cfcc}
-#view{width:100%;height:100%;display:block;touch-action:none}
+#view,#characterLayer{position:absolute;inset:0;width:100%;height:100%;display:block}
+#view{touch-action:none}
+#characterLayer{pointer-events:none;z-index:3}
 .panel{position:absolute;background:#101317d9;border:1px solid #353c43;border-radius:10px;padding:7px 9px;font-size:10px;line-height:1.4;pointer-events:none}
 #hud{left:8px;top:8px}
 #cameraHud{right:8px;top:8px;text-align:right;max-width:45vw}
@@ -51,19 +53,20 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.1</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.3</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
 <div id="stage">
   <canvas id="view"></canvas>
+  <canvas id="characterLayer"></canvas>
   <div id="fatal"></div>
 
   <div id="hud" class="panel">
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.4.1</b>
+    <b style="color:#ffd166">VERSION 1.4.3</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -90,6 +93,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
   <button data-view="pitcher">投手視点</button>
   <button data-view="top">上空</button>
   <button data-view="hr">HR側</button>
+  <button id="roofBtn">天井 OFF</button>
 
   <label>投球位置 <input id="aimSlider" type="range" min="-4" max="4" value="0" step=".1"></label>
   <span id="aimReadout" class="readout">中央</span>
@@ -105,7 +109,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">Three.jsのZバッファは維持。配色・キャラ比率・フラット表現は承認済みv1.3デザインへ復帰。</div>
+  <div id="note">フィールドはv1.3.18仕様をThree.jsへ忠実移植。右側植栽・芝・巾木・窓・ドア・排水口・最低ライン・天井を復元。</div>
 </div>
 </div>
 
@@ -113,6 +117,8 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const canvas=document.getElementById('view');
+const characterCanvas=document.getElementById('characterLayer');
+const characterCtx=characterCanvas.getContext('2d');
 const stage=document.getElementById('stage');
 const fatal=document.getElementById('fatal');
 
@@ -193,136 +199,272 @@ function wallSegment(ax,az,bx,bz,h,t=highT,material=M.creamSide){
   return o;
 }
 
-// --- Floor shape with stable WebGL depth ---
-const floorPts=[
-  [-.3525,-3.31],[34.29,-3.31],[34.29,22.25],[34.46,28.81],
-  [37.15,31.44],[46.34,31.62],[46.34,bottomFrontZ],[-.3525,bottomFrontZ]
+// --- FIELD: faithful v1.3.18 -> Three.js port ---
+const poly=[
+  {x:-2.44,z:-3.31},{x:34.5,z:-3.31},{x:34.56,z:28.81},
+  {x:37.25,z:31.44},{x:46.44,z:31.62},{x:46.38,z:62.75},{x:-2.56,z:62.75}
 ];
-const floorShape=new THREE.Shape();
-floorShape.moveTo(floorPts[0][0],floorPts[0][1]);
-for(let i=1;i<floorPts.length;i++)floorShape.lineTo(floorPts[i][0],floorPts[i][1]);
-floorShape.closePath();
+const pillarDefs=[
+  {x:.96875,z:17.5625,w:2.9375,d:3.2500},
+  {x:28.78125,z:17.6875,w:2.3125,d:3.0000},
+  {x:.84375,z:43.1875,w:2.9375,d:3.1250},
+  {x:28.1875,z:43.25,w:3.2500,d:3.0000},
+  {x:40.375,z:43.28125,w:2.2500,d:2.9375}
+];
 
+const highH=ceilingH, transitionZ=22.25;
+const outerRightX=poly[4].x;
+const bottomColumnRearZ=bottomRearZ;
+const bottomLowCenter=bottomCenterZ;
+const bottomLowFront=bottomFrontZ;
+const bottomLowBack=bottomRearZ;
+
+function flat(color,opts={}){
+  return new THREE.MeshBasicMaterial({color,...opts});
+}
+function lineMat(color,opacity=1){
+  return new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity});
+}
+function boxStyled(x,y,z,w,h,d,topColor,sideColor,parent=world){
+  const side=flat(sideColor),top=flat(topColor);
+  // BoxGeometry material order: +X,-X,+Y,-Y,+Z,-Z
+  const mats=[side,side,top,side,side,side];
+  const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats);
+  o.position.set(x,y,z);o.castShadow=false;o.receiveShadow=false;parent.add(o);return o;
+}
+function prismAlongStyled(a,b,height,thickness,topColor,sideColor,parent=world){
+  const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
+  const o=boxStyled((a.x+b.x)/2,height/2,(a.z+b.z)/2,L,height,thickness,topColor,sideColor,parent);
+  o.rotation.y=-Math.atan2(dz,dx);
+  return o;
+}
+function horizontalShape(points,y,color,opacity=1,parent=world){
+  const sh=new THREE.Shape();
+  sh.moveTo(points[0].x,points[0].z);
+  for(let i=1;i<points.length;i++)sh.lineTo(points[i].x,points[i].z);
+  sh.closePath();
+  const material=flat(color,{transparent:opacity<1,opacity,depthWrite:opacity>=1,side:THREE.DoubleSide});
+  const o=mesh(new THREE.ShapeGeometry(sh),material,parent,false,false);
+  o.rotation.x=Math.PI/2;o.position.y=y;
+  return o;
+}
+function addWorldLine(points,color,width=1,opacity=1,parent=world){
+  const geo=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(p.x,p.y,p.z)));
+  const ln=new THREE.Line(geo,lineMat(color,opacity));parent.add(ln);return ln;
+}
+function addDashedWorldLine(a,b,color,dash=0.45,gap=0.30,opacity=.85,parent=world){
+  const A=new THREE.Vector3(a.x,a.y,a.z),B=new THREE.Vector3(b.x,b.y,b.z);
+  const d=B.clone().sub(A),L=d.length(),dir=d.clone().normalize();
+  let t=0;
+  while(t<L){
+    const t1=Math.min(L,t+dash);
+    const p0=A.clone().addScaledVector(dir,t),p1=A.clone().addScaledVector(dir,t1);
+    addWorldLine([{x:p0.x,y:p0.y,z:p0.z},{x:p1.x,y:p1.y,z:p1.z}],color,1,opacity,parent);
+    t=t1+gap;
+  }
+}
+
+const tilePoly=[
+  {x:leftWallX+highT/2,z:poly[0].z},
+  {x:poly[1].x-highT/2,z:poly[1].z},
+  {x:poly[1].x-highT/2,z:transitionZ},
+  {x:poly[2].x-.10,z:poly[2].z},
+  {x:poly[3].x-.10,z:poly[3].z},
+  {x:poly[4].x-.10,z:poly[4].z},
+  {x:poly[4].x-.10,z:bottomLowFront},
+  {x:leftWallX+highT/2,z:bottomLowFront}
+];
+
+// ---- TILE FLOOR ----
 function tileTexture(){
   const c=document.createElement('canvas');c.width=c.height=128;
   const x=c.getContext('2d');
-  x.fillStyle='#b87348';x.fillRect(0,0,128,128);
-  x.strokeStyle='#7f766d';x.lineWidth=5;
+  x.fillStyle='#bd7447';x.fillRect(0,0,128,128);
+  x.strokeStyle='#746b63';x.lineWidth=5;
   x.strokeRect(1.5,1.5,125,125);
   const t=new THREE.CanvasTexture(c);
   t.wrapS=t.wrapT=THREE.RepeatWrapping;
-  // ShapeGeometry UVs use the floor's world-space X/Z values here:
-  // repeat 1 = exactly one visible tile per game unit.
   t.repeat.set(1,1);
   t.colorSpace=THREE.SRGBColorSpace;
   t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   return t;
 }
-const floorMat=new THREE.MeshBasicMaterial({map:tileTexture(),color:0xffffff});
-const floorGeo=new THREE.ShapeGeometry(floorShape);
-const floor=mesh(floorGeo,floorMat,world,false,true);
-floor.rotation.x=Math.PI/2;
-floor.position.y=0;
+const floorShape=new THREE.Shape();
+floorShape.moveTo(tilePoly[0].x,tilePoly[0].z);
+for(let i=1;i<tilePoly.length;i++)floorShape.lineTo(tilePoly[i].x,tilePoly[i].z);
+floorShape.closePath();
+const floor=mesh(new THREE.ShapeGeometry(floorShape),new THREE.MeshBasicMaterial({map:tileTexture(),color:0xffffff,side:THREE.DoubleSide}),world,false,false);
+floor.rotation.x=Math.PI/2;floor.position.y=0;
 
+// v1.3 floor glow overlays.
+horizontalShape([{x:-.5,z:8},{x:17,z:8},{x:17,z:12},{x:-.5,z:12}],.024,0xd08a5a,.09);
+horizontalShape([{x:10,z:28},{x:31,z:28},{x:31,z:32},{x:10,z:32}],.024,0xd99361,.07);
 
-// --- Walls: red/high and purple/low classification ---
-wallSegment(leftWallX,-3.31,34.50,-3.31,ceilingH,highT,M.creamSide);
-wallSegment(leftWallX,-3.31,leftWallX,62.75,ceilingH,highT,M.creamSide);
-wallSegment(34.50,-3.31,34.50,22.25,ceilingH,highT,M.creamSide);
-wallSegment(34.50,22.25,46.44,22.25,ceilingH,highT,M.creamSide);
-wallSegment(34.50,22.25,34.56,28.81,lowH,lowT,M.creamSide);
-wallSegment(34.56,28.81,37.25,31.44,lowH,lowT,M.creamSide);
-wallSegment(37.25,31.44,46.44,31.62,lowH,lowT,M.creamSide);
-wallSegment(leftWallX,62.75,46.38,62.75,lowH,lowT,M.creamSide);
-
-// 2BH low wall split around C/D/E
-const bottomSegments=[
-  [leftWallX+.21,.84375-2.9375/2],
-  [.84375+2.9375/2,28.1875-3.25/2],
-  [28.1875+3.25/2,40.375-2.25/2],
-  [40.375+2.25/2,46.44]
-];
-for(const [x0,x1] of bottomSegments) wallSegment(x0,bottomCenterZ,x1,bottomCenterZ,lowH,lowT,M.creamSide);
-
-// Pillars
-const pillarDefs=[
-  [.96875,17.5625,2.9375,3.25],
-  [28.78125,17.6875,2.3125,3.0],
-  [.84375,43.1875,2.9375,3.125],
-  [28.1875,43.25,3.25,3.0],
-  [40.375,43.28125,2.25,2.9375]
-];
-for(const [x,z,w,d] of pillarDefs){
-  box(x,ceilingH/2,z,w,ceilingH,d,M.pillar);
-  box(x,.12,z,w+.24,.24,d+.24,M.creamSide);
+// ---- 2BH / HOMERUN GRASS ----
+const grassX0=leftWallX+highT/2;
+const grassX1=poly[5].x-.25;
+const grassZ0=bottomLowBack+.04;
+const grassZ1=poly[5].z-lowT/2;
+horizontalShape([
+  {x:grassX0,z:grassZ0},{x:grassX1,z:grassZ0},
+  {x:grassX1,z:grassZ1},{x:grassX0,z:grassZ1}
+],.028,0x66894f,1);
+for(let z=grassZ0+.6;z<grassZ1;z+=1.2){
+  addWorldLine([{x:grassX0,y:.035,z},{x:grassX1,y:.035,z}],0x77995e,.45,.55);
 }
 
-// Home-side wall details: 2 groups x 2 panes + gray door
-box(3.0,3.0,-3.06,2.2,6.0,.10,mat(0x6e7678,.7,.15));
-for(const cx of [13.0,20.3]){
-  for(const ox of [-1.45,1.45]){
-    const frame=box(cx+ox,4.75,-3.075,2.5,2.35,.06,mat(0x454b4d,.62,.25));
-    const glass=box(cx+ox,4.75,-3.105,2.22,2.05,.035,M.glass);
+function plantCluster(cx,cz,s=1){
+  boxStyled(cx,.20,cz,2.20*s,.30,1.80*s,0x40522f,0x304226);
+  const foliage=[
+    [-.68,1.85,-.10,1.40,2.60,1.25],
+    [-.18,2.20,.10,1.70,3.00,1.45],
+    [.42,2.25,-.02,1.75,3.05,1.45],
+    [.86,1.80,.14,1.30,2.45,1.15],
+    [-.42,2.60,.02,1.30,2.00,1.15],
+    [.22,2.75,.08,1.45,1.80,1.20]
+  ];
+  for(const [ox,oy,oz,w,h,d] of foliage){
+    boxStyled(cx+ox*s,oy*s,cz+oz*s,w*s,h*s,d*s,0x557b42,0x3d6232);
+  }
+}
+// HR plants, exactly v1.3 placement rule.
+for(let z=53.2;z<grassZ1-1.0;z+=2.35){
+  for(let x=grassX0+1.6;x<grassX1-1.4;x+=3.0){
+    const k=(Math.round(x*5)+Math.round(z*7))%4;
+    plantCluster(x+(k-1.5)*.15,z+((k%2)-.5)*.16,.90+k*.035);
   }
 }
 
-// Grass behind 2BH wall
-const grass=box(22.8,-.08,53.75,46.1,.16,17.75,M.green,world);
-grass.receiveShadow=true;
-// crop grass visually with rear wall; side excess is hidden by arena perspective enough for prototype
+// ---- SIDE PLANT AREA ----
+const sideGarden=[
+  {x:poly[1].x+.40,z:transitionZ+.35},
+  {x:outerRightX-.55,z:transitionZ+.35},
+  {x:outerRightX-.55,z:poly[4].z-.45},
+  {x:poly[3].x+.35,z:poly[3].z-.35},
+  {x:poly[2].x+.38,z:poly[2].z-.15}
+];
+horizontalShape(sideGarden,.025,0x728f58,1);
+for(const [x,z,sx] of [
+  [36.2,23.8,.74],[38.0,24.7,.83],[40.2,25.4,.88],[42.2,26.0,.82],[44.1,26.6,.74],
+  [36.4,26.8,.82],[38.5,28.0,.90],[40.6,29.0,.82],[42.8,29.5,.78],[44.5,29.8,.72]
+]) plantCluster(x,z,sx);
 
-// HR plants ~150 cm
-function plant(x,z,s=1){
-  const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
-  cylBetween({x:0,y:0,z:0},{x:0,y:1.15*s,z:0},.08,M.greenDark,g);
-  for(let i=0;i<6;i++){
-    const a=i*Math.PI*2/6;
-    const leaf=mesh(new THREE.SphereGeometry(.38*s,7,5),M.green,g);
-    leaf.scale.set(.75,1.45,.55);
-    leaf.position.set(Math.cos(a)*.38*s,1.1*s+((i%2)*.18),Math.sin(a)*.38*s);
-  }
+// ---- HIGH WALLS ----
+const highWalls=[
+  [{x:leftWallX,z:poly[0].z},{x:poly[1].x,z:poly[1].z}],
+  [{x:leftWallX,z:poly[0].z},{x:leftWallX,z:poly[6].z}],
+  [{x:poly[1].x,z:poly[1].z},{x:poly[1].x,z:transitionZ}],
+  [{x:poly[1].x,z:transitionZ},{x:outerRightX,z:transitionZ}]
+];
+for(const [a,b] of highWalls)prismAlongStyled(a,b,highH,highT,0xeee6d5,0xd8ceba);
+
+// ---- LOW WALLS ----
+prismAlongStyled({x:poly[1].x,z:transitionZ},{x:poly[2].x,z:poly[2].z},lowH,lowT,0xeee6d5,0xd8ceba);
+prismAlongStyled(poly[2],poly[3],lowH,lowT,0xeee6d5,0xd8ceba);
+prismAlongStyled(poly[3],poly[4],lowH,lowT,0xeee6d5,0xd8ceba);
+
+const pC=pillarDefs[2],pD=pillarDefs[3],pE=pillarDefs[4],seam=.02;
+const bottomWallSegments=[
+  [leftWallX+highT/2,pC.x-pC.w/2+seam],
+  [pC.x+pC.w/2-seam,pD.x-pD.w/2+seam],
+  [pD.x+pD.w/2-seam,pE.x-pE.w/2+seam],
+  [pE.x+pE.w/2-seam,poly[4].x]
+];
+for(const [x0,x1] of bottomWallSegments){
+  if(x1>x0+.02)prismAlongStyled({x:x0,z:bottomLowCenter},{x:x1,z:bottomLowCenter},lowH,lowT,0xeee6d5,0xd8ceba);
 }
-for(let z=54;z<61;z+=2.35)for(let x=1.3;x<44;x+=3.0)plant(x,z,.78+((x+z)%3)*.05);
+prismAlongStyled({x:leftWallX,z:poly[6].z},{x:poly[5].x,z:poly[5].z},lowH,lowT,0xeee6d5,0xd8ceba);
 
-// Crocs: dedicated geometry, real depth testing
+// ---- PILLARS ----
+for(const p of pillarDefs){
+  boxStyled(p.x,.16,p.z,p.w+.40,.32,p.d+.40,0xbbb4aa,0x9d978e);
+  boxStyled(p.x,ceilingH/2,p.z,p.w,ceilingH,p.d,0xeee6d5,0xd8ceba);
+}
+
+// ---- BASEBOARDS ----
+for(const [a,b] of highWalls){
+  prismAlongStyled(a,b,.28,.12,0x2d2925,0x211e1b);
+}
+
+// ---- CROCS: keep gameplay geometry, v1.3 colors ----
 function croc(x,z){
   const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
-  const shoe=box(0,.18,0,.78,.34,1.12,M.dark,g);
-  // toe slightly rounder
-  const toe=mesh(new THREE.SphereGeometry(.43,12,7),M.dark,g);
-  toe.scale.set(.9,.36,.85);toe.position.set(0,.22,.36);
-  box(0,.37,-.42,.66,.10,.23,M.dark,g);
-  // holes
-  for(const ox of [-.21,0,.21])for(const oz of [.14,.36]){
-    const h=mesh(new THREE.CylinderGeometry(.055,.055,.012,10),mat(0x090a0a,.9),g,false,false);
-    h.rotation.x=Math.PI/2;h.position.set(ox,.372,oz);
+  boxStyled(0,.20,0,.78,.34,1.12,0x24282a,0x171a1b,g);
+  boxStyled(0,.36,-.40,.64,.10,.22,0x24282a,0x171a1b,g);
+  for(const ox of [-.22,0,.22])for(const oz of [.12,.34]){
+    const h=mesh(new THREE.CylinderGeometry(.055,.055,.012,10),flat(0x090a0a),g,false,false);
+    h.position.set(ox,.376,oz); // cylinder axis is vertical: hole cap is visible from above
   }
-  return g;
 }
 croc(strikeLeft-.48,strikeZ);
 croc(strikeRight+.48,strikeZ);
 
-// Round metal drains: HOME + 1B
-function drain(x,z){
-  const g=new THREE.Group();g.position.set(x,.018,z);world.add(g);
-  const disc=mesh(new THREE.CylinderGeometry(.43,.43,.035,32),M.drain,g,false,true);
-  disc.position.y=.018;
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/4;
-    const slot=box(Math.cos(a)*.20,.041,Math.sin(a)*.20,.055,.018,.26,mat(0x0e1011,.65,.4),g);
-    slot.rotation.y=-a;
+// ---- ROUND DRAINS: exact v1.3 size and ring language ----
+function roundDrain(cx,cz,r=.62){
+  const g=new THREE.Group();g.position.set(cx,0,cz);world.add(g);
+  const rim=mesh(new THREE.CylinderGeometry(r,r,.035,40),flat(0x2b2e2f),g,false,false);rim.position.y=.046;
+  const plate=mesh(new THREE.CylinderGeometry(r*.86,r*.86,.018,40),flat(0x45494a),g,false,false);plate.position.y=.065;
+
+  const rings=[.20,.34,.48,.64];
+  for(let ri=0;ri<rings.length;ri++){
+    const rr=r*rings[ri],gap=(ri%2)*Math.PI/4;
+    for(let q=0;q<4;q++){
+      const a0=gap+q*Math.PI/2+.18,a1=gap+q*Math.PI/2+Math.PI/2-.18;
+      const pts=[];
+      for(let j=0;j<=8;j++){
+        const aa=a0+(a1-a0)*j/8;
+        pts.push({x:Math.cos(aa)*rr,y:.080,z:Math.sin(aa)*rr});
+      }
+      addWorldLine(pts,0x141718,2,.98,g);
+    }
+  }
+  for(let q=0;q<4;q++){
+    const a=q*Math.PI/2+Math.PI/4;
+    addWorldLine([
+      {x:Math.cos(a)*r*.08,y:.081,z:Math.sin(a)*r*.08},
+      {x:Math.cos(a)*r*.17,y:.081,z:Math.sin(a)*r*.17}
+    ],0x141718,1.8,.98,g);
   }
 }
-drain(4.20,.65);
-drain(1.20,31.85);
+roundDrain(4.20,.65,.62);
+roundDrain(1.20,31.85,.62);
 
-// distant right-side court / buildings as background cues
-box(51,1.8,20,8,3.6,28,mat(0x8d9894,.95),world);
-for(let y=1;y<4;y+=.8){
-  const pts=[new THREE.Vector3(47,y,6),new THREE.Vector3(47,y,34)];
-  const geo=new THREE.BufferGeometry().setFromPoints(pts);
-  world.add(new THREE.Line(geo,new THREE.LineBasicMaterial({color:0x5f6b68,transparent:true,opacity:.55})));
+// ---- MINIMUM HIT DISTANCE LINE ----
+addDashedWorldLine({x:-1.2,y:.05,z:17.7},{x:33.5,y:.05,z:17.7},0xd44646,.48,.30,.85);
+
+// ---- HOME WALL DETAILS ----
+function windowSet(cx,y,z){
+  boxStyled(cx,y,z,3.25,.95,.17,0xd6d1c7,0xb9b3a8);
+  boxStyled(cx-.80,y,z-.10,1.38,.66,.08,0x2f3c41,0x223036);
+  boxStyled(cx+.80,y,z-.10,1.38,.66,.08,0x2f3c41,0x223036);
+  boxStyled(cx,y,z-.11,.14,.78,.10,0x5f6768,0x4d5556);
 }
+const strikeCenter=(strikeLeft+strikeRight)/2,winSep=3.25;
+windowSet(strikeCenter-winSep,5.20,-3.05);
+windowSet(strikeCenter+winSep,5.20,-3.05);
+boxStyled(3.0,3.0,-3.05,2.20,6.0,.22,0x676f71,0x4f5658);
+boxStyled(3.0,3.0,-2.92,2.00,5.70,.05,0x7d8587,0x666e70);
+
+// ---- ROOF / CEILING ----
+const roofGroup=new THREE.Group();world.add(roofGroup);roofGroup.visible=false;
+horizontalShape([
+  {x:leftWallX,z:poly[0].z},{x:outerRightX,z:poly[0].z},
+  {x:outerRightX,z:bottomLowBack},{x:leftWallX,z:bottomLowBack}
+],ceilingH,0xe4dacb,.92,roofGroup);
+horizontalShape([
+  {x:17.8,z:10.2},{x:20.5,z:10.2},{x:20.5,z:12.9},{x:17.8,z:12.9}
+],ceilingH+.03,0xddd3c3,1,roofGroup);
+for(const [x,z] of [[12,20],[25,24],[35,14],[8,36]]){
+  const disc=mesh(new THREE.CircleGeometry(.45,18),flat(0xefe7d6,{side:THREE.DoubleSide}),roofGroup,false,false);
+  disc.rotation.x=Math.PI/2;disc.position.set(x,ceilingH+.035,z);
+}
+document.getElementById('roofBtn').onclick=()=>{
+  roofGroup.visible=!roofGroup.visible;
+  document.getElementById('roofBtn').textContent=roofGroup.visible?'天井 ON':'天井 OFF';
+};
+
+// No v1.4 invented background blocks/court: removed intentionally.
+// --- END FIELD ---
 
 // --- Character rig (same design for kicker and pitcher) ---
 const OUTLINE_MAT=new THREE.LineBasicMaterial({color:C.outline,transparent:true,opacity:.95});
@@ -437,6 +579,221 @@ function makeRig(facing=1){
 const kicker=makeRig(1);kicker.position.set(KICKER.x,0,KICKER.z);
 const pitcher=makeRig(-1);pitcher.position.set(pitcherPos.x,0,pitcherPos.z);pitcher.rotation.y=Math.PI;
 
+// Keep the Three.js skeleton for animation/contact, but do NOT render the replacement 3D character.
+// The approved v1.3 character is drawn on the overlay canvas from these same joint positions.
+for(const root of [kicker,pitcher]){
+  root.traverse(o=>{
+    if(o.isMesh || o.isLineSegments) o.visible=false;
+  });
+}
+
+
+// --- Approved v1.3 character overlay ---
+// This is the old Canvas character language, projected from the live Three.js rig.
+// Result: exact flat/cartoon character design + WebGL depth-safe arena.
+const PLAYER_COL={
+  outline:'#171a1d',hair:'#342a25',hairHi:'#4a3a31',
+  skin:'#efb27f',skinShade:'#d99668',shirt:'#f2f2ee',
+  blue:'#315fa8',shorts:'#20252a',sock:'#f5f4ee',
+  shoe:'#315fa8',sole:'#f4f1e8',eye:'#1b1a18'
+};
+
+function worldPos(obj){
+  const p=new THREE.Vector3();
+  obj.getWorldPosition(p);
+  return p;
+}
+function avg3(a,b,t=.5){
+  return new THREE.Vector3(
+    a.x+(b.x-a.x)*t,
+    a.y+(b.y-a.y)*t,
+    a.z+(b.z-a.z)*t
+  );
+}
+function poseFromRig(root){
+  root.updateMatrixWorld(true);
+  const r=root.userData.rig;
+  const pelvis=worldPos(r.pelvis);
+  const lShoulder=worldPos(r.lArm.shoulder);
+  const rShoulder=worldPos(r.rArm.shoulder);
+  const chest=avg3(lShoulder,rShoulder,.5);
+  chest.y-=.05;
+
+  return {
+    pelvis, chest, head:worldPos(r.headG),
+    lHip:worldPos(r.lLeg.hip), lKnee:worldPos(r.lLeg.knee), lFoot:worldPos(r.lLeg.shoeG),
+    rHip:worldPos(r.rLeg.hip), rKnee:worldPos(r.rLeg.knee), rFoot:worldPos(r.rLeg.shoeG),
+    lShoulder, rShoulder,
+    lElbow:worldPos(r.lArm.elbow), rElbow:worldPos(r.rArm.elbow),
+    lHand:worldPos(r.lArm.hand), rHand:worldPos(r.rArm.hand)
+  };
+}
+function projectOverlay(p){
+  const q=p.clone().project(camera);
+  if(q.z<-1 || q.z>1) return null;
+  const w=stage.clientWidth,h=stage.clientHeight;
+  return {x:(q.x*.5+.5)*w,y:(-.5*q.y+.5)*h,z:q.z};
+}
+function drawApprovedPlayerOverlay(root,pose,opts={}){
+  const ctx=characterCtx,COL=PLAYER_COL;
+  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+  const lerp3=(a,c,t)=>avg3(a,c,t);
+  const P=p=>projectOverlay(p);
+
+  const pPel=P(pose.pelvis),pChest=P(pose.chest);
+  if(!pPel||!pChest)return;
+
+  const pUp=P(new THREE.Vector3(pose.pelvis.x,pose.pelvis.y+1,pose.pelvis.z));
+  const S=clamp(pUp?Math.abs(pPel.y-pUp.y):42,24,72);
+
+  const capsule=(a,c,width,fill,outline=COL.outline)=>{
+    const A=P(a),C=P(c);if(!A||!C)return;
+    ctx.save();ctx.lineCap='round';
+    ctx.strokeStyle=outline;ctx.lineWidth=width+Math.max(2,S*.055);
+    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();
+    ctx.strokeStyle=fill;ctx.lineWidth=width;
+    ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(C.x,C.y);ctx.stroke();ctx.restore();
+  };
+  const circle=(p,rad,fill,stroke=COL.outline)=>{
+    const q=P(p);if(!q)return;
+    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=Math.max(1.5,S*.04);
+    ctx.beginPath();ctx.arc(q.x,q.y,rad,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+  };
+  const poly=(pts,fill)=>{
+    const q=pts.map(P);if(q.some(x=>!x))return;
+    ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(2,S*.05);ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(q[0].x,q[0].y);
+    for(let i=1;i<q.length;i++)ctx.lineTo(q[i].x,q[i].y);
+    ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  };
+  const shoe=(foot,knee,highlight=false)=>{
+    const F=P(foot),K=P(knee);if(!F||!K)return;
+    const sw=clamp(S*.44,16,30),sh=clamp(S*.19,8,14);
+    const ang=Math.atan2(F.y-K.y,F.x-K.x)+Math.PI/2;
+    ctx.save();ctx.translate(F.x,F.y);ctx.rotate(ang*.24);
+    ctx.fillStyle=COL.outline;ctx.beginPath();ctx.roundRect(-sw*.52,-sh*.62,sw*1.04,sh*1.24,sh*.46);ctx.fill();
+    ctx.fillStyle=highlight?'#3d78c8':COL.shoe;ctx.beginPath();ctx.roundRect(-sw*.48,-sh*.54,sw*.96,sh*.92,sh*.38);ctx.fill();
+    ctx.fillStyle=COL.sole;ctx.beginPath();ctx.roundRect(-sw*.48,sh*.17,sw*.96,sh*.28,sh*.10);ctx.fill();
+    ctx.strokeStyle=COL.sole;ctx.lineWidth=Math.max(2,S*.055);ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-sw*.08,-sh*.35);ctx.lineTo(sw*.04,sh*.05);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(sw*.10,-sh*.35);ctx.lineTo(sw*.22,sh*.02);ctx.stroke();
+    ctx.restore();
+  };
+  const leg=(hip,knee,foot,highlight=false)=>{
+    const sockTop=lerp3(knee,foot,.34);
+    capsule(hip,knee,clamp(S*.22,9,16),COL.skin);
+    capsule(knee,sockTop,clamp(S*.19,8,14),COL.skin);
+    capsule(sockTop,foot,clamp(S*.20,8,15),COL.sock);
+    capsule(lerp3(sockTop,foot,.10),lerp3(sockTop,foot,.20),clamp(S*.205,9,15),COL.blue,COL.blue);
+    capsule(lerp3(sockTop,foot,.27),lerp3(sockTop,foot,.35),clamp(S*.205,9,15),COL.blue,COL.blue);
+    shoe(foot,knee,highlight);
+  };
+
+  const sh=P(new THREE.Vector3(pose.pelvis.x,.02,pose.pelvis.z));
+  if(sh){
+    ctx.save();ctx.globalAlpha=.18;ctx.fillStyle='#111';
+    ctx.beginPath();ctx.ellipse(sh.x,sh.y,S*.56,S*.14,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+
+  // Same old painter order.
+  const backShoulder=pose.rShoulder,backElbow=pose.rElbow,backHand=pose.rHand;
+  const bu=lerp3(backShoulder,backElbow,.30);
+  capsule(backShoulder,bu,clamp(S*.21,9,15),COL.shirt);
+  capsule(bu,backElbow,clamp(S*.16,7,12),COL.skin);
+  capsule(backElbow,backHand,clamp(S*.15,7,11),COL.skin);
+  circle(backHand,clamp(S*.095,4,7),COL.skin);
+  capsule(lerp3(backShoulder,backElbow,.20),lerp3(backShoulder,backElbow,.34),clamp(S*.215,9,15),COL.blue,COL.blue);
+
+  leg(pose.lHip,pose.lKnee,pose.lFoot,false);
+
+  const shL=P(pose.lShoulder),shR=P(pose.rShoulder);
+  const waistL=P(new THREE.Vector3(pose.pelvis.x-.30,pose.pelvis.y+.04,pose.pelvis.z));
+  const waistR=P(new THREE.Vector3(pose.pelvis.x+.30,pose.pelvis.y+.04,pose.pelvis.z));
+  if(shL&&shR&&waistL&&waistR){
+    ctx.save();ctx.fillStyle=COL.shirt;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(2,S*.05);ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(shL.x,shL.y);ctx.lineTo(shR.x,shR.y);ctx.lineTo(waistR.x,waistR.y);ctx.lineTo(waistL.x,waistL.y);ctx.closePath();ctx.fill();ctx.stroke();
+    const neck=P(new THREE.Vector3(pose.chest.x,pose.chest.y+.23,pose.chest.z));
+    if(neck){
+      ctx.strokeStyle=COL.blue;ctx.lineWidth=Math.max(3,S*.075);ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(neck.x,neck.y+S*.02,S*.16,.20*Math.PI,.80*Math.PI);ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  const shortTopL=new THREE.Vector3(pose.pelvis.x-.31,pose.pelvis.y+.05,pose.pelvis.z);
+  const shortTopR=new THREE.Vector3(pose.pelvis.x+.31,pose.pelvis.y+.05,pose.pelvis.z);
+  const shortBL=lerp3(pose.lHip,pose.lKnee,.32), shortBR=lerp3(pose.rHip,pose.rKnee,.32);
+  poly([shortTopL,shortTopR,shortBR,shortBL],COL.shorts);
+  capsule(lerp3(shortTopL,shortBL,.20),lerp3(shortTopL,shortBL,.84),clamp(S*.055,2.5,4.5),COL.shirt,COL.shirt);
+  capsule(lerp3(shortTopR,shortBR,.20),lerp3(shortTopR,shortBR,.84),clamp(S*.055,2.5,4.5),COL.shirt,COL.shirt);
+
+  const fu=lerp3(pose.lShoulder,pose.lElbow,.30);
+  capsule(pose.lShoulder,fu,clamp(S*.21,9,15),COL.shirt);
+  capsule(fu,pose.lElbow,clamp(S*.16,7,12),COL.skin);
+  capsule(pose.lElbow,pose.lHand,clamp(S*.15,7,11),COL.skin);
+  circle(pose.lHand,clamp(S*.095,4,7),COL.skin);
+  capsule(lerp3(pose.lShoulder,pose.lElbow,.20),lerp3(pose.lShoulder,pose.lElbow,.34),clamp(S*.215,9,15),COL.blue,COL.blue);
+
+  leg(pose.rHip,pose.rKnee,pose.rFoot,!!opts.highlightFoot);
+
+  const H=P(pose.head);
+  if(H){
+    const hr=clamp(S*.34,13,23);
+    ctx.save();
+    ctx.fillStyle=COL.skin;ctx.strokeStyle=COL.outline;ctx.lineWidth=Math.max(1.7,S*.045);
+    ctx.beginPath();ctx.ellipse(H.x-hr*.88,H.y+hr*.05,hr*.18,hr*.28,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.ellipse(H.x+hr*.88,H.y+hr*.05,hr*.18,hr*.28,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.ellipse(H.x,H.y,hr*.90,hr,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+
+    ctx.fillStyle=COL.hair;ctx.lineJoin='round';
+    ctx.beginPath();
+    ctx.moveTo(H.x-hr*.90,H.y-hr*.18);
+    ctx.lineTo(H.x-hr*.74,H.y-hr*.70);
+    ctx.lineTo(H.x-hr*.38,H.y-hr*.58);
+    ctx.lineTo(H.x-hr*.10,H.y-hr*1.02);
+    ctx.lineTo(H.x+hr*.10,H.y-hr*.74);
+    ctx.lineTo(H.x+hr*.42,H.y-hr*.96);
+    ctx.lineTo(H.x+hr*.46,H.y-hr*.62);
+    ctx.lineTo(H.x+hr*.82,H.y-hr*.72);
+    ctx.lineTo(H.x+hr*.70,H.y-hr*.30);
+    ctx.lineTo(H.x+hr*.90,H.y-hr*.12);
+    ctx.lineTo(H.x+hr*.70,H.y+hr*.10);
+    ctx.lineTo(H.x-hr*.68,H.y+hr*.08);
+    ctx.closePath();ctx.fill();ctx.stroke();
+
+    ctx.globalAlpha=.35;ctx.fillStyle=COL.hairHi;
+    ctx.beginPath();ctx.ellipse(H.x-hr*.25,H.y-hr*.55,hr*.28,hr*.13,-.35,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=1;
+
+    const localFront=new THREE.Vector3(0,0,1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    const toCam=camera.position.clone().sub(pose.head).normalize();
+    if(localFront.dot(toCam)>0){
+      ctx.fillStyle=COL.eye;
+      ctx.beginPath();ctx.ellipse(H.x-hr*.23,H.y+hr*.10,hr*.055,hr*.11,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(H.x+hr*.23,H.y+hr*.10,hr*.055,hr*.11,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=COL.skinShade;ctx.lineWidth=Math.max(1,S*.025);ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(H.x-hr*.08,H.y+hr*.38);ctx.lineTo(H.x+hr*.08,H.y+hr*.38);ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawCharacterOverlay(){
+  const w=stage.clientWidth,h=stage.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+  if(characterCanvas.width!==Math.round(w*dpr)||characterCanvas.height!==Math.round(h*dpr)){
+    characterCanvas.width=Math.round(w*dpr);
+    characterCanvas.height=Math.round(h*dpr);
+  }
+  characterCtx.setTransform(dpr,0,0,dpr,0,0);
+  characterCtx.clearRect(0,0,w,h);
+
+  // Farther character first so near character visually wins if they overlap.
+  const items=[
+    {root:kicker,pose:poseFromRig(kicker)},
+    {root:pitcher,pose:poseFromRig(pitcher)}
+  ].sort((a,b)=>camera.position.distanceTo(b.pose.pelvis)-camera.position.distanceTo(a.pose.pelvis));
+
+  for(const item of items) drawApprovedPlayerOverlay(item.root,item.pose,{highlightFoot:false});
+}
 // Ball
 const ball=mesh(new THREE.SphereGeometry(.42,18,12),M.ball,world,true,true);
 ball.visible=false;
@@ -795,6 +1152,10 @@ function resize(){
   const r=stage.getBoundingClientRect();
   const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));
   renderer.setSize(w,h,false);
+  const dpr=Math.min(devicePixelRatio||1,2);
+  characterCanvas.width=Math.max(1,Math.round(w*dpr));
+  characterCanvas.height=Math.max(1,Math.round(h*dpr));
+  characterCtx.setTransform(dpr,0,0,dpr,0,0);
   camera.aspect=w/h;camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stage);resize();
@@ -807,6 +1168,7 @@ function animate(now){
   ball.visible=ballState.active;
   updateHud();
   renderer.render(scene,camera);
+  drawCharacterOverlay();
   requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
