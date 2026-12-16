@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.4.4</title>
+<title>KICK BASE 3D — Three.js v1.4.5</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -53,7 +53,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.4</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.4.5</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -66,7 +66,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.4.4</b>
+    <b style="color:#ffd166">VERSION 1.4.5</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -109,7 +109,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">フィールドはv1.3.18仕様をThree.jsへ忠実移植。キッカー視点はホーム壁の内側へ移動し、壁に遮られないよう修正。</div>
+  <div id="note">v1.3.18フィールドをThree.jsへ移植。描画停止の原因だった当たり判定用壁区間の変数名不整合を修正。</div>
 </div>
 </div>
 
@@ -121,6 +121,14 @@ const characterCanvas=document.getElementById('characterLayer');
 const characterCtx=characterCanvas.getContext('2d');
 const stage=document.getElementById('stage');
 const fatal=document.getElementById('fatal');
+window.addEventListener('error',e=>{
+  fatal.style.display='block';
+  fatal.textContent='実行エラー: '+(e.message||'unknown error');
+});
+window.addEventListener('unhandledrejection',e=>{
+  fatal.style.display='block';
+  fatal.textContent='実行エラー: '+(e.reason?.message||e.reason||'promise rejection');
+});
 
 let renderer;
 try{
@@ -1054,10 +1062,9 @@ const physicsWalls=[
   [34.50,22.25,34.56,28.81,2.45,.80],
   [34.56,28.81,37.25,31.44,2.45,.80],
   [37.25,31.44,46.44,31.62,2.45,.80],
-  [-.5625,62.75,46.38,62.75,2.45,.80],
-  [-.3525,44.35,-.625,44.35,2.45,.80]
+  [-.5625,62.75,46.38,62.75,2.45,.80]
 ];
-for(const [x0,x1] of bottomSegments)physicsWalls.push([x0,bottomCenterZ,x1,bottomCenterZ,2.45,.80]);
+for(const [x0,x1] of bottomWallSegments)physicsWalls.push([x0,bottomCenterZ,x1,bottomCenterZ,2.45,.80]);
 
 function collideHitWalls(){
   const p=ballState.pos,r=.42;
