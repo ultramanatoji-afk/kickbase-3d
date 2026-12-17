@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.7.4</title>
+<title>KICK BASE 3D — Three.js v1.7.6</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -22,6 +22,8 @@ header{height:52px;flex:0 0 auto;padding:0 12px;display:flex;align-items:center;
 #zone{position:absolute;top:0;bottom:0;background:#4eaf63aa;border-radius:6px}
 #perfect{position:absolute;top:1px;bottom:1px;background:#8cf29aaa;border-radius:5px}
 #marker{position:absolute;top:50%;width:15px;height:15px;border-radius:50%;background:#ffd166;border:2px solid #fff7da;transform:translate(-50%,-50%);left:0}
+#inputMarker{position:absolute;top:50%;width:3px;height:20px;background:#70c9ff;transform:translate(-50%,-50%);display:none;z-index:2}
+#diagLog{position:absolute;right:8px;bottom:8px;z-index:10;max-width:60%;white-space:pre-wrap;font-size:11px;background:#101317ed;color:#fff;padding:8px;border:1px solid #777;border-radius:8px;pointer-events:none}
 #timingHint{text-align:center;color:#aeb8bf;margin-top:4px}
 #gameHud{left:8px;bottom:8px;min-width:190px}
 #call{font-size:13px;font-weight:850}
@@ -51,19 +53,19 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.4</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.6</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
 <div id="stage">
   <canvas id="view"></canvas>
-  <div id="fatal"></div>
+  <div id="fatal"></div><div id="diagLog" hidden></div>
 
   <div id="hud" class="panel">
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.7.4</b>
+    <b style="color:#ffd166">VERSION 1.7.6</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -73,7 +75,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 
   <div id="timing" class="panel">
     <div id="timingLabel">投球待ち</div>
-    <div id="track"><div id="zone"></div><div id="perfect"></div><div id="marker"></div></div>
+    <div id="track"><div id="zone"></div><div id="perfect"></div><div id="marker"></div><div id="inputMarker"></div></div>
     <div id="timingHint">投球後、パッドを離すとスイング</div>
   </div>
 
@@ -97,6 +99,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
   <label>速度 <input id="speedSlider" type="range" min="70" max="180" value="100" step="1"></label>
   <span id="speedReadout" class="readout">100%</span>
   <button id="pitchBtn">PITCH</button>
+  <button id="testBtn">自動検証</button><button id="diagBtn">検証ログ</button>
 
   <div id="padRow">
     <div id="oneHandPad">
@@ -690,7 +693,17 @@ const HR_ZONE_Z=53.2;
 const RESULT_X0=grassX0;
 const RESULT_X1=grassX1;
 let windupStart=0,swingStart=0,swingLift=0,swingActive=false,contactDone=false;
-let timingFrozen=false,frozenTimingPct=0;
+let timingFrozen=false,frozenTimingPct=0,inputTimingPct=null;
+let diag={mode:'手動'},autoTarget=null,autoIndex=0;
+const testTargets=[9.5,8,6.5];
+function renderDiag(){
+ const el=document.getElementById('diagLog');
+ if(el.hidden)return;
+ const f=v=>v==null?'—':v.toFixed(2);
+ const delta=diag.contact&&diag.input?diag.contact.t-diag.input.t:null;
+ const shown=parseFloat(document.getElementById('marker').style.left);
+ el.textContent=`検証 ${diag.mode} / 速度 ${diag.speed??'—'}%\n操作: ${f(diag.input?.pct)}% / Z ${f(diag.input?.z)}\n接触: ${f(diag.contact?.pct)}% / Z ${f(diag.contact?.z)}\n固定表示: ${f(shown)}%\n接触−操作: ${f(delta)} ms\n接触部位: ${diag.contact?.part??'—'}\n接触時の足との距離: ${f(diag.contact?.dist)} / 閾値 ${f(diag.contact?.limit)}\n結果: ${ballState.result} / ${ballState.reason}`;
+}
 const kickerMotion={
   lastTime:0,
   rightFoot:new THREE.Vector3(),
@@ -816,6 +829,9 @@ function updateHud(){
     hint.textContent=timingFrozen?'タイミング固定中 / 次のPITCHでリセット':'PITCH → パッドを離してスイング';
   }
 
+  const inputMarker=document.getElementById('inputMarker');
+  inputMarker.style.display=inputTimingPct===null?'none':'block';
+  if(inputTimingPct!==null){inputMarker.style.left=inputTimingPct+'%';hint.textContent='青：操作時点 / 黄：'+(ballState.lastWasHit?'接触時点':ballState.active?'ボール位置':'操作時点（空振り）');}
   const cp=camera.position,t=orbit.target;
   document.getElementById('camReadout').textContent=
     `CAM ${cp.x.toFixed(2)},${cp.y.toFixed(2)},${cp.z.toFixed(2)} → ${t.x.toFixed(2)},${t.y.toFixed(2)},${t.z.toFixed(2)} / FOV ${camera.fov}`;
@@ -833,14 +849,24 @@ function resetBall(){
   ball.visible=false;swingActive=false;contactDone=false;
 }
 function startPitch(){
+  autoTarget=null;
+  diag={mode:'手動',speed:+speedSlider.value};
   resetBall();
   timingFrozen=false;
-  frozenTimingPct=0;
+  frozenTimingPct=0;inputTimingPct=null;
   ballState.active=true;ballState.phase='windup';ballState.result='PITCHING';ballState.reason='投球モーション';
   ball.visible=true;windupStart=performance.now();
   updateHud();
 }
 document.getElementById('pitchBtn').onclick=startPitch;
+document.getElementById('diagBtn').onclick=()=>{const el=document.getElementById('diagLog');el.hidden=!el.hidden;renderDiag();};
+document.getElementById('testBtn').onclick=()=>{
+ if(ballState.active)return;
+ aimSlider.value=0;updateReadouts();
+ KICKER.x=BATTER_CENTER;kicker.position.x=KICKER.x;
+ startPitch();autoTarget=testTargets[autoIndex++%testTargets.length];
+ diag.mode=`自動 Z=${autoTarget}`;document.getElementById('diagLog').hidden=false;
+};
 
 function finalizeCall(kind,reason){
   ballState.result=kind;ballState.reason=reason;
@@ -930,19 +956,18 @@ function classifyPitch(){
   return ['BALL','ゾーン外'];
 }
 
-function startSwing(lift=0){
+function startSwing(lift=0,inputNow=performance.now()){
   if(!ballState.active||!(ballState.phase==='pitch'||ballState.phase==='through'))return;
   swingLift=Math.max(0,Math.min(1,lift));
 
   // Store the exact marker position at kick input.
   // Keep it visible through the entire result until the next PITCH.
-  if(!timingFrozen){
-    frozenTimingPct=parseFloat(document.getElementById('marker').style.left);
-    if(!Number.isFinite(frozenTimingPct))frozenTimingPct=timingPct(ballState.pos.z);
-  }
+  inputTimingPct=timingPct(ballState.pos.z);
+  diag.input={t:inputNow,z:ballState.pos.z,pct:inputTimingPct};
+  frozenTimingPct=inputTimingPct;
   timingFrozen=true;
 
-  swingStart=performance.now()-60;swingActive=true;contactDone=false;
+  swingStart=inputNow-60;swingActive=true;contactDone=false;
   updateHud();
 }
 
@@ -966,7 +991,7 @@ function updateKickerAnim(now){
     return;
   }
 
-  const t=Math.min(1,(now-swingStart)/520);
+  const t=Math.max(0,Math.min(1,(now-swingStart)/520));
   let hip=0,knee=0;
 
   if(t<.22){
@@ -1257,6 +1282,7 @@ function detectPlayerContact(now){
 
   // Actual contact overrides the input-time marker.
   frozenTimingPct=timingPct(p.z);
+  diag.contact={t:now,z:p.z,pct:frozenTimingPct,part:c.name,dist:c.dist,limit:c.limit};
   timingFrozen=true;
   ballState.vel.copy(reflected);
   ballState.phase='hit';
@@ -1420,6 +1446,8 @@ function updateBall(dt,now){
     const stepDt=dt/physicsSteps;
 
     for(let step=0;step<physicsSteps;step++){
+      const stepNow=now-(physicsSteps-1-step)*stepDt*1000;
+      if(ballState.phase==='pitch'||ballState.phase==='through'){updateKickerAnim(stepNow);sampleKickerMotion(stepNow);}
       ballState.vel.y-=GRAV*stepDt;
       ballState.pos.addScaledVector(ballState.vel,stepDt);
 
@@ -1458,7 +1486,8 @@ function updateBall(dt,now){
       }
 
       if(ballState.phase==='pitch'||ballState.phase==='through'){
-        if(detectPlayerContact(now))break;
+        if(autoTarget!==null && ballState.pos.z<=autoTarget){autoTarget=null;startSwing(0,stepNow);}
+        if(detectPlayerContact(stepNow))break;
         if(ballState.phase==='pitch' && ballState.pos.z<=strikeZ && !ballState.pendingCall){
           ballState.pendingCall=classifyPitch();
           ballState.phase='through';
@@ -1471,7 +1500,6 @@ function updateBall(dt,now){
     }
 
     if(ballState.phase==='pitch'){
-      detectPlayerContact(now);
       if(ballState.phase==='pitch' && ballState.pos.z<=strikeZ && !ballState.pendingCall){
         const [kind,reason]=classifyPitch();
         ballState.pendingCall=[kind,reason];
@@ -1479,7 +1507,6 @@ function updateBall(dt,now){
       }
     }else if(ballState.phase==='through'){
       // Late swing or passive body contact can still happen after the ball crossed the strike line.
-      detectPlayerContact(now);
       if(ballState.phase==='through' && ballState.pos.z<=-1.5){
         const [kind,reason]=ballState.pendingCall||['BALL','判定不能'];
         finalizeCall(kind,reason);
@@ -1542,9 +1569,11 @@ new ResizeObserver(resize).observe(stage);resize();
 let last=performance.now();
 function animate(now){
   const dt=Math.min(.032,(now-last)/1000);last=now;
-  updateKickerAnim(now);updatePitcherAnim(now);sampleKickerMotion(now);updateBall(dt,now);
+  if(!(ballState.active&&(ballState.phase==='pitch'||ballState.phase==='through'))){updateKickerAnim(now);sampleKickerMotion(now);}
+  updatePitcherAnim(now);updateBall(dt,now);
   ball.visible=ballState.active;
   updateHud();
+  renderDiag();
   renderer.render(scene,camera);
   requestAnimationFrame(animate);
 }
