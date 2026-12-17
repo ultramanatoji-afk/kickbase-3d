@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.3.2</title>
+<title>KICK BASE 3D — Three.js v2.3.3</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -73,19 +73,27 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 #newMatch{width:100px;height:32px;min-height:32px;margin:0;padding:0;font-size:11px}
 #pitchWait{color:#aab3bb;font-size:13px}
 #throwControls{grid-template-columns:repeat(4,minmax(0,1fr))}
-body[data-pitching="yes"] #controls label,body[data-pitching="yes"] #aimReadout,body[data-pitching="yes"] #speedReadout,body[data-pitching="yes"] #pitchType,body[data-pitching="yes"] #pitchBtn{display:none!important}
-@media(max-width:380px){#controls{height:148px;flex-basis:148px}#controls button{font-size:12px;min-height:36px}#controls label{font-size:11px}}
-/* Batting pad fills the existing controls area without resizing the field. */
-body[data-role="attack"][data-live="no"] #controls{padding:4px;gap:0}
-#padRow{width:100%;height:100%;min-width:0;gap:0}
-#oneHandPad{height:100%;min-width:0;flex:1 1 0}
-#padGuide{inset:8px 4px auto; font-size:clamp(10px,3vw,13px);white-space:nowrap}
+#controls{height:160px;flex:0 0 160px;padding:8px;gap:8px;align-content:center;overflow:auto}
+#padRow{width:100%;height:104px;min-width:0;gap:0;margin:0 8px;flex-basis:calc(100% - 16px)}
+#oneHandPad{height:104px;min-width:0;flex:1 1 0}
+#padGuide{inset:8px 4px auto;font-size:clamp(10px,3vw,13px);white-space:nowrap}
+#pitchSettings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;flex-basis:100%}
+#pitchSettings label{display:grid;grid-template-columns:1fr auto;gap:4px;min-width:0}
+#pitchSettings input{grid-column:1/-1;width:100%;margin:0;height:20px}
+#pitchSettings .readout{min-width:0;text-align:right}
+#pitchType{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;flex-basis:100%;gap:8px}
+#pitchType button{min-height:36px;height:36px;padding:4px;font-size:13px}
+#pitchBtn{width:100%;flex-basis:100%;height:44px;min-height:44px}
+body[data-role="attack"] #pitchSettings,body[data-live="yes"] #pitchSettings{display:none!important}
+#throwControls{width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#throwControls button{min-height:48px;padding:4px}
+#pitchWait{display:none!important}
 </style>
 </head>
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.3.2</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.3.3</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -99,7 +107,7 @@ body[data-role="attack"][data-live="no"] #controls{padding:4px;gap:0}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.3.2</b>
+    <b style="color:#ffd166">VERSION 2.3.3</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -128,10 +136,10 @@ body[data-role="attack"][data-live="no"] #controls{padding:4px;gap:0}
   <button data-view="hr">HR側</button>
   <button id="roofBtn">天井 ON</button>
 
-  <label>投球位置 <input id="aimSlider" type="range" min="-8" max="8" value="0" step=".1"></label>
-  <span id="aimReadout" class="readout">中央</span>
-  <label>速度 <input id="speedSlider" type="range" min="70" max="180" value="100" step="1"></label>
-  <span id="speedReadout" class="readout">100%</span>
+  <div id="pitchSettings">
+    <label>投球位置 <span id="aimReadout" class="readout">中央</span><input id="aimSlider" type="range" min="-8" max="8" value="0" step=".1"></label>
+    <label>速度 <span id="speedReadout" class="readout">100%</span><input id="speedSlider" type="range" min="70" max="180" value="100" step="1"></label>
+  </div>
   <span id="pitchType" aria-label="球種"><button data-spin="-1">左カーブ</button><button data-spin="0" class="active">ストレート</button><button data-spin="1">右カーブ</button></span>
   <button id="pitchBtn">投球</button><span id="runControls" hidden><button id="returnBtn" disabled>← 帰塁</button><button id="advanceBtn" disabled>進塁 →</button></span>
   <span id="throwControls" hidden><button data-throw="1">1塁へ</button><button data-throw="2">2塁へ</button><button data-throw="3">3塁へ</button><button data-throw="4">本塁へ</button><button id="throwRunner">走者へ送球</button></span>
@@ -1027,7 +1035,7 @@ function updateHud(){
   document.getElementById('throwControls').hidden=attack||!runningPlay||runningPlay.resolved;
   document.getElementById('runControls').hidden=!attack||!runningPlay||runningPlay.resolved;
   document.getElementById('returnBtn').disabled=!attack||!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra<=0;
-  aimSlider.disabled=speedSlider.disabled=attack||ballState.active||!!runningPlay||match.over;
+  aimSlider.disabled=speedSlider.disabled=attack||ballState.active||!!runningPlay||match.over||halfEnding;
   spinButtons.forEach(b=>b.disabled=aimSlider.disabled);
   document.querySelectorAll('[data-throw]').forEach(b=>{b.disabled=attack||!possession||!!relay;b.classList.toggle('target',!b.disabled&&!!forcedRunner(+b.dataset.throw));});
   document.getElementById('throwRunner').disabled=!possession||!!relay||!runners.some(runnerMoving);
@@ -1036,7 +1044,7 @@ function updateHud(){
   document.getElementById('bases').textContent=runners.map(r=>(r.base===0?'走者':r.base===4?'HOME':r.base+'B')+(runnerMoving(r)?(r.target>r.base?' → '+r.target+'B':' ← '+r.target+'B'):'')).join(' / ')||'—';
   const pause=waitingForPitch(),pitchBtn=document.getElementById('pitchBtn');
   pitchBtn.disabled=match.over||!!runningPlay||ballState.active||halfEnding||pause;
-  pitchBtn.textContent=pause&&!runningPlay&&!ballState.active?'投球まで '+Math.max(1,Math.ceil((nextPitchAt-performance.now())/1000))+'秒':'投球';
+  pitchBtn.textContent=pitching?'投球中…':pause&&!runningPlay&&!ballState.active?'投球まであと '+Math.max(1,Math.ceil((nextPitchAt-performance.now())/1000))+' 秒':'投球';
   document.getElementById('advanceBtn').disabled=!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra>=2;
   document.getElementById('call').textContent=ballState.result;
   document.getElementById('reason').textContent=ballState.reason;
