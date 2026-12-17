@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.6.0</title>
+<title>KICK BASE 3D — Three.js v1.6.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -51,7 +51,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.6.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.6.2</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -63,7 +63,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.6.0</b>
+    <b style="color:#ffd166">VERSION 1.6.2</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -94,7 +94,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 
   <label>投球位置 <input id="aimSlider" type="range" min="-8" max="8" value="0" step=".1"></label>
   <span id="aimReadout" class="readout">中央</span>
-  <label>速度 <input id="speedSlider" type="range" min="70" max="135" value="100" step="1"></label>
+  <label>速度 <input id="speedSlider" type="range" min="70" max="180" value="100" step="1"></label>
   <span id="speedReadout" class="readout">100%</span>
   <button id="pitchBtn">PITCH</button>
 
@@ -106,7 +106,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">右投げ・右足キック・強打物理・±8投球幅は維持。キッカーはゾーン全体が見える引き、投手は後方中央の固定カメラへ変更。</div>
+  <div id="note">右投げ・右足キック・強打物理・±8投球幅・固定カメラは維持。投球速度上限を180%へ拡大し、2バウンド以下は必ずBALL。</div>
 </div>
 </div>
 
@@ -694,8 +694,8 @@ const kickerMotion={
 // --- Camera presets + free orbit ---
 const presets={
   // Fixed gameplay cameras.
-  // Kicker: pulled back enough to see both Crocs, the full 10-tile strike zone and pitcher.
-  kicker:{pos:[16.05,4.20,-2.00],target:[16.05,.80,15.50],fov:58},
+  // Kicker: one step farther back so the strike zone has more breathing room.
+  kicker:{pos:[16.05,4.80,-5.20],target:[16.05,.85,15.20],fov:62},
   // Pitcher: centered behind pitcher, slightly elevated, with batter + full zone visible.
   pitcher:{pos:[16.00,5.20,46.50],target:[16.00,.80,8.00],fov:56},
   // Review/debug cameras remain free-look capable.
@@ -859,6 +859,7 @@ function classifyPitch(){
     if(Math.abs(ballState.pos.x-c.x)<=c.w/2+.42 && Math.abs(ballState.pos.z-c.z)<=c.d/2+.42 && ballState.pos.y<.9)
       return ['BALL','Crocsに接触'];
   }
+  // Rule: 2 bounces or fewer is always BALL, regardless of course/speed.
   if(ballState.bounces<=2)return ['BALL',`${ballState.bounces}バウンドでゾーン到達`];
   if(ballState.pos.x>=strikeLeft&&ballState.pos.x<=strikeRight)return ['STRIKE',`${ballState.bounces}バウンドでゾーン内`];
   return ['BALL','ゾーン外'];
