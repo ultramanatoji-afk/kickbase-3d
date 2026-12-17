@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.0.2</title>
+<title>KICK BASE 3D — Three.js v2.0.3</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -39,7 +39,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 #padGuide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:#c4cdd3;pointer-events:none}
 #padThumb{position:absolute;left:50%;top:62%;width:32px;height:32px;border-radius:50%;transform:translate(-50%,-50%);background:#61b9e8;border:2px solid #d8f4ff;box-shadow:0 3px 10px #0008;pointer-events:none}
 #note{flex-basis:100%;font-size:9px;color:#8f9aa3;padding:0 2px 2px}
-#pitchType{display:none;gap:4px;align-items:center}body[data-camera="pitcher"] #pitchType{display:flex}
+#pitchType{display:flex;gap:4px;align-items:center}
 #pitchType button.active{background:#e8a24a;color:#17120d}
 #fatal{display:none;position:absolute;inset:20px;background:#351919e8;border:1px solid #a44;border-radius:12px;padding:16px;color:#fff;z-index:20}
 @media(max-width:650px){
@@ -54,7 +54,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v2.0.2</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v2.0.3</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -66,7 +66,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.0.0</b>
+    <b style="color:#ffd166">VERSION 2.0.3</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -112,7 +112,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">守備5人・自動追球・フライアウト・ゴロ捕球。自動走塁・進塁ボタン・得点。投手視点で球種選択。横回転は固定。</div>
+  <div id="note">守備5人・自動追球・フライアウト・ゴロ捕球。自動走塁・進塁ボタン・得点。検証用：全視点で球種選択。横回転は固定。</div>
 </div>
 </div>
 
