@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.2.2</title>
+<title>KICK BASE 3D — Three.js v2.2.3</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -60,7 +60,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.2</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.3</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -74,7 +74,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.2.2</b>
+    <b style="color:#ffd166">VERSION 2.2.3</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -477,7 +477,7 @@ const roofGroup=new THREE.Group();world.add(roofGroup);roofGroup.visible=true;
 horizontalShape([
   {x:leftWallX,z:poly[0].z},{x:outerRightX,z:poly[0].z},
   {x:outerRightX,z:bottomLowBack},{x:leftWallX,z:bottomLowBack}
-],ceilingH,0xe4dacb,.92,roofGroup);
+],ceilingH,0xe4dacb,1,roofGroup);
 horizontalShape([
   {x:17.8,z:10.2},{x:20.5,z:10.2},{x:20.5,z:12.9},{x:17.8,z:12.9}
 ],ceilingH+.03,0xddd3c3,1,roofGroup);
@@ -831,9 +831,9 @@ const kickerMotion={
 const presets={
   // Fixed gameplay cameras.
   // Kicker: one step farther back so the strike zone has more breathing room.
-  kicker:{pos:[16.05,4.80,-5.20],target:[16.05,.85,15.20],fov:62},
+  kicker:{pos:[16.05,4.80,-5.20],target:[16.05,2.4,15.20],fov:66},
   // Pitcher: centered behind pitcher, slightly elevated, with batter + full zone visible.
-  pitcher:{pos:[16.00,5.20,46.50],target:[16.00,.80,8.00],fov:56},
+  pitcher:{pos:[16.00,5.20,46.50],target:[16.00,2.4,8.00],fov:60},
   // Review/debug cameras remain free-look capable.
   defense:{pos:[22,77,10],target:[22,0,30],fov:52},
   top:{pos:[22,65,24],target:[22,0,28],fov:43},
@@ -856,6 +856,7 @@ function syncCamera(){
 }
 function setView(name){
   currentView=name;document.body.dataset.camera=name;
+  roofGroup.visible=name!=='defense'&&name!=='top';
   const p=presets[name];
   camera.fov=p.fov;camera.updateProjectionMatrix();
   camera.position.fromArray(p.pos);orbit.target.fromArray(p.target);
@@ -878,7 +879,7 @@ function switchPlayCamera(name){
 function updatePlayCamera(dt){
  const live=ballState.phase==='hit'||(ballState.phase==='field'&&!!runningPlay);
  if(live&&previousPlayView===null){previousPlayView=currentView;previousRoof=roofGroup.visible;roofGroup.visible=false;switchPlayCamera('defense');}
- if(!live&&previousPlayView!==null){const v=previousPlayView;previousPlayView=null;roofGroup.visible=previousRoof;switchPlayCamera(v);}
+ if(!live&&previousPlayView!==null){const v=previousPlayView;previousPlayView=null;switchPlayCamera(v);}
  if(cameraTransition){const q=cameraTransition;q.t+=dt;const u=Math.min(1,q.t/.4),k=u*u*(3-2*u);camera.position.copy(q.from).lerp(q.to,k);orbit.target.copy(q.target).lerp(q.end,k);camera.fov=q.fov+(q.endFov-q.fov)*k;camera.lookAt(orbit.target);camera.updateProjectionMatrix();if(u===1){cameraTransition=null;syncOrbitFromCamera();}}
 }
 
@@ -1028,7 +1029,9 @@ function finalizeCall(kind,reason){
   }
 }
 function registerFoul(reason){
+  if(!ballState.active||ballState.phase!=='hit')return;
   resolveRunning('FOUL');
+  resetFielders();
   // Foul counts as a strike, but never creates strike three by itself.
   if(count.strikes<2)count.strikes++;
   ballState.result='FOUL';flash('FOUL');
@@ -1041,6 +1044,8 @@ function registerFoul(reason){
 }
 
 function finishHitResult(kind,reason,{out=false,hideBall=false}={}){
+  if(!ballState.active||ballState.phase!=='hit')return;
+  if(out && !ballState.entered2BH && !ballState.fairThirdContact && foulOutside(ballState.pos)){registerFoul('ファールライン外側');return;}
   resolveRunning(kind,out);
   nextBatter();flash(({'HOME RUN':'HOME RUN!','2BH':'2 BASE!','IN PLAY':'HIT!'})[kind]||kind);
   ballState.result=kind;
@@ -1066,7 +1071,8 @@ function inResultLane(){
 }
 
 function updateHitZones(){
-  if(!ballState.passedMinimum || !inResultLane())return false;
+  if(!ballState.passedMinimum)return false;
+  if(!inResultLane()){if(ballState.entered2BH){finishHitResult('2BH','低い壁を越えた打球');return true;}return false;}
 
   // HR is the planted rear part of the existing grass area.
   if(!ballState.groundTouched && ballState.pos.z>=HR_ZONE_Z && hrPlantBoxes.some(b=>b.distanceToPoint(ballState.pos)<=.42)){
@@ -1078,6 +1084,9 @@ function updateHitZones(){
   // remember 2BH eligibility so a continuing ball can still become HR.
   if(ballState.pos.z>=TWO_BH_Z){
     ballState.entered2BH=true;
+  }
+  if(ballState.entered2BH && (ballState.groundTouched || ballState.pos.z>grassZ1+.42)){
+    finishHitResult('2BH','低い壁を越えた打球');return true;
   }
   return false;
 }
@@ -1449,6 +1458,7 @@ function detectPlayerContact(now){
   ballState.contactPart=c.name;
   ballState.contactQuality=centerQuality;
   ballState.hitStartAge=ballState.age;
+  ballState.contactZ=p.z;
   ballState.foulCandidate=backward||sharpSideways;
   ballState.foulReason=`${contactText} ${qualityText}${sharpSideways&&!backward?' / 横方向':''}`;
   ballState.result=result;
@@ -1592,7 +1602,7 @@ function legalFielderPosition(x,z){
 }
 function updateFielding(dt,now){
   const p=ballState.pos,v=ballState.vel;
-  if(!ballState.active||ballState.entered2BH)return;
+  if(!ballState.active||ballState.phase!=='hit'||ballState.entered2BH)return;
   // Choose the closest reachable interception point, rather than chase with all five.
   const tx=Math.max(.5,Math.min(33.3,p.x+v.x*.22));
   const tz=Math.max(7,Math.min(42.6,p.z+v.z*.22));
@@ -1808,8 +1818,9 @@ function updateBall(dt,now){
         const beforeCollision=ballState.pos.clone();
         collideHitPillars();
         if(!ballState.active)break;
-        if(!ballState.fairThirdContact && foulOutside(beforeCollision)){registerFoul('ファールライン外側');break;}
+        if(!ballState.entered2BH && !ballState.fairThirdContact && foulOutside(beforeCollision)){registerFoul('ファールライン外側');break;}
         collideHitWalls();
+        if(!ballState.entered2BH && beforeCollision.z<strikeZ && beforeCollision.z<ballState.contactZ-.42 && ballState.vel.z<0 && !ballState.passedMinimum && ballState.wallHits===0 && ballState.pillarHits===0){registerFoul('後方への打球');break;}
         ballState.maxZ=Math.max(ballState.maxZ,ballState.pos.z);
         if(ballState.pos.z>=MIN_HIT_Z)ballState.passedMinimum=true;
         if(updateHitZones())break;
