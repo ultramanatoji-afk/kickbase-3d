@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.2.1</title>
+<title>KICK BASE 3D — Three.js v2.2.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -60,7 +60,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.1</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.2</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -74,7 +74,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.2.1</b>
+    <b style="color:#ffd166">VERSION 2.2.2</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -101,7 +101,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
   <button data-view="pitcher">投手視点</button>
   <button data-view="top">上空</button>
   <button data-view="hr">HR側</button>
-  <button id="roofBtn">天井 OFF</button>
+  <button id="roofBtn">天井 ON</button>
 
   <label>投球位置 <input id="aimSlider" type="range" min="-8" max="8" value="0" step=".1"></label>
   <span id="aimReadout" class="readout">中央</span>
@@ -330,6 +330,8 @@ for(let z=grassZ0+.6;z<grassZ1;z+=1.2){
   addWorldLine([{x:grassX0,y:.035,z},{x:grassX1,y:.035,z}],0x77995e,.45,.55);
 }
 
+const HR_ZONE_Z=53.2+(grassZ1-53.2)/3;
+addWorldLine([{x:grassX0,y:.045,z:HR_ZONE_Z},{x:grassX1,y:.045,z:HR_ZONE_Z}],0xffd166,.9,1);
 const hrPlantBoxes=[];
 function plantCluster(cx,cz,s=1,isHR=false){
   boxStyled(cx,.20,cz,2.20*s,.30,1.80*s,0x40522f,0x304226);
@@ -343,7 +345,7 @@ function plantCluster(cx,cz,s=1,isHR=false){
   ];
   for(const [ox,oy,oz,w,h,d] of foliage){
     boxStyled(cx+ox*s,oy*s,cz+oz*s,w*s,h*s,d*s,0x557b42,0x3d6232);
-    if(isHR)hrPlantBoxes.push(new THREE.Box3(new THREE.Vector3(cx+(ox-w/2)*s,(oy-h/2)*s,cz+(oz-d/2)*s),new THREE.Vector3(cx+(ox+w/2)*s,(oy+h/2)*s,cz+(oz+d/2)*s)));
+    if(isHR && cz+(oz+d/2)*s>=HR_ZONE_Z)hrPlantBoxes.push(new THREE.Box3(new THREE.Vector3(cx+(ox-w/2)*s,(oy-h/2)*s,Math.max(HR_ZONE_Z,cz+(oz-d/2)*s)),new THREE.Vector3(cx+(ox+w/2)*s,(oy+h/2)*s,cz+(oz+d/2)*s)));
   }
 }
 // HR plants, exactly v1.3 placement rule.
@@ -471,7 +473,7 @@ boxStyled(3.0,3.0,-3.05,2.20,6.0,.22,0x676f71,0x4f5658);
 boxStyled(3.0,3.0,-2.92,2.00,5.70,.05,0x7d8587,0x666e70);
 
 // ---- ROOF / CEILING ----
-const roofGroup=new THREE.Group();world.add(roofGroup);roofGroup.visible=false;
+const roofGroup=new THREE.Group();world.add(roofGroup);roofGroup.visible=true;
 horizontalShape([
   {x:leftWallX,z:poly[0].z},{x:outerRightX,z:poly[0].z},
   {x:outerRightX,z:bottomLowBack},{x:leftWallX,z:bottomLowBack}
@@ -802,7 +804,7 @@ const MIN_HIT_Z=17.7;
 // Result zones use the existing visual field: grass is 2BH territory,
 // and the planted rear section is the HR zone.
 const TWO_BH_Z=grassZ0;
-const HR_ZONE_Z=53.2;
+
 const RESULT_X0=grassX0;
 const RESULT_X1=grassX1;
 let windupStart=0,swingStart=0,swingLift=0,swingActive=false,contactDone=false;
@@ -987,7 +989,7 @@ function resetBall(){
   resetFielders();ballState.groundTouched=false;
   ballState.active=false;ballState.phase='idle';ballState.pos.set(16.01,.42,31.70);ballState.vel.set(0,0,0);
   ballState.bounces=0;ballState.hitBounces=0;ballState.maxZ=31.7;ballState.passedMinimum=false;
-  ballState.lastWasHit=false;ballState.pendingCall=null;ballState.age=0;
+  ballState.lastWasHit=false;ballState.swingAttempted=false;ballState.pendingCall=null;ballState.age=0;
   ballState.contactPart=null;ballState.contactQuality=0;ballState.hitStartAge=0;
   ballState.foulCandidate=false;ballState.foulReason='';
   ballState.entered2BH=false;ballState.wallHits=0;ballState.pillarHits=0;ballState.ceilingHits=0;
@@ -1067,7 +1069,7 @@ function updateHitZones(){
   if(!ballState.passedMinimum || !inResultLane())return false;
 
   // HR is the planted rear part of the existing grass area.
-  if(!ballState.groundTouched && hrPlantBoxes.some(b=>b.distanceToPoint(ballState.pos)<=.42)){
+  if(!ballState.groundTouched && ballState.pos.z>=HR_ZONE_Z && hrPlantBoxes.some(b=>b.distanceToPoint(ballState.pos)<=.42)){
     finishHitResult('HOME RUN','ノーバウンドで植物に接触');
     return true;
   }
@@ -1108,6 +1110,7 @@ function classifyPitch(){
 
 function startSwing(lift=0,inputNow=performance.now()){
   if(!ballState.active||!(ballState.phase==='pitch'||ballState.phase==='through'))return;
+  ballState.swingAttempted=true;
   swingLift=Math.max(0,Math.min(1,lift));
 
   // Store the exact marker position at kick input.
@@ -1519,13 +1522,15 @@ function collideHitWalls(){
 }
 
 function foulOutside(p){
-  const b1=basePoints[1], b3=basePoints[3];
+  const b1=basePoints[1], b3=basePoints[3], r=.42;
   const z=Math.max(strikeZ,p.z);
-  const left=strikeLeft+(b1.x-strikeLeft)*(z-strikeZ)/(b1.z-strikeZ);
-  const right=strikeRight+(b3.x-strikeRight)*(z-strikeZ)/(b3.z-strikeZ);
-  return p.x<left-1e-6 || p.x>right+1e-6;
+  const m1=(b1.x-strikeLeft)/(b1.z-strikeZ);
+  const m3=(pillarDefs[1].x-pillarDefs[1].w/2-strikeRight)/(b3.z-strikeZ);
+  const left=strikeLeft+m1*(z-strikeZ), right=strikeRight+m3*(z-strikeZ);
+  return p.x<left-r*Math.hypot(1,m1)-1e-6 || p.x>right+r*Math.hypot(1,m3)+1e-6;
 }
 function collideHitPillars(){
+  ballState.fairThirdContact=false;
   const p=ballState.pos,r=.42;
   if(p.y-r>ceilingH)return false;
   let hit=false;
@@ -1556,8 +1561,9 @@ function collideHitPillars(){
 
       const dot=ballState.vel.x*nx+ballState.vel.z*nz;
       if(dot<0){
-        if(P===pillarDefs[1] && nz<0 && Math.abs(nz)>=Math.abs(nx)){
-          registerFoul('3塁柱 キッカー側の面');return true;
+        if(P===pillarDefs[1]){
+          if(nz<0 && Math.abs(nz)>=Math.abs(nx)){registerFoul('3塁柱 キッカー側の面');return true;}
+          if(nx<0 && Math.abs(nx)>Math.abs(nz))ballState.fairThirdContact=true;
         }
         ballState.vel.x-=1.86*dot*nx;
         ballState.vel.z-=1.86*dot*nz;
@@ -1802,7 +1808,7 @@ function updateBall(dt,now){
         const beforeCollision=ballState.pos.clone();
         collideHitPillars();
         if(!ballState.active)break;
-        if(foulOutside(beforeCollision)){registerFoul('ファールライン外側');break;}
+        if(!ballState.fairThirdContact && foulOutside(beforeCollision)){registerFoul('ファールライン外側');break;}
         collideHitWalls();
         ballState.maxZ=Math.max(ballState.maxZ,ballState.pos.z);
         if(ballState.pos.z>=MIN_HIT_Z)ballState.passedMinimum=true;
@@ -1822,7 +1828,7 @@ function updateBall(dt,now){
       // Late swing or passive body contact can still happen after the ball crossed the strike line.
       if(ballState.phase==='through' && ballState.pos.z<=-1.5){
         const [kind,reason]=ballState.pendingCall||['BALL','判定不能'];
-        finalizeCall(kind,reason);
+        finalizeCall(ballState.swingAttempted?'STRIKE':kind,ballState.swingAttempted?'空振り':reason);
         ballState.active=false;ball.visible=false;ballState.phase='idle';
       }
     }else if(ballState.phase==='hit'&&ballState.active){
