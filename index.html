@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.7.2</title>
+<title>KICK BASE 3D — Three.js v1.7.4</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -51,7 +51,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.2</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.4</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -63,7 +63,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.7.2</b>
+    <b style="color:#ffd166">VERSION 1.7.4</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -802,18 +802,18 @@ function updateHud(){
   if(ballState.phase==='windup'){
     label.textContent='PITCHER';hint.textContent='投球モーション中…';marker.style.left='0%';
   }else if(ballState.phase==='pitch'||ballState.phase==='through'){
-    marker.style.left=(timingFrozen?frozenTimingPct:pct(ballState.pos.z))+'%';
+    marker.style.left=pct(ballState.pos.z)+'%';
     const ready=ballState.pos.z>=3&&ballState.pos.z<=10.5&&ballState.pos.y<=3.2;
-    label.textContent=timingFrozen?'KICK TIMING':(ready?'KICK OK':'ボール接近中');
-    hint.textContent=timingFrozen?'この位置でスイング':(ready?'離して右足スイング／体に触れるだけでも反射':'左右位置を合わせる');
+    label.textContent=timingFrozen?'SWING':(ready?'KICK OK':'ボール接近中');
+    hint.textContent=timingFrozen?'接触タイミングを追跡中':(ready?'離して右足スイング／体に触れるだけでも反射':'左右位置を合わせる');
   }else if(ballState.phase==='hit'){
     marker.style.left=(timingFrozen?frozenTimingPct:100)+'%';
     label.textContent='KICKED';
-    hint.textContent=timingFrozen?'スイング位置を固定表示':'打球を追跡中';
+    hint.textContent=timingFrozen?'実際の接触位置を固定表示':'打球を追跡中';
   }else{
     marker.style.left=(timingFrozen?frozenTimingPct:0)+'%';
     label.textContent=timingFrozen?'RESULT':'投球待ち';
-    hint.textContent=timingFrozen?'蹴ったタイミングを固定中 / 次のPITCHでリセット':'PITCH → パッドを離してスイング';
+    hint.textContent=timingFrozen?'タイミング固定中 / 次のPITCHでリセット':'PITCH → パッドを離してスイング';
   }
 
   const cp=camera.position,t=orbit.target;
@@ -1255,6 +1255,9 @@ function detectPlayerContact(now){
   let qualityText=graze?'かすり':offCenter?'芯外れ':'芯';
   if(!deliberate)qualityText='体に接触';
 
+  // Actual contact overrides the input-time marker.
+  frozenTimingPct=timingPct(p.z);
+  timingFrozen=true;
   ballState.vel.copy(reflected);
   ballState.phase='hit';
   ballState.pendingCall=null; // physical contact overrides a pending strike/ball call.
@@ -1413,7 +1416,7 @@ function updateBall(dt,now){
 
     // High-power kicked balls can move about one tile per display frame.
     // Substep only the hit-ball phase so thin walls cannot be tunneled through.
-    const physicsSteps=ballState.phase==='hit'?Math.max(1,Math.ceil(dt/.008)):1;
+    const physicsSteps=Math.max(1,Math.ceil(dt/.004));
     const stepDt=dt/physicsSteps;
 
     for(let step=0;step<physicsSteps;step++){
@@ -1428,7 +1431,7 @@ function updateBall(dt,now){
             if(impact<2.4){
               // Rolling/very low bounce: keep grounders alive with light friction.
               ballState.vel.y=0;
-              ballState.vel.x*=.998;ballState.vel.z*=.998;
+              ballState.vel.x*=Math.pow(.998,stepDt/.008);ballState.vel.z*=Math.pow(.998,stepDt/.008);
             }else{
               ballState.vel.y=-ballState.vel.y*.48;
               ballState.vel.x*=.994;ballState.vel.z*=.994;
@@ -1454,6 +1457,13 @@ function updateBall(dt,now){
         }
       }
 
+      if(ballState.phase==='pitch'||ballState.phase==='through'){
+        if(detectPlayerContact(now))break;
+        if(ballState.phase==='pitch' && ballState.pos.z<=strikeZ && !ballState.pendingCall){
+          ballState.pendingCall=classifyPitch();
+          ballState.phase='through';
+        }
+      }
       if(ballState.phase==='hit'){
         collideHitWalls();
         collideHitPillars();
