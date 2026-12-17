@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.2.4</title>
+<title>KICK BASE 3D — Three.js v2.2.5</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -55,12 +55,12 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 #gameHud>div:nth-last-child(2){display:block}#gameHud{min-width:0;font-size:13px;bottom:10px}#controls{padding:10px;gap:8px;justify-content:center}button{font-size:14px;min-height:42px}button:disabled{opacity:.4}label{font-size:13px}#padRow{border:0;padding:0}#oneHandPad{height:86px}#padGuide{font-size:13px}#roleLabel{font-size:15px;font-weight:800;color:#ffd166}#newMatch{margin-left:0;font-size:11px}#timing{width:min(340px,65vw)}#throwControls{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#pitchType{flex-wrap:wrap}#scoreboard{font-size:12px}body[data-role="attack"] #controls label,body[data-role="attack"] #aimReadout,body[data-role="attack"] #speedReadout,body[data-role="attack"] #pitchType,body[data-role="attack"] #pitchBtn,body[data-role="attack"] #throwControls,body[data-role="defense"] #padRow,body[data-role="defense"] #advanceBtn,body[data-role="defense"] #timing{display:none!important}body[data-live="yes"] #controls label,body[data-live="yes"] #aimReadout,body[data-live="yes"] #speedReadout,body[data-live="yes"] #pitchType,body[data-live="yes"] #pitchBtn,body[data-live="yes"] #padRow{display:none!important}body[data-live="no"] #advanceBtn{display:none!important}
 
 #runControls{flex-basis:100%;display:flex;gap:10px}#runControls button{flex:1;min-height:56px;font-size:17px}#returnBtn{background:#87551d}#advanceBtn{background:#226c42}#throwControls{flex-basis:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#throwControls button{min-height:44px}#throwRunner,#endPlay{grid-column:span 2}body[data-role="defense"] #runControls,body[data-role="defense"] #oneHandPad,body[data-role="defense"] #timing,body[data-camera="pitcher"] #padRow,body[data-camera="pitcher"] #timing,body[data-camera="pitcher"] #runControls{display:none!important}body[data-live="yes"] #timing{display:none!important}
-</style>
+#throwRunner{grid-column:span 4}button.target{outline:2px solid #ffd166;background:#315e42}body[data-role="defense"] #roleLabel{color:#80bfff}body[data-role="attack"] #roleLabel{color:#ffd166}</style>
 </head>
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.4</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.5</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -74,7 +74,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.2.4</b>
+    <b style="color:#ffd166">VERSION 2.2.5</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -109,7 +109,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
   <span id="speedReadout" class="readout">100%</span>
   <span id="pitchType" aria-label="球種"><button data-spin="-1">左カーブ</button><button data-spin="0" class="active">ストレート</button><button data-spin="1">右カーブ</button></span>
   <button id="pitchBtn">投球</button><span id="runControls" hidden><button id="returnBtn" disabled>← 帰塁</button><button id="advanceBtn" disabled>進塁 →</button></span>
-  <span id="throwControls" hidden><button data-throw="1">1塁へ</button><button data-throw="2">2塁へ</button><button data-throw="3">3塁へ</button><button data-throw="4">本塁へ</button><button id="throwRunner">走者へ送球</button><button id="endPlay">プレー終了</button></span>
+  <span id="throwControls" hidden><button data-throw="1">1塁へ</button><button data-throw="2">2塁へ</button><button data-throw="3">3塁へ</button><button data-throw="4">本塁へ</button><button id="throwRunner">走者へ送球</button></span>
   <button id="newMatch">新規試合</button><button id="testBtn">自動検証</button><button id="diagBtn">検証ログ</button>
 
   <div id="padRow">
@@ -709,6 +709,7 @@ const basePoints=[{x:4.20,z:.65},{x:1.20,z:31.85},{x:38.65,z:43.28},{x:27.0,z:17
 let runners=[],runningPlay=null,runs=0;
 const match={inning:1,side:0,score:[0,0],lines:[[],[]],order:[0,0],over:false};
 let flashUntil=0,scoreKey='';
+let quietSince=0, heldSince=0, cpuRunAt=0;
 let cpuAt=0,cpuSwing=false,lastRole="",cpuPlan=null;
 function flash(label){const el=document.getElementById('resultFlash');el.textContent=label;el.style.color=({'HOME RUN!':'#ffd166','OUT':'#ff6464','FOUL':'#ffad55','2 BASE!':'#63dfff','STRIKE':'#ffdf65','BALL':'#75bfff'})[label]||'#8cf29a';el.classList.add('show');flashUntil=performance.now()+1500;}
 function nextBatter(){match.order[match.side]=(match.order[match.side]+1)%5;}
@@ -782,12 +783,12 @@ function walkBatter(){
   runningPlay={resolved:true,batter};kicker.visible=false;
 }
 function changeRun(delta){
-  if(match.side!==0||!runningPlay||runningPlay.resolved||!ballState.passedMinimum)return;
+  if(!runningPlay||runningPlay.resolved||!ballState.passedMinimum)return;
   const play=runningPlay;play.extra=Math.max(0,Math.min(2,play.extra+delta));
-  for(const r of runners){const original=r===play.batter?0:play.prior.find(p=>p.r===r).base;r.target=r.base===4?4:Math.min(4,original+1+play.extra);}
+  for(const r of runners){const original=r===play.batter?0:play.prior.find(p=>p.r===r).base;r.target=r.base===4?4:Math.min(4,original+(play.tagup?0:1)+play.extra);}
 }
-document.getElementById('advanceBtn').onclick=()=>changeRun(1);
-document.getElementById('returnBtn').onclick=()=>changeRun(-1);
+document.getElementById('advanceBtn').onclick=()=>{if(match.side===0)changeRun(1)};
+document.getElementById('returnBtn').onclick=()=>{if(match.side===0)changeRun(-1)};
 // Ball
 const ball=mesh(new THREE.SphereGeometry(.42,18,12),M.ball,world,true,true);
 ball.visible=false;
@@ -940,11 +941,11 @@ function updateHud(){
   document.getElementById('returnBtn').disabled=!attack||!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra<=0;
   aimSlider.disabled=speedSlider.disabled=attack||ballState.active||!!runningPlay||match.over;
   spinButtons.forEach(b=>b.disabled=aimSlider.disabled);
-  document.querySelectorAll('[data-throw]').forEach(b=>b.disabled=!possession||!!relay);
+  document.querySelectorAll('[data-throw]').forEach(b=>{b.disabled=attack||!possession||!!relay;b.classList.toggle('target',!b.disabled&&!!forcedRunner(+b.dataset.throw));});
   document.getElementById('throwRunner').disabled=!possession||!!relay||!runners.some(runnerMoving);
-  document.getElementById('endPlay').disabled=!possession||!!relay||runners.some(runnerMoving);
+  
   document.getElementById('runs').textContent=runs;
-  document.getElementById('bases').textContent=runners.map(r=>r.base===0?'走者':r.base===4?'HOME':r.base+'B').join(' / ')||'—';
+  document.getElementById('bases').textContent=runners.map(r=>(r.base===0?'走者':r.base===4?'HOME':r.base+'B')+(runnerMoving(r)?(r.target>r.base?' → '+r.target+'B':' ← '+r.target+'B'):'')).join(' / ')||'—';
   document.getElementById('pitchBtn').disabled=match.over||!!runningPlay||ballState.active;
   document.getElementById('advanceBtn').disabled=!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra>=2;
   document.getElementById('call').textContent=ballState.result;
@@ -1632,7 +1633,12 @@ function updateFielding(dt,now){
     const rig=other.model.userData.rig;
     rig.lLeg.hip.rotation.x=0;rig.rLeg.hip.rotation.x=0;
     rig.lArm.shoulder.rotation.x=-.9;rig.rArm.shoulder.rotation.x=-.9;
-    if(!ballState.groundTouched){finishHitResult('OUT',other.name+' フライ捕球',{out:true});}
+    if(!ballState.groundTouched){
+      if(!runningPlay){finishHitResult('OUT','フライ捕球',{out:true});return;}
+      const play=runningPlay;retireRunner(play.batter,'フライ捕球');play.tagup=true;play.extra=0;
+      for(const {r,base} of play.prior){if(!runners.includes(r))continue;r.base=r.target=base;r.model.position.set(basePoints[base].x,0,basePoints[base].z);}
+      holdBall(other);flash('OUT');
+    }
     else{holdBall(other);}
     return;
   }
@@ -1642,7 +1648,7 @@ function updateFielding(dt,now){
 function handPosition(f){f.model.updateMatrixWorld(true);return f.model.userData.rig.rArm.hand.getWorldPosition(new THREE.Vector3());}
 function holdBall(f,retrieve=false){
   ballState.active=false;ballState.phase='field';ballState.vel.set(0,0,0);swingActive=false;
-  possession=f;relay=null;ballState.result='LIVE';ballState.reason=f.name+' ボール保持';
+  possession=f;relay=null;heldSince=performance.now();quietSince=0;ballState.result='LIVE';ballState.reason=f.name+' ボール保持';
   count.strikes=0;count.balls=0;
 }
 function anticipateCovers(chaser,dt,now){
@@ -1706,13 +1712,13 @@ function updateRelay(dt,now){
  if(!runningPlay||ballState.phase!=='field')return;
  if(!relay&&possession)anticipateCovers(possession,dt,now);
  if(relay){const q=relay;
-  if(q.stage==='recover'){if(moveCover(q.receiver,q.p,dt,now)){possession=q.receiver;relay=null;}}
+  if(q.stage==='recover'){if(moveCover(q.receiver,q.p,dt,now)){possession=q.receiver;relay=null;heldSince=now;quietSince=0;}}
   else if(q.stage==='runner'){const prev=ballState.pos.clone();q.t+=dt;const u=Math.min(1,q.t/q.duration);ballState.pos.copy(q.start).lerp(q.end,u);if(hitRunnerOnSegment(prev,ballState.pos)||u>=1)recoverThrow();}
   else if(q.stage==='cover'){
-   if(moveCover(q.receiver,q.p,dt,now)){q.stage='flight';q.start=handPosition(q.from);q.end=handPosition(q.receiver);q.duration=Math.max(.12,q.start.distanceTo(q.end)/26);q.t=0;possession=null;ballState.reason='送球中';}
+   if(moveCover(q.receiver,q.p,dt,now)){q.stage='flight';q.start=handPosition(q.from);q.end=handPosition(q.receiver);q.duration=Math.max(.12,q.start.distanceTo(q.end)/26);q.t=0;q.miss=Math.random()<.08;if(q.miss){q.end.x+=(Math.random()-.5)*4;q.end.z+=(Math.random()-.5)*4;}possession=null;ballState.reason='送球中';}
   }else{const prev=ballState.pos.clone();q.t+=dt;const u=Math.min(1,q.t/q.duration);ballState.pos.copy(q.start).lerp(q.end,u);ballState.pos.y+=Math.sin(Math.PI*u)*1.1;
    if(hitRunnerOnSegment(prev,ballState.pos)){recoverThrow();}
-   else if(u>=1){possession=q.receiver;relay=null;checkBase(q.b,possession);}
+   else if(u>=1&&q.miss){recoverThrow();}else if(u>=1){possession=q.receiver;relay=null;heldSince=now;quietSince=0;checkBase(q.b,possession);}
   }
  }
  if(possession){ballState.pos.copy(handPosition(possession));
@@ -1726,7 +1732,7 @@ function closeFieldPlay(){
 }
 document.querySelectorAll('[data-throw]').forEach(b=>b.onclick=()=>{if(match.side===1)startRelay(+b.dataset.throw);});
 document.getElementById('throwRunner').onclick=()=>{if(match.side===1)startRunnerThrow();};
-document.getElementById('endPlay').onclick=()=>{if(match.side===1)closeFieldPlay();};
+
 
 function updateBall(dt,now){
   if(!ballState.active)return;
@@ -1896,7 +1902,7 @@ function updateOpponent(now){
  if(match.over)return;
  if(!ballState.active&&!runningPlay&&ballState.phase==='idle'){
   cpuSwing=false;
-  if(attack&&now>=cpuAt){aimSlider.value=(Math.random()*4-2).toFixed(1);speedSlider.value=85+Math.floor(Math.random()*46);selectSpin(Math.floor(Math.random()*3)-1);updateReadouts();startPitch();cpuAt=now+1800;}
+  if(attack&&now>=cpuAt){aimSlider.value=(Math.random()*11-5.5).toFixed(1);speedSlider.value=75+Math.floor(Math.random()*86);selectSpin(Math.floor(Math.random()*3)-1);updateReadouts();startPitch();cpuAt=now+1800;}
  }else if(ballState.active){cpuAt=now+1800;}
  if(!attack&&!cpuSwing&&ballState.phase==='pitch'&&ballState.pos.z<13){
   if(!cpuPlan){
@@ -1909,14 +1915,15 @@ function updateOpponent(now){
     }
     const edge=Math.min(zoneX-strikeLeft,strikeRight-zoneX);
     const croc=zoneY<.9&&Math.min(Math.abs(zoneX-(strikeLeft-.48)),Math.abs(zoneX-(strikeRight+.48)))<=.81;
-    const probability=zoneN<=2?.06:croc?.12:edge>1?.94:edge>=0?.80:edge>-.8?.25:.035;
+    let probability=zoneN<=2?.06:croc?.12:edge>1?.94:edge>=0?.80:edge>-.8?.25:.035;
+    if(count.strikes===2&&edge>-.65&&zoneN>=3)probability=Math.min(.99,probability+.14);
     cpuPlan={swing:Math.random()<probability,x:p.x+(Math.random()-.5)*1.25,trigger:3.65+Math.abs(ballState.vel.z)*(.15+Math.random()*.13),lift:Math.random()*.95};
     if(!cpuPlan.swing){cpuSwing=true;KICKER.x=zoneX<BATTER_CENTER?BATTER_CENTER+BATTER_X_RANGE:BATTER_CENTER-BATTER_X_RANGE;kicker.position.x=KICKER.x;}
   }
   if(cpuPlan.swing&&!cpuSwing){KICKER.x=Math.max(BATTER_CENTER-BATTER_X_RANGE,Math.min(BATTER_CENTER+BATTER_X_RANGE,cpuPlan.x));kicker.position.x=KICKER.x;if(ballState.pos.z<=cpuPlan.trigger){cpuSwing=true;startSwing(cpuPlan.lift,now);}}
  }
  if(attack&&ballState.phase==='field'&&possession&&!relay&&runningPlay){
-  const moving=runners.filter(runnerMoving);if(!moving.length){closeFieldPlay();cpuAt=now+1800;}else if(now>=cpuAt){const b=moving.map(runnerGoal).find(b=>forcedRunner(b));if(b)startRelay(b);else startRunnerThrow();cpuAt=now+650;}
+  const moving=runners.filter(runnerMoving);if(moving.length&&now-heldSince>=120){const choices=[1,2,3,4].filter(b=>forcedRunner(b));choices.sort((a,b)=>possession.model.position.distanceTo(new THREE.Vector3(basePoints[a].x,0,basePoints[a].z))-possession.model.position.distanceTo(new THREE.Vector3(basePoints[b].x,0,basePoints[b].z)));if(choices.length)startRelay(choices[0]);else startRunnerThrow();}
  }
 }
 // Animation loop
@@ -1927,6 +1934,8 @@ function animate(now){
   if(ballState.phase!=='hit'&&ballState.active)updatePitcherAnim(now);updateBall(dt,now);
   updateRelay(dt,now);
   if(count.outs<3)updateRunning(dt,now);
+  if(ballState.phase==='field'&&runningPlay&&possession&&!relay&&!runners.some(runnerMoving)){if(!quietSince)quietSince=now;if(now-quietSince>=2000)closeFieldPlay();}else quietSince=0;
+  if(match.side===1&&runningPlay&&!runningPlay.resolved&&ballState.passedMinimum&&now>=cpuRunAt){cpuRunAt=now+550;const moving=runners.filter(runnerMoving);if(!possession&&!relay&&ballState.phase==='hit'&&ballState.pos.z>35&&Math.random()<.35)changeRun(1);else if(possession&&moving.length&&runningPlay.extra>0&&Math.random()<.55)changeRun(-1);else if(runningPlay.tagup&&possession&&runningPlay.extra===0&&runners.some(r=>r.base===3)&&Math.random()<.18)changeRun(1);}
   updateMatch();
   updateOpponent(now);
   updatePlayCamera(dt);
