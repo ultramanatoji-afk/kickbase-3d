@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.5.6</title>
+<title>KICK BASE 3D — Three.js v1.5.8</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -51,7 +51,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.5.6</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.5.8</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -63,7 +63,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.5.6</b>
+    <b style="color:#ffd166">VERSION 1.5.8</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -106,7 +106,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">右投げ・右足キックを見た目でも明確化。スイング時は右足系の接触を優先し、芯・芯外れとも打球エネルギーとゴロの伸びを大幅強化。</div>
+  <div id="note">左右定義を根本修正。顔が+Z向きのため本人の右=-Xとして右手・右足を実配置。強打と上フリック天井到達性能は維持。</div>
 </div>
 </div>
 
@@ -559,7 +559,8 @@ function makePlayer3D(role='kicker'){
   nose.position.set(0,-.045,.297);
   outlinedBox(0,-.13,.294,.105,.016,.015,skinShade,headG);
 
-  function makeLeg(x){
+  function makeLeg(side){
+    const x=side==='RIGHT'?-.24:.24;
     const hip=new THREE.Group();
     hip.position.set(x,-.11,0);
     pelvis.add(hip);
@@ -602,9 +603,11 @@ function makePlayer3D(role='kicker'){
     return {hip,knee,shoeG,thighRoot,shin};
   }
 
-  const lLeg=makeLeg(-.24), rLeg=makeLeg(.24);
+  const lLeg=makeLeg('LEFT'), rLeg=makeLeg('RIGHT');
 
-  function makeArm(x,sign){
+  function makeArm(side){
+    const x=side==='RIGHT'?-.43:.43;
+    const sign=side==='RIGHT'?-1:1;
     const shoulder=new THREE.Group();
     shoulder.position.set(x,.76,0);
     pelvis.add(shoulder);
@@ -633,19 +636,22 @@ function makePlayer3D(role='kicker'){
     return {shoulder,elbow,hand,upperRoot};
   }
 
-  const lArm=makeArm(-.43,1), rArm=makeArm(.43,-1);
+  const lArm=makeArm('LEFT'), rArm=makeArm('RIGHT');
 
   lLeg.hip.rotation.z=-.035;
   rLeg.hip.rotation.z=.035;
 
   if(role==='kicker'){
-    // Anatomical RIGHT side is local +X because the kicker faces +Z.
-    // Left foot is planted slightly forward; right foot sits clearly behind, ready to kick.
-    lLeg.hip.rotation.x=-.10;
-    rLeg.hip.rotation.x=.18;
-    lLeg.shoeG.position.z=.20;
-    rLeg.shoeG.position.z=-.08;
-    pelvis.rotation.y=-.08;
+    // Face points local +Z, therefore anatomical RIGHT is local -X.
+    // LEFT leg is the plant leg. RIGHT leg is the only kicking leg.
+    lLeg.hip.rotation.x=-.16;
+    lLeg.knee.rotation.x=.02;
+    rLeg.hip.rotation.x=.30;
+    rLeg.knee.rotation.x=.24;
+    lLeg.shoeG.position.z=.28;
+    rLeg.shoeG.position.z=-.16;
+    rLeg.shoeG.position.x=-.035;
+    pelvis.rotation.y=.12;
   }else{
     // Pitcher faces -Z after the root rotation. Anatomical right arm remains rArm (local +X).
     lLeg.hip.rotation.x=.02;
@@ -856,17 +862,17 @@ function updateKickerAnim(now){
   r.lArm.shoulder.rotation.x*=.82;
   r.rArm.shoulder.rotation.x*=.82;
   // Left leg remains the plant leg for a clearly right-footed kick.
-  r.lLeg.hip.rotation.x=-.10;
-  r.lLeg.knee.rotation.x=.03;
+  r.lLeg.hip.rotation.x=-.16;
+  r.lLeg.knee.rotation.x=.02;
 
   if(!swingActive){
     // Right-footed ready stance: weight on the left leg, right leg ready behind.
-    r.lLeg.hip.rotation.x=-.10;
-    r.lLeg.knee.rotation.x=.03;
-    r.rLeg.hip.rotation.x=.18;
-    r.rLeg.knee.rotation.x=.20;
+    r.lLeg.hip.rotation.x=-.16;
+    r.lLeg.knee.rotation.x=.02;
+    r.rLeg.hip.rotation.x=.30;
+    r.rLeg.knee.rotation.x=.24;
     r.pelvis.rotation.x*=.82;
-    r.pelvis.rotation.y=-.08;
+    r.pelvis.rotation.y=.12;
     return;
   }
 
@@ -875,23 +881,23 @@ function updateKickerAnim(now){
 
   if(t<.22){
     const u=t/.22;
-    hip=.72*u;knee=-.82*u;
+    hip=.92*u;knee=-1.02*u;
     r.pelvis.rotation.x=-.07*u;
-    r.pelvis.rotation.y=-.16*u;
+    r.pelvis.rotation.y=.16*u;
     r.lArm.shoulder.rotation.x=-.22*u;
     r.rArm.shoulder.rotation.x=.24*u;
   }else if(t<.52){
     const u=(t-.22)/.30;
-    hip=.72-2.12*u;knee=-.82+1.22*u;
+    hip=.92-2.52*u;knee=-1.02+1.46*u;
     r.pelvis.rotation.x=-.07+.16*u;
-    r.pelvis.rotation.y=-.16+.30*u;
+    r.pelvis.rotation.y=.16-.30*u;
     r.lArm.shoulder.rotation.x=-.22+.40*u;
     r.rArm.shoulder.rotation.x=.24-.46*u;
   }else{
     const u=(t-.52)/.48;
-    hip=-1.40+1.32*u;knee=.40-.30*u;
+    hip=-1.60+1.50*u;knee=.44-.34*u;
     r.pelvis.rotation.x=.09*(1-u);
-    r.pelvis.rotation.y=.14*(1-u);
+    r.pelvis.rotation.y=-.14*(1-u);
     r.lArm.shoulder.rotation.x=.18*(1-u);
     r.rArm.shoulder.rotation.x=-.22*(1-u);
   }
@@ -914,8 +920,8 @@ function updatePitcherAnim(now){
   r.lArm.shoulder.rotation.x*=.78;
   r.rArm.shoulder.rotation.x*=.78;
   r.rArm.elbow.rotation.x*=.78;
-  r.rArm.shoulder.rotation.z+=(-.13-r.rArm.shoulder.rotation.z)*.22;
-  r.lArm.shoulder.rotation.z+=(.13-r.lArm.shoulder.rotation.z)*.22;
+  r.rArm.shoulder.rotation.z+=(.13-r.rArm.shoulder.rotation.z)*.22;
+  r.lArm.shoulder.rotation.z+=(-.13-r.lArm.shoulder.rotation.z)*.22;
   r.lLeg.hip.rotation.x*=.78;
   r.lLeg.knee.rotation.x*=.78;
 
@@ -925,13 +931,15 @@ function updatePitcherAnim(now){
   const drive=Math.max(0,Math.min(1,(p-.28)/.34));
   const follow=Math.max(0,Math.min(1,(p-.62)/.38));
 
-  // Right-handed delivery: the right arm is the only throwing arm.
-  r.rArm.shoulder.rotation.x=.78*load-2.05*drive+1.02*follow;
-  r.rArm.elbow.rotation.x=-.66*load+.92*drive-.28*follow;
-  r.rArm.shoulder.rotation.z=-.18-.16*load+.10*follow;
-  // Left arm stays tucked across the torso for a visually unambiguous right-handed motion.
-  r.lArm.shoulder.rotation.x=-.10*load+.18*drive-.08*follow;
-  r.lArm.shoulder.rotation.z=.48-.12*drive;
+  // Explicit anatomical RIGHT-handed delivery.
+  // RIGHT arm performs the entire throwing arc.
+  r.rArm.shoulder.rotation.x=1.05*load-2.45*drive+1.18*follow;
+  r.rArm.elbow.rotation.x=-.88*load+1.12*drive-.34*follow;
+  r.rArm.shoulder.rotation.z=.28+.20*load-.14*follow;
+  // LEFT arm is tucked to the chest and never becomes the throwing arm.
+  r.lArm.shoulder.rotation.x=-.04*load+.08*drive-.04*follow;
+  r.lArm.elbow.rotation.x=-.62*load-.16*drive+.18*follow;
+  r.lArm.shoulder.rotation.z=-.72+.18*drive;
   r.lLeg.hip.rotation.x=-.42*load+.28*drive+.10*follow;
   r.lLeg.knee.rotation.x=.28*load-.18*drive;
   r.pelvis.rotation.x=.06*load-.12*drive+.06*follow;
@@ -1092,32 +1100,40 @@ function detectPlayerContact(now){
     // off-center -> medium shot
     // graze -> mostly sideways / weak
     const q=centerQuality;
-    const drive=(11.0 + 24.0*q + legSpeed*.62)*partPower;
-    const grazeLoss=.34+.66*q;
+    const drive=(18.0 + 34.0*q + legSpeed*.82)*partPower;
+    const grazeLoss=.38+.62*q;
 
-    reflected.multiplyScalar(.64+.30*q);
-    reflected.addScaledVector(bodyVel,.58*c.swingWeight);
+    reflected.multiplyScalar(.70+.26*q);
+    reflected.addScaledVector(bodyVel,.72*c.swingWeight);
 
-    // A proper right-foot kick gets a substantial forward impulse.
+    // Strong forward impulse for a real right-foot kick.
     reflected.z+=drive*grazeLoss;
 
-    // Off-center contact keeps useful energy but redirects it laterally (foul/slice/pull).
-    reflected.x+=sideBias*(1-q)*(10.0+legSpeed*.42)*partPower;
+    // Off-center contact keeps speed but redirects into pull/slice/foul.
+    reflected.x+=sideBias*(1-q)*(13.0+legSpeed*.50)*partPower;
 
-    // Natural rise + optional upward flick.
-    reflected.y+=q*partPower*(4.5 + swingLift*(11.0+legSpeed*.22));
+    // Scoop/lift: a strong upward flick must be capable of reaching the 9.25-tile ceiling.
+    // Required vertical speed is roughly sqrt(2*g*h) ~= 21, so target 22-29 on solid contact.
+    const liftTarget=(6.0 + 23.0*swingLift)*q*partPower;
+    reflected.y+=liftTarget;
 
-    // Guaranteed ranges for deliberate contacts. These restore the old "clean kick travels" feel.
+    // Guaranteed forward speed by contact quality.
     if(q>.72){
-      const minForward=(c.name==='RIGHT_FOOT'?34.0:c.name==='RIGHT_SHIN'?27.0:20.0)
+      const minForward=(c.name==='RIGHT_FOOT'?42.0:c.name==='RIGHT_SHIN'?32.0:23.0)
                        + Math.min(8.0,legSpeed*.24);
       reflected.z=Math.max(reflected.z,minForward);
+      if(swingLift>.65 && c.name==='RIGHT_FOOT'){
+        reflected.y=Math.max(reflected.y,22.5+6.0*swingLift);
+      }
     }else if(q>.42){
-      const minForward=(c.name==='RIGHT_FOOT'?24.0:c.name==='RIGHT_SHIN'?19.0:14.0)
+      const minForward=(c.name==='RIGHT_FOOT'?30.0:c.name==='RIGHT_SHIN'?23.0:16.0)
                        + Math.min(5.0,legSpeed*.15);
       reflected.z=Math.max(reflected.z,minForward);
+      if(swingLift>.70 && c.name==='RIGHT_FOOT'){
+        reflected.y=Math.max(reflected.y,18.0+5.0*swingLift);
+      }
     }else if(q>.18){
-      const minForward=(c.name==='RIGHT_FOOT'?13.0:c.name==='RIGHT_SHIN'?10.0:7.0);
+      const minForward=(c.name==='RIGHT_FOOT'?17.0:c.name==='RIGHT_SHIN'?12.0:8.0);
       reflected.z=Math.max(reflected.z,minForward);
     }
   }else{
@@ -1127,7 +1143,7 @@ function detectPlayerContact(now){
 
   // Prevent numerical spikes while allowing a clean kick to travel properly.
   const speed=reflected.length();
-  if(speed>52)reflected.setLength(52);
+  if(speed>62)reflected.setLength(62);
 
   // Never let a passive body collision look like a powered shot.
   if(!deliberate && reflected.length()>13.5)reflected.setLength(13.5);
@@ -1174,7 +1190,7 @@ function padMove(e){
   const r=pad.getBoundingClientRect(),nx=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width*.42)));
   const ny=Math.max(-1,Math.min(1,(e.clientY-r.top-r.height*.62)/(r.height*.48)));
   KICKER.x=BATTER_CENTER+nx*BATTER_X_RANGE;kicker.position.x=KICKER.x;
-  padLiftVal=Math.max(0,Math.min(1,(padStartY-e.clientY)/(r.height*.65)));
+  padLiftVal=Math.max(0,Math.min(1,(padStartY-e.clientY)/(r.height*.45)));
   thumb.style.left=(50+nx*42)+'%';thumb.style.top=(62+ny*26)+'%';
   padLift.textContent=`LIFT ${Math.round(padLiftVal*100)}%`;
 }
@@ -1233,7 +1249,6 @@ function updateBall(dt,now){
     const releaseHand=new THREE.Vector3();
     pitcher.userData.rig.rArm.hand.getWorldPosition(releaseHand);
     ballState.pos.copy(releaseHand);
-    ballState.pos.z-=.10;
 
     if(p>=.56){
       ballState.phase='pitch';
