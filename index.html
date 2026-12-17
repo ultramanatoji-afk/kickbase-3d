@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.3.0</title>
+<title>KICK BASE 3D — Three.js v2.3.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -67,12 +67,25 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 #summaryInnings table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
 #summaryInnings td,#summaryInnings th{padding:8px 5px;border-bottom:1px solid #344350}
 #rematchBtn{background:#ffd166;color:#171c20;min-height:50px;width:100%;font-size:17px;font-weight:850}
+
+#controls{height:132px;flex:0 0 132px;align-content:center;overflow:auto;gap:5px;padding:6px 10px}
+#matchFooter{flex:0 0 42px;display:flex;align-items:center;justify-content:center;background:#15191d;border-top:1px solid #2c3339}
+#newMatch{width:100px;height:32px;min-height:32px;margin:0;padding:0;font-size:11px}
+#pitchWait{color:#aab3bb;font-size:13px}
+#throwControls{grid-template-columns:repeat(4,minmax(0,1fr))}
+body[data-pitching="yes"] #controls label,body[data-pitching="yes"] #aimReadout,body[data-pitching="yes"] #speedReadout,body[data-pitching="yes"] #pitchType,body[data-pitching="yes"] #pitchBtn{display:none!important}
+@media(max-width:380px){#controls{height:148px;flex-basis:148px}#controls button{font-size:12px;min-height:36px}#controls label{font-size:11px}}
+/* Batting pad fills the existing controls area without resizing the field. */
+body[data-role="attack"][data-live="no"] #controls{padding:4px;gap:0}
+#padRow{width:100%;height:100%;min-width:0;gap:0}
+#oneHandPad{height:100%;min-width:0;flex:1 1 0}
+#padGuide{inset:8px 4px auto; font-size:clamp(10px,3vw,13px);white-space:nowrap}
 </style>
 </head>
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.3.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.3.2</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -86,7 +99,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.3.0</b>
+    <b style="color:#ffd166">VERSION 2.3.2</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -122,18 +135,19 @@ input[type=range]{width:110px;accent-color:#e8a24a}
   <span id="pitchType" aria-label="球種"><button data-spin="-1">左カーブ</button><button data-spin="0" class="active">ストレート</button><button data-spin="1">右カーブ</button></span>
   <button id="pitchBtn">投球</button><span id="runControls" hidden><button id="returnBtn" disabled>← 帰塁</button><button id="advanceBtn" disabled>進塁 →</button></span>
   <span id="throwControls" hidden><button data-throw="1">1塁へ</button><button data-throw="2">2塁へ</button><button data-throw="3">3塁へ</button><button data-throw="4">本塁へ</button><button id="throwRunner">走者へ送球</button></span>
-  <button id="newMatch">新規試合</button><button id="testBtn">自動検証</button><button id="diagBtn">検証ログ</button>
+  <button id="testBtn">自動検証</button><button id="diagBtn">検証ログ</button>
 
   <div id="padRow">
     <div id="oneHandPad">
       <div id="padCenter"></div>
-      <div id="padGuide"><b>片手操作</b><br>左右で移動・離してキック・上へ弾いて浮かす</div>
+      <div id="padGuide">左右で移動・離してキック・上へフリック</div>
       <div id="padThumb"></div>
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">守備5人・自動追球・フライアウト・ゴロ捕球。自動走塁・進塁ボタン・得点。検証用：全視点で球種選択。横回転は固定。</div>
+  <div id="pitchWait" hidden>投球中…</div><div id="note">守備5人・自動追球・フライアウト・ゴロ捕球。自動走塁・進塁ボタン・得点。検証用：全視点で球種選択。横回転は固定。</div>
 </div>
+<footer id="matchFooter"><button id="newMatch">新規試合</button></footer>
 </div>
 
 <div id="matchSummary" hidden role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
@@ -811,6 +825,7 @@ function resolveRunning(kind,out=false){
   }
   const advance=kind==='HOME RUN'?4:kind==='2BH'?2:kind==='SINGLE'?1:1+play.extra;
   for(const r of runners){const original=r===play.batter?0:play.prior.find(p=>p.r===r).base;r.target=kind==='SINGLE'?Math.min(4,original+1):kind==='HOME RUN'||kind==='2BH'?Math.min(4,original+advance):r.target;}
+  if(kind==='SINGLE'){play.extra=0;for(const r of runners)delete r.mustRetouch;resetFielders();}
   play.resolved=true;
 }
 function runnerGoal(r){return r.target>r.base?r.base+1:r.target<r.base?r.base-1:r.base;}
@@ -819,7 +834,7 @@ function updateRunning(dt,now){
   if(!runningPlay)return;
   for(const r of [...runners].sort((a,b)=>b.base-a.base)){
     if(!runnerMoving(r))continue;
-    if(r.target>r.base && runnerGoal(r)<4 && runners.some(o=>o!==r&&o.base===runnerGoal(r)&&!runnerMoving(o)))continue;
+    if(!runningPlay.resolved && r.target>r.base && runnerGoal(r)<4 && runners.some(o=>o!==r&&o.base===runnerGoal(r)&&!runnerMoving(o)))continue;
     const m=r.model,goal=basePoints[runnerGoal(r)];
     const p=goal;
     const dx=p.x-m.position.x,dz=p.z-m.position.z,d=Math.hypot(dx,dz),step=8*dt;
@@ -1006,8 +1021,11 @@ function timingAssist(z){
 function updateHud(){
   const attack=match.side===0;document.body.dataset.role=attack?'attack':'defense';document.body.dataset.live=runningPlay?'yes':'no';document.getElementById('roleLabel').textContent=attack?'TEAM A · 攻撃':'TEAM A · 守備';
   renderMatch();
-  document.getElementById('throwControls').hidden=attack;
-  document.getElementById('runControls').hidden=!attack||!runningPlay;
+  const pitching=!attack&&ballState.active&&['windup','pitch','through'].includes(ballState.phase);
+  document.body.dataset.pitching=pitching?'yes':'no';
+  document.getElementById('pitchWait').hidden=!pitching;
+  document.getElementById('throwControls').hidden=attack||!runningPlay||runningPlay.resolved;
+  document.getElementById('runControls').hidden=!attack||!runningPlay||runningPlay.resolved;
   document.getElementById('returnBtn').disabled=!attack||!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra<=0;
   aimSlider.disabled=speedSlider.disabled=attack||ballState.active||!!runningPlay||match.over;
   spinButtons.forEach(b=>b.disabled=aimSlider.disabled);
@@ -1064,7 +1082,7 @@ function resetBall(){
   ballState.active=false;ballState.phase='idle';ballState.pos.set(16.01,.42,31.70);ballState.vel.set(0,0,0);
   ballState.bounces=0;ballState.hitBounces=0;ballState.maxZ=31.7;ballState.passedMinimum=false;
   ballState.lastWasHit=false;ballState.swingAttempted=false;ballState.pendingCall=null;ballState.age=0;
-  ballState.contactPart=null;ballState.contactQuality=0;ballState.hitStartAge=0;
+  ballState.contactPart=null;ballState.contactQuality=0;ballState.hitStartAge=0;ballState.stoppedSince=null;
   ballState.foulCandidate=false;ballState.foulReason='';ballState.fairLocked=false;ballState.fairThirdContact=false;cpuPlan=null;
   ballState.entered2BH=false;ballState.wallHits=0;ballState.pillarHits=0;ballState.ceilingHits=0;
   ball.visible=false;swingActive=false;contactDone=false;
@@ -1171,7 +1189,14 @@ function finishStoppedHit(reason='打球停止'){
   }else if(ballState.entered2BH){
     finishHitResult('2BH',`${reason} / 2BHゾーン到達`);
   }else if(inSecondPocket(ballState.pos)){finishHitResult('SINGLE','2塁横の空洞で停止');}
-  else{ballState.vel.set(0,0,0);}
+  else{
+    ballState.vel.set(0,0,0);
+    const p=ballState.pos;
+    // A stopped ball outside reachable court must not leave an endless live play.
+    if(p.x>33.3+.95||p.z>42.6+.95||p.x<.5-.95||p.z<7-.95){finishHitResult('SINGLE','守備範囲外で打球停止');return;}
+    if(ballState.stoppedSince==null)ballState.stoppedSince=ballState.age;
+    if(ballState.age-ballState.stoppedSince>12)finishHitResult('SINGLE','停止球の回収不能');
+  }
 }
 
 function classifyPitch(){
@@ -1570,7 +1595,7 @@ function padMove(e){
   const r=pad.getBoundingClientRect(),nx=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width*.42)));
   const ny=Math.max(-1,Math.min(1,(e.clientY-r.top-r.height*.62)/(r.height*.48)));
   KICKER.x=BATTER_CENTER-nx*BATTER_X_RANGE;kicker.position.x=KICKER.x;
-  padLiftVal=Math.max(padLiftVal,Math.min(1,Math.max(0,padStartY-e.clientY-3)/Math.max(12,r.height*.12)));
+  padLiftVal=Math.max(padLiftVal,Math.min(1,Math.max(0,padStartY-e.clientY-3)/12));
   thumb.style.left=(50+nx*42)+'%';thumb.style.top=(62+ny*26)+'%';
   padLift.textContent=`LIFT ${Math.round(padLiftVal*100)}%`;
 }
@@ -1626,7 +1651,7 @@ function collideHitWalls(){
 
 function inSecondPocket(p){
   // Right-hand recess, beyond the diagonal wall and in front of the rear low wall.
-  return p.x>34.56+.42 && p.x<46.44+.42 && p.z>31.62+.42 && p.z<bottomLowFront+.42;
+  return p.x>=34.56-.42 && p.x<=46.44+.42 && p.z>=31.44-.42 && p.z<=bottomLowFront+.42;
 }
 function foulOutside(p){
   if(p.z>=31.62 && p.x>=leftWallX-.42 && p.x<=46.44+.42 && p.z<=grassZ1+.42)return false;
