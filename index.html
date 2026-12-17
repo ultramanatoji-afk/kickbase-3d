@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.2.5</title>
+<title>KICK BASE 3D — Three.js v2.2.6</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -19,8 +19,8 @@ header{height:52px;flex:0 0 auto;padding:0 12px;display:flex;align-items:center;
 #timing{left:50%;top:8px;transform:translateX(-50%);width:min(360px,48vw);min-width:205px}
 #timingLabel{text-align:center;font-size:12px;font-weight:850;margin-bottom:4px}
 #track{height:12px;border:1px solid #515a61;background:#30363b;border-radius:7px;position:relative}
-#zone{position:absolute;top:0;bottom:0;background:#4eaf63aa;border-radius:6px}
-#perfect{position:absolute;top:1px;bottom:1px;background:#8cf29aaa;border-radius:5px}
+#zone{position:absolute;top:0;bottom:0;background:#44b56b;border-radius:6px}
+#perfect{position:absolute;top:1px;bottom:1px;background:#ffe38a;border-radius:5px}
 #marker{position:absolute;top:50%;width:15px;height:15px;border-radius:50%;background:#ffd166;border:2px solid #fff7da;transform:translate(-50%,-50%);left:0}
 #diagLog{position:absolute;right:8px;bottom:8px;z-index:10;max-width:60%;white-space:pre-wrap;font-size:11px;background:#101317ed;color:#fff;padding:8px;border:1px solid #777;border-radius:8px;pointer-events:none}
 #timingHint{text-align:center;color:#aeb8bf;margin-top:4px}
@@ -55,12 +55,24 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 #gameHud>div:nth-last-child(2){display:block}#gameHud{min-width:0;font-size:13px;bottom:10px}#controls{padding:10px;gap:8px;justify-content:center}button{font-size:14px;min-height:42px}button:disabled{opacity:.4}label{font-size:13px}#padRow{border:0;padding:0}#oneHandPad{height:86px}#padGuide{font-size:13px}#roleLabel{font-size:15px;font-weight:800;color:#ffd166}#newMatch{margin-left:0;font-size:11px}#timing{width:min(340px,65vw)}#throwControls{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#pitchType{flex-wrap:wrap}#scoreboard{font-size:12px}body[data-role="attack"] #controls label,body[data-role="attack"] #aimReadout,body[data-role="attack"] #speedReadout,body[data-role="attack"] #pitchType,body[data-role="attack"] #pitchBtn,body[data-role="attack"] #throwControls,body[data-role="defense"] #padRow,body[data-role="defense"] #advanceBtn,body[data-role="defense"] #timing{display:none!important}body[data-live="yes"] #controls label,body[data-live="yes"] #aimReadout,body[data-live="yes"] #speedReadout,body[data-live="yes"] #pitchType,body[data-live="yes"] #pitchBtn,body[data-live="yes"] #padRow{display:none!important}body[data-live="no"] #advanceBtn{display:none!important}
 
 #runControls{flex-basis:100%;display:flex;gap:10px}#runControls button{flex:1;min-height:56px;font-size:17px}#returnBtn{background:#87551d}#advanceBtn{background:#226c42}#throwControls{flex-basis:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#throwControls button{min-height:44px}#throwRunner,#endPlay{grid-column:span 2}body[data-role="defense"] #runControls,body[data-role="defense"] #oneHandPad,body[data-role="defense"] #timing,body[data-camera="pitcher"] #padRow,body[data-camera="pitcher"] #timing,body[data-camera="pitcher"] #runControls{display:none!important}body[data-live="yes"] #timing{display:none!important}
-#throwRunner{grid-column:span 4}button.target{outline:2px solid #ffd166;background:#315e42}body[data-role="defense"] #roleLabel{color:#80bfff}body[data-role="attack"] #roleLabel{color:#ffd166}</style>
+#throwRunner{grid-column:span 4}button.target{outline:2px solid #ffd166;background:#315e42}body[data-role="defense"] #roleLabel{color:#80bfff}body[data-role="attack"] #roleLabel{color:#ffd166}
+#matchSummary{position:fixed;inset:0;z-index:30;background:#101820e8;display:grid;place-items:center;padding:18px;overflow:auto;overscroll-behavior:contain}
+#matchSummary .summaryCard{width:min(100%,480px);max-height:100%;overflow:auto;background:#18232d;border:1px solid #435260;border-radius:22px;padding:24px 18px;text-align:center;box-shadow:0 14px 48px #0007}
+#summaryTitle{font-size:clamp(48px,15vw,94px);font-weight:950;font-style:italic;line-height:1;margin:8px 0;color:#ffd166}
+#matchSummary[data-result="lose"] #summaryTitle{color:#ff7878}
+#summaryScore{display:flex;align-items:center;justify-content:center;gap:20px;margin:20px 0;font-size:44px;font-weight:850;font-variant-numeric:tabular-nums}
+#summaryScore small{font-size:12px;color:#b9c8d4;display:block;letter-spacing:.09em;margin-top:4px}
+#summaryScore .dash{font-size:26px;color:#84929e}
+#summaryInnings{overflow-x:auto;margin:12px 0 22px}
+#summaryInnings table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+#summaryInnings td,#summaryInnings th{padding:8px 5px;border-bottom:1px solid #344350}
+#rematchBtn{background:#ffd166;color:#171c20;min-height:50px;width:100%;font-size:17px;font-weight:850}
+</style>
 </head>
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.5</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.6</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -74,7 +86,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.2.5</b>
+    <b style="color:#ffd166">VERSION 2.2.6</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -124,6 +136,15 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 </div>
 </div>
 
+<div id="matchSummary" hidden role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+  <section class="summaryCard">
+    <div class="sub">GAME SET</div>
+    <h1 id="summaryTitle">WIN</h1>
+    <div id="summaryScore"><div><span id="summaryA">0</span><small>YOU · A</small></div><span class="dash">–</span><div><span id="summaryB">0</span><small>CPU · B</small></div></div>
+    <div id="summaryInnings"><table id="summaryTable"></table></div>
+    <button id="rematchBtn">REMATCH</button>
+  </section>
+</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
@@ -708,26 +729,61 @@ function resetFielders(){
 const basePoints=[{x:4.20,z:.65},{x:1.20,z:31.85},{x:38.65,z:43.28},{x:27.0,z:17.69},{x:4.20,z:.65}];
 let runners=[],runningPlay=null,runs=0;
 const match={inning:1,side:0,score:[0,0],lines:[[],[]],order:[0,0],over:false};
-let flashUntil=0,scoreKey='';
+let flashUntil=0,scoreKey='',nextPitchAt=0,halfEnding=false;
 let quietSince=0, heldSince=0, cpuRunAt=0;
 let cpuAt=0,cpuSwing=false,lastRole="",cpuPlan=null;
-function flash(label){const el=document.getElementById('resultFlash');el.textContent=label;el.style.color=({'HOME RUN!':'#ffd166','OUT':'#ff6464','FOUL':'#ffad55','2 BASE!':'#63dfff','STRIKE':'#ffdf65','BALL':'#75bfff'})[label]||'#8cf29a';el.classList.add('show');flashUntil=performance.now()+1500;}
+const RESULT_DELAY={'STRIKE':1500,'BALL':1500,'FOUL':2000,'OUT':3000,'SAFE':3000,'HIT!':3000,'2 BASE!':3000,'HOME RUN!':4000,'WALK':3000,'CHANGE':5000};
+function waitingForPitch(now=performance.now()){return now<nextPitchAt;}
+function flash(label,completed=false){
+ const el=document.getElementById('resultFlash');
+ el.textContent=label;el.style.color=({'HOME RUN!':'#ffd166','OUT':'#ff6464','FOUL':'#ffad55','2 BASE!':'#63dfff','STRIKE':'#ffdf65','BALL':'#75bfff'})[label]||'#8cf29a';
+ el.classList.add('show');
+ const now=performance.now(),duration=completed?(RESULT_DELAY[label]||3000):1500;
+ flashUntil=now+duration;
+ if(completed)nextPitchAt=Math.max(nextPitchAt,flashUntil);
+}
 function nextBatter(){match.order[match.side]=(match.order[match.side]+1)%5;}
 function addRun(){runs++;match.score[match.side]++;match.lines[match.side][match.inning-1]=(match.lines[match.side][match.inning-1]||0)+1;}
 function clearRunners(){for(const r of [...runners])removeRunner(r);runningPlay=null;kicker.visible=true;}
-function gameSet(){match.over=true;clearRunners();resetBall();ballState.result='GAME SET';ballState.reason=(match.score[0]>match.score[1]?'TEAM A':'TEAM B')+' WIN';flash('GAME SET');}
-function updateMatch(){
+function scoreTableHTML(highlight=false){
+ const n=Math.max(7,match.inning);let h='<tr><th>TEAM</th>';for(let i=1;i<=n;i++)h+='<th>'+i+'</th>';h+='<th>R</th></tr>';
+ for(let t=0;t<2;t++){h+='<tr'+(highlight&&t===match.side&&!match.over?' class="current"':'')+'><th>'+['A','B'][t]+'</th>';for(let i=0;i<n;i++)h+='<td>'+(match.lines[t][i]??'–')+'</td>';h+='<th>'+match.score[t]+'</th></tr>';}return h;
+}
+function gameSet(){
  if(match.over)return;
- if(match.inning>=7&&match.side===1&&match.score[1]>match.score[0]&&!runningPlay&&!ballState.active){gameSet();return;}
- if(count.outs<3)return;
- if(runningPlay&&!runningPlay.resolved)nextBatter();
- clearRunners();resetBall();count.outs=count.strikes=count.balls=0;
- if(match.inning>=7&&((match.side===0&&match.score[1]>match.score[0])||(match.side===1&&match.score[0]!==match.score[1]))){gameSet();return;}
- if(match.side===1)match.inning++;match.side=1-match.side;match.lines[match.side][match.inning-1]=0;
- ballState.result='CHANGE';ballState.reason='攻守交代';flash('CHANGE');
+ match.over=true;halfEnding=false;clearRunners();resetBall();
+ ballState.result='GAME SET';ballState.reason=(match.score[0]>match.score[1]?'TEAM A':'TEAM B')+' WIN';
+ const win=match.score[0]>match.score[1],el=document.getElementById('matchSummary');
+ el.dataset.result=win?'win':'lose';document.getElementById('summaryTitle').textContent=win?'WIN':'LOSE';
+ document.getElementById('summaryA').textContent=match.score[0];document.getElementById('summaryB').textContent=match.score[1];document.getElementById('summaryTable').innerHTML=scoreTableHTML();
+ document.getElementById('resultFlash').classList.remove('show');flashUntil=0;
+ document.getElementById('app').inert=true;el.hidden=false;document.getElementById('rematchBtn').focus();
+}
+function updateMatch(now=performance.now()){
+ if(match.over)return;
+ if(count.outs<3){
+  if(match.inning>=7&&match.side===1&&match.score[1]>match.score[0]&&!runningPlay&&!ballState.active&&!waitingForPitch(now))gameSet();
+  return;
+ }
+ // End a live third out immediately, but keep OUT visible before the next half.
+ if(!halfEnding){
+  if(runningPlay&&!runningPlay.resolved){nextBatter();flash('OUT',true);}
+  clearRunners();resetBall();halfEnding=true;
+  ballState.result='OUT';
+ }
+ if(waitingForPitch(now))return;
+ halfEnding=false;
+ count.outs=count.strikes=count.balls=0;
+ if(match.inning>=7){
+  if(match.side===0&&match.score[1]>match.score[0]){match.lines[1][match.inning-1]='X';gameSet();return;}
+  if(match.side===1&&match.score[0]!==match.score[1]){gameSet();return;}
+ }
+ if(match.side===1)match.inning++;
+ match.side=1-match.side;match.lines[match.side][match.inning-1]=0;
+ ballState.result='CHANGE';ballState.reason='攻守交代';flash('CHANGE',true);
 }
 function renderMatch(){
- const key=JSON.stringify(match);if(key!==scoreKey){scoreKey=key;const n=Math.max(7,match.inning);let h='<tr><th>TEAM</th>';for(let i=1;i<=n;i++)h+='<th>'+i+'</th>';h+='<th>R</th></tr>';for(let t=0;t<2;t++){h+='<tr'+(t===match.side?' class="current"':'')+'><th>'+['A','B'][t]+'</th>';for(let i=0;i<n;i++)h+='<td>'+(match.lines[t][i]??'–')+'</td>';h+='<th>'+match.score[t]+'</th></tr>';}document.getElementById('scoreTable').innerHTML=h;document.getElementById('matchInfo').textContent=match.over?ballState.reason:match.inning+'回'+(match.side?'裏':'表')+' / TEAM '+['A','B'][match.side]+' / '+(match.order[match.side]+1)+'番';}
+ const key=JSON.stringify(match);if(key!==scoreKey){scoreKey=key;document.getElementById('scoreTable').innerHTML=scoreTableHTML(true);document.getElementById('matchInfo').textContent=match.over?ballState.reason:match.inning+'回'+(match.side?'裏':'表')+' / TEAM '+['A','B'][match.side]+' / '+(match.order[match.side]+1)+'番';}
  if(performance.now()>flashUntil)document.getElementById('resultFlash').classList.remove('show');
 }
 match.lines[0][0]=0;
@@ -773,6 +829,7 @@ function updateRunning(dt,now){
   if(runningPlay.resolved&&runners.every(r=>!runnerMoving(r))){
     for(const r of [...runners])if(r.base===4){addRun();removeRunner(r);}
     runningPlay=null;kicker.visible=true;
+    nextPitchAt=Math.max(nextPitchAt,now+1500);
   }
 }
 function walkBatter(){
@@ -931,8 +988,14 @@ aimSlider.oninput=updateReadouts;speedSlider.oninput=updateReadouts;updateReadou
 
 function timingPct(z){return Math.max(0,Math.min(1,(14-z)/(14-3.2)))*100;}
 // Empirical contact reference from v1.7.6 device tests, at 100% pitch speed.
-const GOOD_CONTACT_Z_MIN=5.04,GOOD_CONTACT_Z_MAX=5.47;
-function inGoodContactBand(z){return z>=GOOD_CONTACT_Z_MIN&&z<=GOOD_CONTACT_Z_MAX;}
+const GOOD_TIMING_MIN=75,GOOD_TIMING_MAX=87,PERFECT_TIMING_MIN=79,PERFECT_TIMING_MAX=83,INPUT_GRACE=1.5;
+function inGoodContactBand(z){const pct=timingPct(z);return pct>=GOOD_TIMING_MIN-INPUT_GRACE&&pct<=GOOD_TIMING_MAX+INPUT_GRACE;}
+function timingAssist(z){
+ const pct=timingPct(z);
+ if(pct<GOOD_TIMING_MIN-INPUT_GRACE||pct>GOOD_TIMING_MAX+INPUT_GRACE)return 0;
+ // Taper the forgiving contact region outside the existing PERFECT core.
+ return Math.max(0,Math.min(1,(pct-GOOD_TIMING_MIN+INPUT_GRACE)/3,(GOOD_TIMING_MAX+INPUT_GRACE-pct)/3));
+}
 function updateHud(){
   const attack=match.side===0;document.body.dataset.role=attack?'attack':'defense';document.body.dataset.live=runningPlay?'yes':'no';document.getElementById('roleLabel').textContent=attack?'TEAM A · 攻撃':'TEAM A · 守備';
   renderMatch();
@@ -946,7 +1009,9 @@ function updateHud(){
   
   document.getElementById('runs').textContent=runs;
   document.getElementById('bases').textContent=runners.map(r=>(r.base===0?'走者':r.base===4?'HOME':r.base+'B')+(runnerMoving(r)?(r.target>r.base?' → '+r.target+'B':' ← '+r.target+'B'):'')).join(' / ')||'—';
-  document.getElementById('pitchBtn').disabled=match.over||!!runningPlay||ballState.active;
+  const pause=waitingForPitch(),pitchBtn=document.getElementById('pitchBtn');
+  pitchBtn.disabled=match.over||!!runningPlay||ballState.active||halfEnding||pause;
+  pitchBtn.textContent=pause&&!runningPlay&&!ballState.active?'投球まで '+Math.max(1,Math.ceil((nextPitchAt-performance.now())/1000))+'秒':'投球';
   document.getElementById('advanceBtn').disabled=!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra>=2;
   document.getElementById('call').textContent=ballState.result;
   document.getElementById('reason').textContent=ballState.reason;
@@ -957,10 +1022,10 @@ function updateHud(){
   document.getElementById('maxZReadout').textContent=ballState.lastWasHit?ballState.maxZ.toFixed(1):'—';
 
   const pct=timingPct;
-  document.getElementById('zone').style.left=pct(10.5)+'%';
-  document.getElementById('zone').style.width=(pct(3.0)-pct(10.5))+'%';
-  document.getElementById('perfect').style.left=pct(GOOD_CONTACT_Z_MAX)+'%';
-  document.getElementById('perfect').style.width=(pct(GOOD_CONTACT_Z_MIN)-pct(GOOD_CONTACT_Z_MAX))+'%';
+  document.getElementById('zone').style.left=GOOD_TIMING_MIN+'%';
+  document.getElementById('zone').style.width=(GOOD_TIMING_MAX-GOOD_TIMING_MIN)+'%';
+  document.getElementById('perfect').style.left=PERFECT_TIMING_MIN+'%';
+  document.getElementById('perfect').style.width=(PERFECT_TIMING_MAX-PERFECT_TIMING_MIN)+'%';
 
   const label=document.getElementById('timingLabel'),hint=document.getElementById('timingHint'),marker=document.getElementById('marker');
   if(ballState.phase==='windup'){
@@ -976,7 +1041,7 @@ function updateHud(){
     hint.textContent=timingFrozen?'黄：実際の接触位置 / 明緑：良好な接触の目安':'打球を追跡中';
   }else{
     marker.style.left=(timingFrozen?frozenTimingPct:0)+'%';
-    label.textContent=timingFrozen?'RESULT':'投球待ち';
+    label.textContent=pause&&!runningPlay?'次の投球まで '+Math.max(1,Math.ceil((nextPitchAt-performance.now())/1000))+'秒':timingFrozen?'RESULT':'投球待ち';
     hint.textContent=timingFrozen?(diag.contact?'黄：接触位置 / 明緑：良好な接触の目安':'空振り等：操作位置'):'PITCH → パッドを離してスイング';
   }
 
@@ -998,8 +1063,9 @@ function resetBall(){
   ball.visible=false;swingActive=false;contactDone=false;
 }
 function startPitch(){
-  if(match.over||runningPlay||ballState.active)return;
+  if(match.over||runningPlay||ballState.active||halfEnding||waitingForPitch())return;
   autoTarget=null;
+  document.getElementById('resultFlash').classList.remove('show');
   diag={mode:'手動',speed:+speedSlider.value};
   resetBall();
   ballState.pitchSpin=selectedSpin;ballState.spinContactTime=0;
@@ -1012,7 +1078,7 @@ function startPitch(){
 document.getElementById('pitchBtn').onclick=()=>{if(match.side===1)startPitch();};
 document.getElementById('diagBtn').onclick=()=>{const el=document.getElementById('diagLog');el.hidden=!el.hidden;renderDiag();};
 document.getElementById('testBtn').onclick=()=>{
- if(match.over||ballState.active||runningPlay)return;
+ if(match.over||ballState.active||runningPlay||halfEnding||waitingForPitch())return;
  aimSlider.value=0;selectSpin(0);updateReadouts();
  KICKER.x=BATTER_CENTER;kicker.position.x=KICKER.x;
  startPitch();autoTarget=testTargets[autoIndex++%testTargets.length];
@@ -1020,13 +1086,13 @@ document.getElementById('testBtn').onclick=()=>{
 };
 
 function finalizeCall(kind,reason){
-  ballState.result=kind;ballState.reason=reason;flash(kind);
+  ballState.result=kind;ballState.reason=reason;flash(kind,true);
   if(kind==='STRIKE'){
     count.strikes++;
-    if(count.strikes>=3){count.strikes=0;count.balls=0;count.outs++;nextBatter();ballState.result='OUT';flash('OUT');ballState.reason='三振アウト'}
+    if(count.strikes>=3){count.strikes=0;count.balls=0;count.outs++;nextBatter();ballState.result='OUT';flash('OUT',true);ballState.reason='三振アウト'}
   }else if(kind==='BALL'){
     count.balls++;
-    if(count.balls>=4){count.strikes=0;count.balls=0;ballState.reason='フォアボール';flash('WALK');nextBatter();walkBatter()}
+    if(count.balls>=4){count.strikes=0;count.balls=0;ballState.reason='フォアボール';ballState.result='WALK';flash('WALK',true);nextBatter();walkBatter()}
   }
 }
 function registerFoul(reason){
@@ -1035,7 +1101,7 @@ function registerFoul(reason){
   resetFielders();
   // Foul counts as a strike, but never creates strike three by itself.
   if(count.strikes<2)count.strikes++;
-  ballState.result='FOUL';flash('FOUL');
+  ballState.result='FOUL';flash('FOUL',true);
   ballState.reason=reason;
   ballState.active=false;
   ballState.phase='idle';
@@ -1048,7 +1114,7 @@ function finishHitResult(kind,reason,{out=false,hideBall=false}={}){
   if(!ballState.active||ballState.phase!=='hit')return;
   if(out && !ballState.entered2BH && !ballState.fairLocked && foulOutside(ballState.pos)){registerFoul('ファールライン外側');return;}
   resolveRunning(kind,out);
-  nextBatter();flash(({'HOME RUN':'HOME RUN!','2BH':'2 BASE!','IN PLAY':'HIT!'})[kind]||kind);
+  nextBatter();flash(({'HOME RUN':'HOME RUN!','2BH':'2 BASE!','IN PLAY':'HIT!'})[kind]||kind,true);
   ballState.result=kind;
   ballState.reason=reason;
   ballState.active=false;
@@ -1119,7 +1185,7 @@ function classifyPitch(){
 }
 
 function startSwing(lift=0,inputNow=performance.now()){
-  if(!ballState.active||!(ballState.phase==='pitch'||ballState.phase==='through'))return;
+  if(match.over||ballState.swingAttempted||!ballState.active||!(ballState.phase==='pitch'||ballState.phase==='through'))return;
   ballState.swingAttempted=true;
   swingLift=Math.max(0,Math.min(1,lift));
 
@@ -1130,7 +1196,9 @@ function startSwing(lift=0,inputNow=performance.now()){
   frozenTimingPct=inputTimingPct;
   timingFrozen=true;
 
-  swingStart=inputNow-60;swingActive=true;contactDone=false;
+  // Human input in the expanded GOOD band enters the forward swing a little sooner.
+  // Animation and contact still share the actual ball position/clock.
+  swingStart=inputNow-(match.side===0&&inGoodContactBand(ballState.pos.z)?215:60);swingActive=true;contactDone=false;
   updateHud();
 }
 
@@ -1276,9 +1344,17 @@ function detectPlayerContact(now){
   const torsoTop=pelvis.clone().add(new THREE.Vector3(0,.88,0));
 
   const candidates=[];
+  const assist=match.side===0&&swingActive?timingAssist(p.z):0;
+  // Slight longitudinal forgiveness only for the deliberate right-foot/shin kick.
+  // No extra lateral reach or height: the kicker must still line up with the ball.
+  const effectiveDistance=(name,point)=>{
+    const dx=p.x-point.x,dy=p.y-point.y,dz=p.z-point.z;
+    const stretch=1+(name==='RIGHT_FOOT'?.56:name==='RIGHT_SHIN'?.40:0)*assist;
+    return Math.hypot(dx,dy,dz/stretch);
+  };
   const sphere=(name,center,bodyR,restitution,swingWeight=0)=>{
     const limit=bodyR+ballR;
-    const dist=p.distanceTo(center);
+    const dist=effectiveDistance(name,center);
     if(dist<=limit){
       candidates.push({
         name,point:center.clone(),dist,limit,restitution,swingWeight,
@@ -1287,7 +1363,7 @@ function detectPlayerContact(now){
     }
   };
   const capsule=(name,a,b,bodyR,restitution,swingWeight=0)=>{
-    const point=closestOnSeg(p,a,b),limit=bodyR+ballR,dist=p.distanceTo(point);
+    const point=closestOnSeg(p,a,b),limit=bodyR+ballR,dist=effectiveDistance(name,point);
     if(dist<=limit){
       candidates.push({
         name,point,dist,limit,restitution,swingWeight,
@@ -1366,6 +1442,13 @@ function detectPlayerContact(now){
     sideBias=clamp(relX*.95+normal.x*.55,-1.25,1.25);
   }else{
     sideBias=clamp(normal.x*1.15,-1.1,1.1);
+  }
+
+  if(deliberate&&assist>0&&(c.name==='RIGHT_FOOT'||c.name==='RIGHT_SHIN')){
+    // An aligned, slightly early/late kick still has useful forward power.
+    const alignment=clamp(1-Math.abs(p.x-c.point.x)/.8*.65-Math.abs(p.y-c.point.y)/.8*.45,0,1);
+    const sweet=clamp(1-Math.abs(timingPct(p.z)-81)/6,0,1);
+    centerQuality=Math.max(centerQuality,(.48+.15*assist+.13*sweet)*alignment);
   }
 
   if(deliberate){
@@ -1447,7 +1530,7 @@ function detectPlayerContact(now){
 
   // Actual contact overrides the input-time marker.
   frozenTimingPct=timingPct(p.z);
-  diag.contact={t:now,z:p.z,pct:frozenTimingPct,part:c.name,dist:c.dist,limit:c.limit};
+  diag.contact={t:now,z:p.z,pct:frozenTimingPct,part:c.name,dist:p.distanceTo(c.point),limit:c.limit,effectiveDist:c.dist};
   timingFrozen=true;
   ballState.vel.copy(reflected);
   ballState.phase='hit';
@@ -1475,7 +1558,7 @@ function detectPlayerContact(now){
 const pad=document.getElementById('oneHandPad'),thumb=document.getElementById('padThumb'),padLift=document.getElementById('padLift');
 let padPointer=null,padStartY=0,padLiftVal=0;
 function padMove(e){
-  if(match.side!==0)return;
+  if(match.side!==0||match.over||halfEnding)return;
   if(runningPlay)return;
   if(padPointer!==e.pointerId)return;
   const r=pad.getBoundingClientRect(),nx=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width*.42)));
@@ -1486,7 +1569,7 @@ function padMove(e){
   padLift.textContent=`LIFT ${Math.round(padLiftVal*100)}%`;
 }
 pad.addEventListener('pointerdown',e=>{
-  if(match.side!==0||runningPlay||match.over)return;
+  if(match.side!==0||runningPlay||match.over||halfEnding)return;
   padPointer=e.pointerId;padStartY=e.clientY;padLiftVal=0;pad.classList.add('active');pad.setPointerCapture(e.pointerId);padMove(e);
 });
 pad.addEventListener('pointermove',padMove);
@@ -1728,7 +1811,9 @@ function updateRelay(dt,now){
 }
 function closeFieldPlay(){
  if(!runningPlay||!possession||relay||runners.some(runnerMoving))return;
- const batterSafe=!runningPlay.retired.has(runningPlay.batter);nextBatter();count.strikes=count.balls=0;runningPlay.resolved=true;possession=null;ballState.phase='idle';ballState.result=batterSafe?'HIT':'OUT';flash(batterSafe?'HIT!':'OUT');ballState.reason+=' / プレー終了';
+ // A safe batter does not erase an out on a pre-existing runner.
+ const anyOut=runningPlay.retired.size>0;
+ nextBatter();count.strikes=count.balls=0;runningPlay.resolved=true;possession=null;ballState.phase='idle';ballState.result=anyOut?'OUT':'HIT';flash(anyOut?'OUT':'HIT!',true);ballState.reason+=' / プレー終了';
 }
 document.querySelectorAll('[data-throw]').forEach(b=>b.onclick=()=>{if(match.side===1)startRelay(+b.dataset.throw);});
 document.getElementById('throwRunner').onclick=()=>{if(match.side===1)startRunnerThrow();};
@@ -1899,10 +1984,10 @@ new ResizeObserver(resize).observe(stage);resize();
 function updateOpponent(now){
  const attack=match.side===0,role=attack?'kicker':'pitcher';
  if(lastRole!==role){lastRole=role;cpuAt=now+1800;cpuSwing=false;previousPlayView=null;switchPlayCamera(role);}
- if(match.over)return;
+ if(match.over||halfEnding)return;
  if(!ballState.active&&!runningPlay&&ballState.phase==='idle'){
   cpuSwing=false;
-  if(attack&&now>=cpuAt){aimSlider.value=(Math.random()*11-5.5).toFixed(1);speedSlider.value=75+Math.floor(Math.random()*86);selectSpin(Math.floor(Math.random()*3)-1);updateReadouts();startPitch();cpuAt=now+1800;}
+  if(attack&&now>=cpuAt&&!waitingForPitch(now)){aimSlider.value=(Math.random()*11-5.5).toFixed(1);speedSlider.value=75+Math.floor(Math.random()*86);selectSpin(Math.floor(Math.random()*3)-1);updateReadouts();startPitch();cpuAt=now+1800;}
  }else if(ballState.active){cpuAt=now+1800;}
  if(!attack&&!cpuSwing&&ballState.phase==='pitch'&&ballState.pos.z<13){
   if(!cpuPlan){
@@ -1930,13 +2015,14 @@ function updateOpponent(now){
 let last=performance.now();
 function animate(now){
   const dt=Math.min(.032,(now-last)/1000);last=now;
+  if(match.over){requestAnimationFrame(animate);return;}
   if(!(ballState.active&&(ballState.phase==='pitch'||ballState.phase==='through'))){updateKickerAnim(now);sampleKickerMotion(now);}
   if(ballState.phase!=='hit'&&ballState.active)updatePitcherAnim(now);updateBall(dt,now);
   updateRelay(dt,now);
   if(count.outs<3)updateRunning(dt,now);
   if(ballState.phase==='field'&&runningPlay&&possession&&!relay&&!runners.some(runnerMoving)){if(!quietSince)quietSince=now;if(now-quietSince>=2000)closeFieldPlay();}else quietSince=0;
   if(match.side===1&&runningPlay&&!runningPlay.resolved&&ballState.passedMinimum&&now>=cpuRunAt){cpuRunAt=now+550;const moving=runners.filter(runnerMoving);if(!possession&&!relay&&ballState.phase==='hit'&&ballState.pos.z>35&&Math.random()<.35)changeRun(1);else if(possession&&moving.length&&runningPlay.extra>0&&Math.random()<.55)changeRun(-1);else if(runningPlay.tagup&&possession&&runningPlay.extra===0&&runners.some(r=>r.base===3)&&Math.random()<.18)changeRun(1);}
-  updateMatch();
+  updateMatch(now);
   updateOpponent(now);
   updatePlayCamera(dt);
   ball.visible=ballState.active||ballState.phase==='field';
@@ -1945,7 +2031,18 @@ function animate(now){
   renderer.render(scene,camera);
   requestAnimationFrame(animate);
 }
-document.getElementById('newMatch').onclick=()=>{if(!match.over&&!confirm('試合をリセットしますか？'))return;clearRunners();resetBall();Object.assign(match,{inning:1,side:0,score:[0,0],lines:[[0],[]],order:[0,0],over:false});runs=0;count.outs=count.strikes=count.balls=0;ballState.result='READY';ballState.reason='投球待ち';flashUntil=0;};
+function resetMatch(){
+ clearRunners();resetBall();
+ Object.assign(match,{inning:1,side:0,score:[0,0],lines:[[0],[]],order:[0,0],over:false});
+ runs=0;count.outs=count.strikes=count.balls=0;ballState.result='READY';ballState.reason='投球待ち';
+ flashUntil=0;nextPitchAt=0;halfEnding=false;quietSince=0;heldSince=0;cpuRunAt=0;cpuAt=performance.now()+1800;cpuSwing=false;lastRole='';previousPlayView=null;
+ timingFrozen=false;frozenTimingPct=0;inputTimingPct=null;autoTarget=null;diag={mode:'手動'};
+ KICKER.x=BATTER_CENTER;kicker.position.x=KICKER.x;padPointer=null;pad.classList.remove('active');thumb.style.left='50%';thumb.style.top='62%';
+ document.getElementById('resultFlash').classList.remove('show');document.getElementById('matchSummary').hidden=true;document.getElementById('app').inert=false;
+ switchPlayCamera('kicker');updateHud();
+}
+document.getElementById('newMatch').onclick=()=>{if(!match.over&&!confirm('試合をリセットしますか？'))return;resetMatch();};
+document.getElementById('rematchBtn').onclick=resetMatch;
 requestAnimationFrame(animate);
 </script>
 </body>
