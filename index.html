@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.2.9</title>
+<title>KICK BASE 3D — Three.js v2.3.0</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -72,7 +72,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.9</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.3.0</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -86,7 +86,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.2.9</b>
+    <b style="color:#ffd166">VERSION 2.3.0</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -1490,15 +1490,15 @@ function detectPlayerContact(now){
       const minForward=(c.name==='RIGHT_FOOT'?42.0:c.name==='RIGHT_SHIN'?32.0:23.0)
                        + Math.min(8.0,legSpeed*.24);
       reflected.z=Math.max(reflected.z,minForward);
-      if(swingLift>.22 && c.name==='RIGHT_FOOT'){
-        reflected.y=Math.max(reflected.y,19+23*swingLift);
+      if(swingLift>.10 && c.name==='RIGHT_FOOT'){
+        reflected.y=Math.max(reflected.y,22+22*swingLift);
       }
     }else if(q>.42){
       const minForward=(c.name==='RIGHT_FOOT'?30.0:c.name==='RIGHT_SHIN'?23.0:16.0)
                        + Math.min(5.0,legSpeed*.15);
       reflected.z=Math.max(reflected.z,minForward);
-      if(swingLift>.32 && (c.name==='RIGHT_FOOT'||c.name==='RIGHT_SHIN')){
-        reflected.y=Math.max(reflected.y,18+19*swingLift);
+      if(swingLift>.15 && (c.name==='RIGHT_FOOT'||c.name==='RIGHT_SHIN')){
+        reflected.y=Math.max(reflected.y,21+21*swingLift);
       }
     }else if(q>.18){
       const minForward=(c.name==='RIGHT_FOOT'?17.0:c.name==='RIGHT_SHIN'?12.0:8.0);
@@ -1569,8 +1569,8 @@ function padMove(e){
   if(padPointer!==e.pointerId)return;
   const r=pad.getBoundingClientRect(),nx=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width*.42)));
   const ny=Math.max(-1,Math.min(1,(e.clientY-r.top-r.height*.62)/(r.height*.48)));
-  KICKER.x=BATTER_CENTER+nx*BATTER_X_RANGE;kicker.position.x=KICKER.x;
-  padLiftVal=Math.max(0,Math.min(1,(padStartY-e.clientY)/(r.height*.30)));
+  KICKER.x=BATTER_CENTER-nx*BATTER_X_RANGE;kicker.position.x=KICKER.x;
+  padLiftVal=Math.max(padLiftVal,Math.min(1,Math.max(0,padStartY-e.clientY-3)/Math.max(12,r.height*.12)));
   thumb.style.left=(50+nx*42)+'%';thumb.style.top=(62+ny*26)+'%';
   padLift.textContent=`LIFT ${Math.round(padLiftVal*100)}%`;
 }
@@ -1581,7 +1581,7 @@ pad.addEventListener('pointerdown',e=>{
 pad.addEventListener('pointermove',padMove);
 function padEnd(e){
   if(padPointer!==e.pointerId)return;
-  if(match.side===0&&e.type!=="pointercancel")startSwing(padLiftVal);padPointer=null;pad.classList.remove('active');thumb.style.left='50%';thumb.style.top='62%';
+  if(match.side===0&&e.type!=="pointercancel"){padMove(e);startSwing(padLiftVal);}padPointer=null;pad.classList.remove('active');thumb.style.left='50%';thumb.style.top='62%';
 }
 pad.addEventListener('pointerup',padEnd);pad.addEventListener('pointercancel',padEnd);
 
