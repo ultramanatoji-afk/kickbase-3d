@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.7.6</title>
+<title>KICK BASE 3D — Three.js v1.7.8</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -22,7 +22,6 @@ header{height:52px;flex:0 0 auto;padding:0 12px;display:flex;align-items:center;
 #zone{position:absolute;top:0;bottom:0;background:#4eaf63aa;border-radius:6px}
 #perfect{position:absolute;top:1px;bottom:1px;background:#8cf29aaa;border-radius:5px}
 #marker{position:absolute;top:50%;width:15px;height:15px;border-radius:50%;background:#ffd166;border:2px solid #fff7da;transform:translate(-50%,-50%);left:0}
-#inputMarker{position:absolute;top:50%;width:3px;height:20px;background:#70c9ff;transform:translate(-50%,-50%);display:none;z-index:2}
 #diagLog{position:absolute;right:8px;bottom:8px;z-index:10;max-width:60%;white-space:pre-wrap;font-size:11px;background:#101317ed;color:#fff;padding:8px;border:1px solid #777;border-radius:8px;pointer-events:none}
 #timingHint{text-align:center;color:#aeb8bf;margin-top:4px}
 #gameHud{left:8px;bottom:8px;min-width:190px}
@@ -53,7 +52,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.6</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.8</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -65,7 +64,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.7.6</b>
+    <b style="color:#ffd166">VERSION 1.7.8</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -75,7 +74,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 
   <div id="timing" class="panel">
     <div id="timingLabel">投球待ち</div>
-    <div id="track"><div id="zone"></div><div id="perfect"></div><div id="marker"></div><div id="inputMarker"></div></div>
+    <div id="track"><div id="zone"></div><div id="perfect"></div><div id="marker"></div></div>
     <div id="timingHint">投球後、パッドを離すとスイング</div>
   </div>
 
@@ -109,7 +108,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">打球判定仕様は維持。タイミングゲージはスイング入力位置で停止し、次のPITCHまで結果と一緒に確認できる。</div>
+  <div id="note">打球判定仕様は維持。黄色い丸は実際の接触位置で停止し、次のPITCHまで保持。</div>
 </div>
 </div>
 
@@ -796,6 +795,9 @@ function updateReadouts(){
 aimSlider.oninput=updateReadouts;speedSlider.oninput=updateReadouts;updateReadouts();
 
 function timingPct(z){return Math.max(0,Math.min(1,(14-z)/(14-3.2)))*100;}
+// Empirical contact reference from v1.7.6 device tests, at 100% pitch speed.
+const GOOD_CONTACT_Z_MIN=5.04,GOOD_CONTACT_Z_MAX=5.47;
+function inGoodContactBand(z){return z>=GOOD_CONTACT_Z_MIN&&z<=GOOD_CONTACT_Z_MAX;}
 function updateHud(){
   document.getElementById('call').textContent=ballState.result;
   document.getElementById('reason').textContent=ballState.reason;
@@ -808,8 +810,8 @@ function updateHud(){
   const pct=timingPct;
   document.getElementById('zone').style.left=pct(10.5)+'%';
   document.getElementById('zone').style.width=(pct(3.0)-pct(10.5))+'%';
-  document.getElementById('perfect').style.left=pct(7.7)+'%';
-  document.getElementById('perfect').style.width=(pct(5.6)-pct(7.7))+'%';
+  document.getElementById('perfect').style.left=pct(GOOD_CONTACT_Z_MAX)+'%';
+  document.getElementById('perfect').style.width=(pct(GOOD_CONTACT_Z_MIN)-pct(GOOD_CONTACT_Z_MAX))+'%';
 
   const label=document.getElementById('timingLabel'),hint=document.getElementById('timingHint'),marker=document.getElementById('marker');
   if(ballState.phase==='windup'){
@@ -818,20 +820,17 @@ function updateHud(){
     marker.style.left=pct(ballState.pos.z)+'%';
     const ready=ballState.pos.z>=3&&ballState.pos.z<=10.5&&ballState.pos.y<=3.2;
     label.textContent=timingFrozen?'SWING':(ready?'KICK OK':'ボール接近中');
-    hint.textContent=timingFrozen?'接触タイミングを追跡中':(ready?'離して右足スイング／体に触れるだけでも反射':'左右位置を合わせる');
+    hint.textContent=timingFrozen?'接触タイミングを追跡中':(ready?'緑は接触の目安・手前でスイング':'左右位置を合わせる');
   }else if(ballState.phase==='hit'){
     marker.style.left=(timingFrozen?frozenTimingPct:100)+'%';
     label.textContent='KICKED';
-    hint.textContent=timingFrozen?'実際の接触位置を固定表示':'打球を追跡中';
+    hint.textContent=timingFrozen?'黄：実際の接触位置 / 明緑：良好な接触の目安':'打球を追跡中';
   }else{
     marker.style.left=(timingFrozen?frozenTimingPct:0)+'%';
     label.textContent=timingFrozen?'RESULT':'投球待ち';
-    hint.textContent=timingFrozen?'タイミング固定中 / 次のPITCHでリセット':'PITCH → パッドを離してスイング';
+    hint.textContent=timingFrozen?(diag.contact?'黄：接触位置 / 明緑：良好な接触の目安':'空振り等：操作位置'):'PITCH → パッドを離してスイング';
   }
 
-  const inputMarker=document.getElementById('inputMarker');
-  inputMarker.style.display=inputTimingPct===null?'none':'block';
-  if(inputTimingPct!==null){inputMarker.style.left=inputTimingPct+'%';hint.textContent='青：操作時点 / 黄：'+(ballState.lastWasHit?'接触時点':ballState.active?'ボール位置':'操作時点（空振り）');}
   const cp=camera.position,t=orbit.target;
   document.getElementById('camReadout').textContent=
     `CAM ${cp.x.toFixed(2)},${cp.y.toFixed(2)},${cp.z.toFixed(2)} → ${t.x.toFixed(2)},${t.y.toFixed(2)},${t.z.toFixed(2)} / FOV ${camera.fov}`;
