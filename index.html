@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.5.0</title>
+<title>KICK BASE 3D — Three.js v1.5.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -51,7 +51,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.5.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.5.2</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -63,7 +63,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.5.0</b>
+    <b style="color:#ffd166">VERSION 1.5.2</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -106,7 +106,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">フィールド・投球・打球ロジックは維持。人物キャラクターのみ完全新規のThree.js 3Dモデルへ刷新。</div>
+  <div id="note">全身接触物理を実装。芯・芯外れ・かすり・体当たり・バント的弱打・後方ファールを接触位置と脚速度から決定。</div>
 </div>
 </div>
 
@@ -637,8 +637,17 @@ function makePlayer3D(role='kicker'){
 
   lLeg.hip.rotation.z=-.035;
   rLeg.hip.rotation.z=.035;
-  lLeg.hip.rotation.x=.02;
-  rLeg.hip.rotation.x=-.04;
+
+  if(role==='kicker'){
+    // Right-footed stance: left leg is the plant leg, right leg is the kicking leg.
+    lLeg.hip.rotation.x=-.08;
+    rLeg.hip.rotation.x=.10;
+    lLeg.shoeG.position.z=.16;
+    rLeg.shoeG.position.z=.02;
+  }else{
+    lLeg.hip.rotation.x=.02;
+    rLeg.hip.rotation.x=-.04;
+  }
 
   root.userData.role=role;
   root.userData.rig={pelvis,lLeg,rLeg,lArm,rArm,headG,torso,shorts};
@@ -658,12 +667,20 @@ ball.visible=false;
 const ballState={
   active:false,phase:'idle',pos:new THREE.Vector3(16.01,.42,31.70),vel:new THREE.Vector3(),
   bounces:0,hitBounces:0,maxZ:31.7,passedMinimum:false,lastWasHit:false,
-  result:'READY',reason:'投球待ち',pendingCall:null,age:0
+  result:'READY',reason:'投球待ち',pendingCall:null,age:0,
+  contactPart:null,contactQuality:0,hitStartAge:0,foulCandidate:false,foulReason:''
 };
 const count={strikes:0,balls:0,outs:0};
 const GRAV=24;
 const MIN_HIT_Z=17.7;
 let windupStart=0,swingStart=0,swingLift=0,swingActive=false,contactDone=false;
+const kickerMotion={
+  lastTime:0,
+  rightFoot:new THREE.Vector3(),
+  rightFootVel:new THREE.Vector3(),
+  rightKnee:new THREE.Vector3(),
+  rightKneeVel:new THREE.Vector3()
+};
 
 // --- Camera presets + free orbit ---
 const presets={
@@ -757,7 +774,7 @@ function updateHud(){
     marker.style.left=pct(ballState.pos.z)+'%';
     const ready=ballState.pos.z>=3&&ballState.pos.z<=10.5&&ballState.pos.y<=3.2;
     label.textContent=ready?'KICK OK':'ボール接近中';
-    hint.textContent=ready?'パッドを離してスイング／脚に触れれば打球':'左右位置を合わせる';
+    hint.textContent=ready?'離して右足スイング／体に触れるだけでも反射':'左右位置を合わせる';
   }else if(ballState.phase==='hit'){
     marker.style.left='100%';label.textContent='KICKED';hint.textContent='打球を追跡中';
   }else{
@@ -775,6 +792,8 @@ function resetBall(){
   ballState.active=false;ballState.phase='idle';ballState.pos.set(16.01,.42,31.70);ballState.vel.set(0,0,0);
   ballState.bounces=0;ballState.hitBounces=0;ballState.maxZ=31.7;ballState.passedMinimum=false;
   ballState.lastWasHit=false;ballState.pendingCall=null;ballState.age=0;
+  ballState.contactPart=null;ballState.contactQuality=0;ballState.hitStartAge=0;
+  ballState.foulCandidate=false;ballState.foulReason='';
   ball.visible=false;swingActive=false;contactDone=false;
 }
 function startPitch(){
@@ -795,6 +814,18 @@ function finalizeCall(kind,reason){
     if(count.balls>=4){count.strikes=0;count.balls=0;ballState.reason='フォアボール'}
   }
 }
+function registerFoul(reason){
+  // Foul counts as a strike, but never creates strike three by itself.
+  if(count.strikes<2)count.strikes++;
+  ballState.result='FOUL';
+  ballState.reason=reason;
+  ballState.active=false;
+  ballState.phase='idle';
+  ballState.pendingCall=null;
+  ball.visible=false;
+  swingActive=false;
+}
+
 function classifyPitch(){
   // Crocs are explicitly BALL.
   const crocs=[
@@ -811,7 +842,7 @@ function classifyPitch(){
 }
 
 function startSwing(lift=0){
-  if(!ballState.active||ballState.phase!=='pitch')return;
+  if(!ballState.active||!(ballState.phase==='pitch'||ballState.phase==='through'))return;
   swingLift=Math.max(0,Math.min(1,lift));
   swingStart=performance.now()-85;swingActive=true;contactDone=false;
 }
@@ -821,12 +852,16 @@ function updateKickerAnim(now){
 
   r.lArm.shoulder.rotation.x*=.82;
   r.rArm.shoulder.rotation.x*=.82;
-  r.lLeg.hip.rotation.x*=.82;
-  r.lLeg.knee.rotation.x*=.82;
+  // Left leg remains the plant leg for a clearly right-footed kick.
+  r.lLeg.hip.rotation.x=-.08;
+  r.lLeg.knee.rotation.x=.04;
 
   if(!swingActive){
-    r.rLeg.hip.rotation.x=-.06;
-    r.rLeg.knee.rotation.x=.10;
+    // Right-footed ready stance: weight on the left leg, right leg ready behind.
+    r.lLeg.hip.rotation.x=-.08;
+    r.lLeg.knee.rotation.x=.04;
+    r.rLeg.hip.rotation.x=.10;
+    r.rLeg.knee.rotation.x=.14;
     r.pelvis.rotation.x*=.82;
     r.pelvis.rotation.y*=.82;
     return;
@@ -839,14 +874,14 @@ function updateKickerAnim(now){
     const u=t/.24;
     hip=.55*u;knee=-.72*u;
     r.pelvis.rotation.x=-.07*u;
-    r.pelvis.rotation.y=-.10*u;
+    r.pelvis.rotation.y=-.16*u;
     r.lArm.shoulder.rotation.x=-.22*u;
     r.rArm.shoulder.rotation.x=.24*u;
   }else if(t<.58){
     const u=(t-.24)/.34;
     hip=.55-1.72*u;knee=-.72+1.02*u;
     r.pelvis.rotation.x=-.07+.16*u;
-    r.pelvis.rotation.y=-.10+.24*u;
+    r.pelvis.rotation.y=-.16+.30*u;
     r.lArm.shoulder.rotation.x=-.22+.40*u;
     r.rArm.shoulder.rotation.x=.24-.46*u;
   }else{
@@ -894,51 +929,200 @@ function updatePitcherAnim(now){
   r.pelvis.rotation.y=-.06*load+.12*drive-.06*follow;
 }
 
-function detectKickContact(){
-  if(!swingActive||contactDone||ballState.phase!=='pitch')return false;
+function sampleKickerMotion(now){
   kicker.updateMatrixWorld(true);
-  const rig=kicker.userData.rig;
-  const foot=new THREE.Vector3(),knee=new THREE.Vector3(),hip=new THREE.Vector3();
-  rig.rLeg.shoeG.getWorldPosition(foot);
-  rig.rLeg.knee.getWorldPosition(knee);
-  rig.rLeg.hip.getWorldPosition(hip);
+  const r=kicker.userData.rig;
+  const foot=new THREE.Vector3(),knee=new THREE.Vector3();
+  r.rLeg.shoeG.getWorldPosition(foot);
+  r.rLeg.knee.getWorldPosition(knee);
+
+  if(kickerMotion.lastTime>0){
+    const dt=Math.max(.001,Math.min(.05,(now-kickerMotion.lastTime)/1000));
+    kickerMotion.rightFootVel.copy(foot).sub(kickerMotion.rightFoot).divideScalar(dt);
+    kickerMotion.rightKneeVel.copy(knee).sub(kickerMotion.rightKnee).divideScalar(dt);
+
+    // Prevent a drag/teleport of the whole batter from becoming an absurd kick impulse.
+    if(kickerMotion.rightFootVel.length()>35)kickerMotion.rightFootVel.setLength(35);
+    if(kickerMotion.rightKneeVel.length()>25)kickerMotion.rightKneeVel.setLength(25);
+  }
+  kickerMotion.rightFoot.copy(foot);
+  kickerMotion.rightKnee.copy(knee);
+  kickerMotion.lastTime=now;
+}
+
+function detectPlayerContact(now){
+  if(contactDone||!ballState.active||!(ballState.phase==='pitch'||ballState.phase==='through'))return false;
+
+  kicker.updateMatrixWorld(true);
+  const r=kicker.userData.rig;
   const p=ballState.pos;
+  const ballR=.42;
 
-  const pointSegDist=(pt,a,b)=>{
-    const ab=b.clone().sub(a),ap=pt.clone().sub(a);
-    const tt=Math.max(0,Math.min(1,ap.dot(ab)/(ab.lengthSq()||1)));
-    return pt.distanceTo(a.clone().add(ab.multiplyScalar(tt)));
+  const wp=o=>{
+    const q=new THREE.Vector3();
+    o.getWorldPosition(q);
+    return q;
   };
-  let type=null,quality=0;
-  const df=p.distanceTo(foot);
-  // Forgiving contact: if the visible ball overlaps the visible foot/leg, count it.
-  if(df<=1.05){type='FOOT';quality=Math.max(0,1-df/1.05)}
-  else{
-    const ds=pointSegDist(p,knee,foot);
-    if(ds<=.78){type='SHIN';quality=Math.max(0,1-ds/.78)}
-    else{
-      const dl=pointSegDist(p,hip,knee);
-      if(dl<=.68){type='LEG';quality=Math.max(0,1-dl/.68)}
+  const closestOnSeg=(pt,a,b)=>{
+    const ab=b.clone().sub(a),ap=pt.clone().sub(a);
+    const t=Math.max(0,Math.min(1,ap.dot(ab)/(ab.lengthSq()||1)));
+    return a.clone().add(ab.multiplyScalar(t));
+  };
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+  const pelvis=wp(r.pelvis), head=wp(r.headG);
+  const lHip=wp(r.lLeg.hip), lKnee=wp(r.lLeg.knee), lFoot=wp(r.lLeg.shoeG);
+  const rHip=wp(r.rLeg.hip), rKnee=wp(r.rLeg.knee), rFoot=wp(r.rLeg.shoeG);
+  const lShoulder=wp(r.lArm.shoulder), lElbow=wp(r.lArm.elbow), lHand=wp(r.lArm.hand);
+  const rShoulder=wp(r.rArm.shoulder), rElbow=wp(r.rArm.elbow), rHand=wp(r.rArm.hand);
+
+  const torsoBottom=pelvis.clone().add(new THREE.Vector3(0,.12,0));
+  const torsoTop=pelvis.clone().add(new THREE.Vector3(0,.88,0));
+
+  const candidates=[];
+  const sphere=(name,center,bodyR,restitution,swingWeight=0)=>{
+    const limit=bodyR+ballR;
+    const dist=p.distanceTo(center);
+    if(dist<=limit){
+      candidates.push({
+        name,point:center.clone(),dist,limit,restitution,swingWeight,
+        ratio:dist/limit
+      });
     }
-  }
-  if(!type){
-    // Final visual-contact fallback: during a live swing, a ball passing through the visible
-    // kicking lane should not ghost through the leg due to small rig/overlay discrepancies.
-    const laneDx=Math.abs(p.x-KICKER.x);
-    const laneDz=Math.abs(p.z-KICKER.z);
-    if(laneDx<=.95 && laneDz<=2.10 && p.y<=1.65){
-      type='FOOT';quality=.35;
-    }else{
-      return false;
+  };
+  const capsule=(name,a,b,bodyR,restitution,swingWeight=0)=>{
+    const point=closestOnSeg(p,a,b),limit=bodyR+ballR,dist=p.distanceTo(point);
+    if(dist<=limit){
+      candidates.push({
+        name,point,dist,limit,restitution,swingWeight,
+        ratio:dist/limit
+      });
     }
+  };
+
+  // Feet / legs. Right leg gets swing energy; left leg remains the plant leg.
+  sphere('RIGHT_FOOT',rFoot,.31,.56,1.00);
+  capsule('RIGHT_SHIN',rKnee,rFoot,.12,.48,.72);
+  capsule('RIGHT_THIGH',rHip,rKnee,.14,.42,.42);
+  sphere('LEFT_FOOT',lFoot,.30,.48,0);
+  capsule('LEFT_SHIN',lKnee,lFoot,.12,.40,0);
+  capsule('LEFT_THIGH',lHip,lKnee,.14,.38,0);
+
+  // Body / arms / head: always physical even when the user never swings.
+  capsule('TORSO',torsoBottom,torsoTop,.39,.38,0);
+  sphere('PELVIS',pelvis,.34,.40,0);
+  capsule('RIGHT_UPPER_ARM',rShoulder,rElbow,.105,.34,0);
+  capsule('RIGHT_FOREARM',rElbow,rHand,.09,.32,0);
+  capsule('LEFT_UPPER_ARM',lShoulder,lElbow,.105,.34,0);
+  capsule('LEFT_FOREARM',lElbow,lHand,.09,.32,0);
+  sphere('RIGHT_HAND',rHand,.10,.34,0);
+  sphere('LEFT_HAND',lHand,.10,.34,0);
+  sphere('HEAD',head,.32,.43,0);
+
+  if(!candidates.length)return false;
+
+  // Deepest/most central overlap wins when several body volumes overlap.
+  candidates.sort((A,B)=>A.ratio-B.ratio);
+  const c=candidates[0];
+
+  let normal=p.clone().sub(c.point);
+  if(normal.lengthSq()<1e-6)normal.set(0,0,1);
+  normal.normalize();
+
+  const incoming=ballState.vel.clone();
+  const vn=incoming.dot(normal);
+
+  // If overlap is detected while already separating, don't generate a second fake hit.
+  if(vn>=0 && !swingActive)return false;
+
+  // Physical reflection from the contacted body surface.
+  const reflected=incoming.clone().sub(normal.clone().multiplyScalar((1+c.restitution)*vn));
+
+  // Swing contribution comes from the actual visible right-foot / knee motion.
+  let bodyVel=new THREE.Vector3();
+  if(c.name==='RIGHT_FOOT')bodyVel.copy(kickerMotion.rightFootVel);
+  else if(c.name==='RIGHT_SHIN')bodyVel.copy(kickerMotion.rightFootVel).multiplyScalar(.68)
+                                  .addScaledVector(kickerMotion.rightKneeVel,.20);
+  else if(c.name==='RIGHT_THIGH')bodyVel.copy(kickerMotion.rightKneeVel).multiplyScalar(.45);
+
+  const deliberate=swingActive && c.swingWeight>0;
+
+  // "Sweet spot" is continuous, not binary. For the shoe use local X/Y offset,
+  // so toe/heel/edge grazes naturally lose forward energy and gain sideways deflection.
+  let centerQuality=clamp(1-c.ratio,0,1);
+  let sideBias=normal.x;
+
+  if(c.name==='RIGHT_FOOT'){
+    const local=kicker.worldToLocal(p.clone());
+    // Relative to batter center: x offset mainly controls pull/slice direction.
+    const relX=clamp((p.x-rFoot.x)/.55,-1,1);
+    const relY=clamp((p.y-rFoot.y)/.42,-1,1);
+    centerQuality=clamp(1-Math.hypot(relX*.86,relY*.65),0,1);
+    sideBias=clamp(relX*.95+normal.x*.55,-1.25,1.25);
+  }else{
+    sideBias=clamp(normal.x*1.15,-1.1,1.1);
   }
 
-  contactDone=true;swingActive=true;
-  const base=type==='FOOT'?27:type==='SHIN'?22:18;
-  const horiz=base+quality*8;
-  const dx=Math.max(-.48,Math.min(.48,(p.x-KICKER.x)*.12));
-  ballState.vel.set(dx*horiz,8+(type==='FOOT'?19:type==='SHIN'?13:8)*(.55+.45*swingLift),Math.max(10,horiz*Math.sqrt(1-dx*dx)));
-  ballState.phase='hit';ballState.lastWasHit=true;ballState.hitBounces=0;ballState.maxZ=p.z;ballState.result='KICKED';ballState.reason=`${type}接触`;
+  if(deliberate){
+    const transfer=.58*c.swingWeight;
+    reflected.addScaledVector(bodyVel,transfer);
+
+    // A centered moving right foot drives the ball forward; a graze does not get this bonus.
+    const forwardFoot=Math.max(0,bodyVel.z);
+    reflected.z+=centerQuality*(3.0+forwardFoot*.62)*c.swingWeight;
+    reflected.x+=sideBias*(1-centerQuality)*(5.0+forwardFoot*.32);
+
+    // Up-flick only adds lift when there was actual right-leg contact.
+    reflected.y+=swingLift*centerQuality*(3.0+5.5*c.swingWeight);
+  }else{
+    // Passive body contact / "dead bat" style touch: kill some energy.
+    reflected.multiplyScalar(.72);
+  }
+
+  // A very centered deliberate kick should reliably travel forward.
+  if(deliberate && centerQuality>.68){
+    const minForward=10.5+Math.max(0,bodyVel.z)*.48;
+    reflected.z=Math.max(reflected.z,minForward);
+  }
+
+  // Prevent numerical spikes while keeping strong kicks possible.
+  const speed=reflected.length();
+  if(speed>38)reflected.setLength(38);
+
+  // Never let a passive body collision look like a powered shot.
+  if(!deliberate && reflected.length()>13.5)reflected.setLength(13.5);
+
+  // Contact labels.
+  const graze=centerQuality<.28;
+  const offCenter=centerQuality>=.28&&centerQuality<.62;
+  const lowSpeed=reflected.length()<12.0;
+  const backward=reflected.z<.8;
+
+  let contactText=c.name.replaceAll('_',' ');
+  let result='KICKED';
+  if(backward)result='FOUL';
+  else if(lowSpeed)result='BUNT';
+  else if(!deliberate)result='BODY CONTACT';
+
+  let qualityText=graze?'かすり':offCenter?'芯外れ':'芯';
+  if(!deliberate)qualityText='体に接触';
+
+  ballState.vel.copy(reflected);
+  ballState.phase='hit';
+  ballState.pendingCall=null; // physical contact overrides a pending strike/ball call.
+  ballState.lastWasHit=true;
+  ballState.hitBounces=0;
+  ballState.maxZ=p.z;
+  ballState.passedMinimum=p.z>=MIN_HIT_Z;
+  ballState.contactPart=c.name;
+  ballState.contactQuality=centerQuality;
+  ballState.hitStartAge=ballState.age;
+  ballState.foulCandidate=backward;
+  ballState.foulReason=`${contactText} ${qualityText}`;
+  ballState.result=result;
+  ballState.reason=`${contactText} ${qualityText} / speed ${reflected.length().toFixed(1)}`;
+  contactDone=true;
+
   return true;
 }
 
@@ -1046,14 +1230,16 @@ function updateBall(dt,now){
     }
 
     if(ballState.phase==='pitch'){
-      detectKickContact();
+      detectPlayerContact(now);
       if(ballState.phase==='pitch' && ballState.pos.z<=strikeZ && !ballState.pendingCall){
         const [kind,reason]=classifyPitch();
         ballState.pendingCall=[kind,reason];
         ballState.phase='through';
       }
     }else if(ballState.phase==='through'){
-      if(ballState.pos.z<=-1.5){
+      // Late swing or passive body contact can still happen after the ball crossed the strike line.
+      detectPlayerContact(now);
+      if(ballState.phase==='through' && ballState.pos.z<=-1.5){
         const [kind,reason]=ballState.pendingCall||['BALL','判定不能'];
         finalizeCall(kind,reason);
         ballState.active=false;ball.visible=false;ballState.phase='idle';
@@ -1062,7 +1248,15 @@ function updateBall(dt,now){
       collideHitWalls();
       ballState.maxZ=Math.max(ballState.maxZ,ballState.pos.z);
       if(ballState.pos.z>=MIN_HIT_Z)ballState.passedMinimum=true;
-      if(ballState.vel.length()<.55 && ballState.pos.y<=.44){
+
+      // Backward/glancing contact is a foul, not a minimum-distance out.
+      // Give the deflection a short moment to be visible before freezing the play.
+      const sinceHit=ballState.age-ballState.hitStartAge;
+      if(!ballState.passedMinimum &&
+         (ballState.foulCandidate || ballState.pos.z<KICKER.z-.85) &&
+         sinceHit>.38){
+        registerFoul(`ファール / ${ballState.foulReason||'かすり当たり'}`);
+      }else if(ballState.vel.length()<.55 && ballState.pos.y<=.44){
         if(!ballState.passedMinimum){
           count.outs++;ballState.result='OUT';ballState.reason='最低ライン未通過';
         }else{
@@ -1070,7 +1264,12 @@ function updateBall(dt,now){
         }
         ballState.active=false;
       }
-      if(ballState.age>8){ballState.active=false;ballState.result='IN PLAY';ballState.reason='打球追跡終了'}
+      if(ballState.active && ballState.age>8){
+        ballState.active=false;
+        ballState.result=ballState.passedMinimum?'IN PLAY':'OUT';
+        ballState.reason=ballState.passedMinimum?'打球追跡終了':'最低ライン未通過';
+        if(!ballState.passedMinimum)count.outs++;
+      }
     }
   }
   ball.position.copy(ballState.pos);
@@ -1089,7 +1288,7 @@ new ResizeObserver(resize).observe(stage);resize();
 let last=performance.now();
 function animate(now){
   const dt=Math.min(.032,(now-last)/1000);last=now;
-  updateKickerAnim(now);updatePitcherAnim(now);updateBall(dt,now);
+  updateKickerAnim(now);updatePitcherAnim(now);sampleKickerMotion(now);updateBall(dt,now);
   ball.visible=ballState.active;
   updateHud();
   renderer.render(scene,camera);
