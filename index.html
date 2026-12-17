@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.2.8</title>
+<title>KICK BASE 3D — Three.js v2.2.9</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -72,7 +72,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.8</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.9</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -86,7 +86,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.2.8</b>
+    <b style="color:#ffd166">VERSION 2.2.9</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -376,6 +376,8 @@ for(let z=HR_ZONE_Z+1.0;z<grassZ1-1.0;z+=2.35){
     plantCluster(x+(k-1.5)*.15,z+((k%2)-.5)*.16,.90+k*.035,true);
   }
 }
+
+const HR_BEYOND_Z=Math.max(...hrPlantBoxes.map(b=>b.max.z));
 
 // ---- SIDE PLANT AREA ----
 const sideGarden=[
@@ -1147,8 +1149,8 @@ function updateHitZones(){
   if(!inResultLane()){if(ballState.entered2BH){finishHitResult('2BH','低い壁を越えた打球');return true;}return false;}
 
   // HR is the planted rear part of the existing grass area.
-  if(!ballState.groundTouched && hrPlantBoxes.some(b=>b.distanceToPoint(ballState.pos)<=.42)){
-    finishHitResult('HOME RUN','ノーバウンドで植物に接触');
+  if(!ballState.groundTouched && (hrPlantBoxes.some(b=>b.distanceToPoint(ballState.pos)<=.42)||ballState.pos.z>=HR_BEYOND_Z)){
+    finishHitResult('HOME RUN','ノーバウンドで植栽に接触または通過');
     return true;
   }
 
@@ -1480,7 +1482,7 @@ function detectPlayerContact(now){
 
     // Scoop/lift: a strong upward flick must be capable of reaching the 9.25-tile ceiling.
     // Required vertical speed is roughly sqrt(2*g*h) ~= 21, so target 22-29 on solid contact.
-    const liftTarget=(6.0 + 31.0*swingLift)*q*partPower;
+    const liftTarget=(9.0 + 39.0*swingLift)*q*partPower;
     reflected.y+=liftTarget;
 
     // Guaranteed forward speed by contact quality.
@@ -1488,15 +1490,15 @@ function detectPlayerContact(now){
       const minForward=(c.name==='RIGHT_FOOT'?42.0:c.name==='RIGHT_SHIN'?32.0:23.0)
                        + Math.min(8.0,legSpeed*.24);
       reflected.z=Math.max(reflected.z,minForward);
-      if(swingLift>.65 && c.name==='RIGHT_FOOT'){
-        reflected.y=Math.max(reflected.y,22.5+14.0*swingLift);
+      if(swingLift>.22 && c.name==='RIGHT_FOOT'){
+        reflected.y=Math.max(reflected.y,19+23*swingLift);
       }
     }else if(q>.42){
       const minForward=(c.name==='RIGHT_FOOT'?30.0:c.name==='RIGHT_SHIN'?23.0:16.0)
                        + Math.min(5.0,legSpeed*.15);
       reflected.z=Math.max(reflected.z,minForward);
-      if(swingLift>.70 && c.name==='RIGHT_FOOT'){
-        reflected.y=Math.max(reflected.y,18.0+12.0*swingLift);
+      if(swingLift>.32 && (c.name==='RIGHT_FOOT'||c.name==='RIGHT_SHIN')){
+        reflected.y=Math.max(reflected.y,18+19*swingLift);
       }
     }else if(q>.18){
       const minForward=(c.name==='RIGHT_FOOT'?17.0:c.name==='RIGHT_SHIN'?12.0:8.0);
@@ -1510,7 +1512,7 @@ function detectPlayerContact(now){
   // Prevent numerical spikes while allowing a clean kick to travel properly.
   if(match.side!==0 && deliberate){reflected.multiplyScalar(.88+Math.random()*.24);reflected.x+=(Math.random()-.5)*5;}
   const speed=reflected.length();
-  if(speed>62){const horizontal=Math.hypot(reflected.x,reflected.z);if(horizontal>62){reflected.x*=62/horizontal;reflected.z*=62/horizontal;}reflected.y=Math.min(reflected.y,38);}
+  if(speed>62){const horizontal=Math.hypot(reflected.x,reflected.z);if(horizontal>62){reflected.x*=62/horizontal;reflected.z*=62/horizontal;}reflected.y=Math.min(reflected.y,44);}
 
   // Never let a passive body collision look like a powered shot.
   if(!deliberate && reflected.length()>13.5)reflected.setLength(13.5);
@@ -1568,7 +1570,7 @@ function padMove(e){
   const r=pad.getBoundingClientRect(),nx=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width*.42)));
   const ny=Math.max(-1,Math.min(1,(e.clientY-r.top-r.height*.62)/(r.height*.48)));
   KICKER.x=BATTER_CENTER+nx*BATTER_X_RANGE;kicker.position.x=KICKER.x;
-  padLiftVal=Math.max(0,Math.min(1,(padStartY-e.clientY)/(r.height*.45)));
+  padLiftVal=Math.max(0,Math.min(1,(padStartY-e.clientY)/(r.height*.30)));
   thumb.style.left=(50+nx*42)+'%';thumb.style.top=(62+ny*26)+'%';
   padLift.textContent=`LIFT ${Math.round(padLiftVal*100)}%`;
 }
@@ -1909,8 +1911,8 @@ function updateBall(dt,now){
         ballState.pos.y=ceilingH-.43;
         if(ballState.vel.y>0){
           // Ceiling is in play. Drop vertical energy but keep the driven ball alive.
-          ballState.vel.y=-Math.abs(ballState.vel.y)*.38;
-          ballState.vel.x*=.90;ballState.vel.z*=.90;
+          ballState.vel.y=-Math.abs(ballState.vel.y)*.30;
+          ballState.vel.x*=.96;ballState.vel.z*=.96;
           if(ballState.phase==='hit')ballState.ceilingHits++;
         }
       }
