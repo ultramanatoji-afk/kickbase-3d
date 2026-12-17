@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.6.2</title>
+<title>KICK BASE 3D — Three.js v1.7.1</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -51,7 +51,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.6.2</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.1</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -63,7 +63,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.6.2</b>
+    <b style="color:#ffd166">VERSION 1.7.1</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -106,7 +106,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">右投げ・右足キック・強打物理・±8投球幅・固定カメラは維持。投球速度上限を180%へ拡大し、2バウンド以下は必ずBALL。</div>
+  <div id="note">打球判定仕様は維持。タイミングゲージはスイング入力位置で停止し、次のPITCHまで結果と一緒に確認できる。</div>
 </div>
 </div>
 
@@ -677,12 +677,20 @@ const ballState={
   active:false,phase:'idle',pos:new THREE.Vector3(16.01,.42,31.70),vel:new THREE.Vector3(),
   bounces:0,hitBounces:0,maxZ:31.7,passedMinimum:false,lastWasHit:false,
   result:'READY',reason:'投球待ち',pendingCall:null,age:0,
-  contactPart:null,contactQuality:0,hitStartAge:0,foulCandidate:false,foulReason:''
+  contactPart:null,contactQuality:0,hitStartAge:0,foulCandidate:false,foulReason:'',
+  entered2BH:false,wallHits:0,pillarHits:0,ceilingHits:0
 };
 const count={strikes:0,balls:0,outs:0};
 const GRAV=24;
 const MIN_HIT_Z=17.7;
+// Result zones use the existing visual field: grass is 2BH territory,
+// and the planted rear section is the HR zone.
+const TWO_BH_Z=grassZ0;
+const HR_ZONE_Z=53.2;
+const RESULT_X0=grassX0;
+const RESULT_X1=grassX1;
 let windupStart=0,swingStart=0,swingLift=0,swingActive=false,contactDone=false;
+let timingFrozen=false,frozenTimingPct=0;
 const kickerMotion={
   lastTime:0,
   rightFoot:new THREE.Vector3(),
@@ -794,14 +802,18 @@ function updateHud(){
   if(ballState.phase==='windup'){
     label.textContent='PITCHER';hint.textContent='投球モーション中…';marker.style.left='0%';
   }else if(ballState.phase==='pitch'){
-    marker.style.left=pct(ballState.pos.z)+'%';
+    marker.style.left=(timingFrozen?frozenTimingPct:pct(ballState.pos.z))+'%';
     const ready=ballState.pos.z>=3&&ballState.pos.z<=10.5&&ballState.pos.y<=3.2;
-    label.textContent=ready?'KICK OK':'ボール接近中';
-    hint.textContent=ready?'離して右足スイング／体に触れるだけでも反射':'左右位置を合わせる';
+    label.textContent=timingFrozen?'KICK TIMING':(ready?'KICK OK':'ボール接近中');
+    hint.textContent=timingFrozen?'この位置でスイング':(ready?'離して右足スイング／体に触れるだけでも反射':'左右位置を合わせる');
   }else if(ballState.phase==='hit'){
-    marker.style.left='100%';label.textContent='KICKED';hint.textContent='打球を追跡中';
+    marker.style.left=(timingFrozen?frozenTimingPct:100)+'%';
+    label.textContent='KICKED';
+    hint.textContent=timingFrozen?'スイング位置を固定表示':'打球を追跡中';
   }else{
-    marker.style.left='0%';label.textContent='投球待ち';hint.textContent='PITCH → パッドを離してスイング';
+    marker.style.left=(timingFrozen?frozenTimingPct:0)+'%';
+    label.textContent=timingFrozen?'RESULT':'投球待ち';
+    hint.textContent=timingFrozen?'蹴ったタイミングを固定中 / 次のPITCHでリセット':'PITCH → パッドを離してスイング';
   }
 
   const cp=camera.position,t=orbit.target;
@@ -817,10 +829,13 @@ function resetBall(){
   ballState.lastWasHit=false;ballState.pendingCall=null;ballState.age=0;
   ballState.contactPart=null;ballState.contactQuality=0;ballState.hitStartAge=0;
   ballState.foulCandidate=false;ballState.foulReason='';
+  ballState.entered2BH=false;ballState.wallHits=0;ballState.pillarHits=0;ballState.ceilingHits=0;
   ball.visible=false;swingActive=false;contactDone=false;
 }
 function startPitch(){
   resetBall();
+  timingFrozen=false;
+  frozenTimingPct=0;
   ballState.active=true;ballState.phase='windup';ballState.result='PITCHING';ballState.reason='投球モーション';
   ball.visible=true;windupStart=performance.now();
   updateHud();
@@ -849,6 +864,56 @@ function registerFoul(reason){
   swingActive=false;
 }
 
+function finishHitResult(kind,reason,{out=false,hideBall=false}={}){
+  ballState.result=kind;
+  ballState.reason=reason;
+  ballState.active=false;
+  ballState.phase='idle';
+  ballState.pendingCall=null;
+  swingActive=false;
+  if(out){
+    count.outs++;
+    count.strikes=0;
+    count.balls=0;
+  }else if(kind==='2BH'||kind==='HOME RUN'||kind==='IN PLAY'){
+    // A fair ball in play ends the plate appearance.
+    count.strikes=0;
+    count.balls=0;
+  }
+  if(hideBall)ball.visible=false;
+}
+
+function inResultLane(){
+  return ballState.pos.x>=RESULT_X0-.42 && ballState.pos.x<=RESULT_X1+.42;
+}
+
+function updateHitZones(){
+  if(!ballState.passedMinimum || !inResultLane())return false;
+
+  // HR is the planted rear part of the existing grass area.
+  if(ballState.pos.z>=HR_ZONE_Z){
+    finishHitResult('HOME RUN','HRゾーン到達');
+    return true;
+  }
+
+  // Do not stop immediately on first entering the grass:
+  // remember 2BH eligibility so a continuing ball can still become HR.
+  if(ballState.pos.z>=TWO_BH_Z){
+    ballState.entered2BH=true;
+  }
+  return false;
+}
+
+function finishStoppedHit(reason='打球停止'){
+  if(!ballState.passedMinimum){
+    finishHitResult('OUT','最低ライン未通過',{out:true});
+  }else if(ballState.entered2BH){
+    finishHitResult('2BH',`${reason} / 2BHゾーン到達`);
+  }else{
+    finishHitResult('IN PLAY',reason);
+  }
+}
+
 function classifyPitch(){
   // Crocs are explicitly BALL.
   const crocs=[
@@ -868,6 +933,13 @@ function classifyPitch(){
 function startSwing(lift=0){
   if(!ballState.active||!(ballState.phase==='pitch'||ballState.phase==='through'))return;
   swingLift=Math.max(0,Math.min(1,lift));
+
+  // Store the exact marker position at kick input.
+  // Keep it visible through the entire result until the next PITCH.
+  const timingPct=v=>Math.max(0,Math.min(100,100-(v-strikeZ)/(32-strikeZ)*100));
+  frozenTimingPct=timingPct(ballState.pos.z);
+  timingFrozen=true;
+
   swingStart=performance.now()-60;swingActive=true;contactDone=false;
 }
 
@@ -1168,11 +1240,13 @@ function detectPlayerContact(now){
   const offCenter=centerQuality>=.28&&centerQuality<.62;
   const lowSpeed=reflected.length()<9.5;
   const backward=reflected.z<.8;
+  // Very sharp sideways contact starts as a foul candidate. Because walls are live,
+  // it can still become fair if the rebound eventually crosses the minimum line.
+  const sharpSideways=reflected.z<Math.abs(reflected.x)*.12;
 
   let contactText=c.name.replaceAll('_',' ');
   let result='KICKED';
-  if(backward)result='FOUL';
-  else if(lowSpeed)result='BUNT';
+  if(lowSpeed)result='BUNT';
   else if(!deliberate)result='BODY CONTACT';
 
   let qualityText=graze?'かすり':offCenter?'芯外れ':'芯';
@@ -1188,8 +1262,8 @@ function detectPlayerContact(now){
   ballState.contactPart=c.name;
   ballState.contactQuality=centerQuality;
   ballState.hitStartAge=ballState.age;
-  ballState.foulCandidate=backward;
-  ballState.foulReason=`${contactText} ${qualityText}`;
+  ballState.foulCandidate=backward||sharpSideways;
+  ballState.foulReason=`${contactText} ${qualityText}${sharpSideways&&!backward?' / 横方向':''}`;
   ballState.result=result;
   ballState.reason=`${contactText} ${qualityText} / speed ${reflected.length().toFixed(1)}`;
   contactDone=true;
@@ -1234,8 +1308,9 @@ for(const [x0,x1] of bottomWallSegments)physicsWalls.push([x0,bottomCenterZ,x1,b
 
 function collideHitWalls(){
   const p=ballState.pos,r=.42;
-  // segment proximity in XZ; only collide when below wall top
-  if(p.y-r>ceilingH)return;
+  // Segment proximity in XZ; high/low wall height is respected.
+  if(p.y-r>ceilingH)return false;
+  let hit=false;
   for(const W of physicsWalls){
     const [ax,az,bx,bz,h,t]=W;if(p.y-r>h)continue;
     const abx=bx-ax,abz=bz-az,L2=abx*abx+abz*abz||1;
@@ -1244,12 +1319,66 @@ function collideHitWalls(){
     if(dist<r+t/2 && dist>.0001){
       const nx=dx/dist,nz=dz/dist,dot=ballState.vel.x*nx+ballState.vel.z*nz;
       if(dot<0){
-        ballState.vel.x-=1.7*dot*nx;ballState.vel.z-=1.7*dot*nz;
-        ballState.vel.x*=.78;ballState.vel.z*=.78;
-        p.x=cx+nx*(r+t/2+.01);p.z=cz+nz*(r+t/2+.01);
+        // Walls are fully live: reflect strongly and retain most horizontal speed.
+        ballState.vel.x-=1.82*dot*nx;ballState.vel.z-=1.82*dot*nz;
+        ballState.vel.x*=.90;ballState.vel.z*=.90;
+        p.x=cx+nx*(r+t/2+.012);p.z=cz+nz*(r+t/2+.012);
+        hit=true;
       }
     }
   }
+  if(hit)ballState.wallHits++;
+  return hit;
+}
+
+function collideHitPillars(){
+  const p=ballState.pos,r=.42;
+  if(p.y-r>ceilingH)return false;
+  let hit=false;
+
+  for(const P of pillarDefs){
+    const minX=P.x-P.w/2,maxX=P.x+P.w/2;
+    const minZ=P.z-P.d/2,maxZ=P.z+P.d/2;
+    const nxp=Math.max(minX,Math.min(maxX,p.x));
+    const nzp=Math.max(minZ,Math.min(maxZ,p.z));
+    let dx=p.x-nxp,dz=p.z-nzp;
+    let dist=Math.hypot(dx,dz);
+
+    if(dist<r){
+      let nx=0,nz=0;
+
+      // If the ball center is inside the pillar footprint, resolve along the nearest face.
+      if(dist<.0001){
+        const dl=Math.abs(p.x-minX),dr=Math.abs(maxX-p.x);
+        const df=Math.abs(p.z-minZ),db=Math.abs(maxZ-p.z);
+        const m=Math.min(dl,dr,df,db);
+        if(m===dl)nx=-1;
+        else if(m===dr)nx=1;
+        else if(m===df)nz=-1;
+        else nz=1;
+      }else{
+        nx=dx/dist;nz=dz/dist;
+      }
+
+      const dot=ballState.vel.x*nx+ballState.vel.z*nz;
+      if(dot<0){
+        ballState.vel.x-=1.86*dot*nx;
+        ballState.vel.z-=1.86*dot*nz;
+        ballState.vel.x*=.91;ballState.vel.z*=.91;
+
+        // Push outside the pillar so one impact cannot repeatedly fire every frame.
+        if(Math.abs(nx)>Math.abs(nz)){
+          p.x=(nx<0?minX-r-.015:maxX+r+.015);
+        }else{
+          p.z=(nz<0?minZ-r-.015:maxZ+r+.015);
+        }
+        hit=true;
+      }
+    }
+  }
+
+  if(hit)ballState.pillarHits++;
+  return hit;
 }
 
 function updateBall(dt,now){
@@ -1278,39 +1407,53 @@ function updateBall(dt,now){
     }
   }else{
     ballState.age+=dt;
-    ballState.vel.y-=GRAV*dt;
-    ballState.pos.addScaledVector(ballState.vel,dt);
 
-    if(ballState.pos.y<.42){
-      ballState.pos.y=.42;
-      if(ballState.vel.y<0){
-        if(ballState.phase==='hit'){
-          // Keep existing hit-ball physics.
-          const impact=Math.abs(ballState.vel.y);
-          if(impact<2.4){
-            // Rolling/very low bounce: keep the grounder alive with light friction.
-            ballState.vel.y=0;
-            ballState.vel.x*=.998;ballState.vel.z*=.998;
+    // High-power kicked balls can move about one tile per display frame.
+    // Substep only the hit-ball phase so thin walls cannot be tunneled through.
+    const physicsSteps=ballState.phase==='hit'?Math.max(1,Math.ceil(dt/.008)):1;
+    const stepDt=dt/physicsSteps;
+
+    for(let step=0;step<physicsSteps;step++){
+      ballState.vel.y-=GRAV*stepDt;
+      ballState.pos.addScaledVector(ballState.vel,stepDt);
+
+      if(ballState.pos.y<.42){
+        ballState.pos.y=.42;
+        if(ballState.vel.y<0){
+          if(ballState.phase==='hit'){
+            const impact=Math.abs(ballState.vel.y);
+            if(impact<2.4){
+              // Rolling/very low bounce: keep grounders alive with light friction.
+              ballState.vel.y=0;
+              ballState.vel.x*=.998;ballState.vel.z*=.998;
+            }else{
+              ballState.vel.y=-ballState.vel.y*.48;
+              ballState.vel.x*=.994;ballState.vel.z*=.994;
+              ballState.hitBounces++;
+            }
           }else{
-            ballState.vel.y=-ballState.vel.y*.48;
-            ballState.vel.x*=.994;ballState.vel.z*=.994;
-            ballState.hitBounces++;
+            // Incoming pitch: minimum rebound keeps the required bounce sequence stable.
+            const minRebound=ballState.phase==='through'?3.2:4.0;
+            ballState.vel.y=Math.max(-ballState.vel.y*.52,minRebound);
+            ballState.vel.x*=.997;ballState.vel.z*=.997;
+            ballState.bounces++;
           }
-        }else{
-          // v1.3.18 incoming-pitch physics.
-          // Minimum rebound prevents micro-bounce chatter from killing forward speed.
-          const minRebound=ballState.phase==='through'?3.2:4.0;
-          ballState.vel.y=Math.max(-ballState.vel.y*.52,minRebound);
-          ballState.vel.x*=.997;ballState.vel.z*=.997;
-          ballState.bounces++;
         }
       }
-    }
-    if(ballState.pos.y>.42+ceilingH-.42){
-      ballState.pos.y=ceilingH-.43;
-      if(ballState.vel.y>0){
-        ballState.vel.y=-Math.abs(ballState.vel.y)*.34;
-        ballState.vel.x*=.72;ballState.vel.z*=.72;
+
+      if(ballState.pos.y>.42+ceilingH-.42){
+        ballState.pos.y=ceilingH-.43;
+        if(ballState.vel.y>0){
+          // Ceiling is in play. Drop vertical energy but keep the driven ball alive.
+          ballState.vel.y=-Math.abs(ballState.vel.y)*.38;
+          ballState.vel.x*=.90;ballState.vel.z*=.90;
+          if(ballState.phase==='hit')ballState.ceilingHits++;
+        }
+      }
+
+      if(ballState.phase==='hit'){
+        collideHitWalls();
+        collideHitPillars();
       }
     }
 
@@ -1330,30 +1473,43 @@ function updateBall(dt,now){
         ballState.active=false;ball.visible=false;ballState.phase='idle';
       }
     }else if(ballState.phase==='hit'){
-      collideHitWalls();
+      // Everything in the room is live: walls, pillars and ceiling already rebound
+      // inside the substepped physics loop above.
       ballState.maxZ=Math.max(ballState.maxZ,ballState.pos.z);
       if(ballState.pos.z>=MIN_HIT_Z)ballState.passedMinimum=true;
 
-      // Backward/glancing contact is a foul, not a minimum-distance out.
-      // Give the deflection a short moment to be visible before freezing the play.
       const sinceHit=ballState.age-ballState.hitStartAge;
+
+      // 1) FAIR / FOUL:
+      // A backward or extreme-sideways deflection is foul only if it fails to
+      // become fair by eventually crossing the minimum line.
       if(!ballState.passedMinimum &&
          (ballState.foulCandidate || ballState.pos.z<KICKER.z-.85) &&
          sinceHit>.38){
         registerFoul(`ファール / ${ballState.foulReason||'かすり当たり'}`);
-      }else if(ballState.vel.length()<.55 && ballState.pos.y<=.44){
-        if(!ballState.passedMinimum){
-          count.outs++;ballState.result='OUT';ballState.reason='最低ライン未通過';
-        }else{
-          ballState.result='IN PLAY';ballState.reason='打球停止';
-        }
-        ballState.active=false;
       }
-      if(ballState.active && ballState.age>8){
-        ballState.active=false;
-        ballState.result=ballState.passedMinimum?'IN PLAY':'OUT';
-        ballState.reason=ballState.passedMinimum?'打球追跡終了':'最低ライン未通過';
-        if(!ballState.passedMinimum)count.outs++;
+
+      // 2) Minimum distance is tracked continuously above.
+      // 3) Wall/pillar/ceiling collisions remain live.
+      // 4) Result zones: remember 2BH, but HR overrides it if the ball continues deeper.
+      if(ballState.active && updateHitZones()){
+        // HOME RUN finalized inside updateHitZones().
+      }
+
+      // 5) End conditions.
+      if(ballState.active && ballState.vel.length()<.55 && ballState.pos.y<=.44){
+        finishStoppedHit('打球停止');
+      }
+
+      // Hit timer starts at contact, not at pitch release.
+      if(ballState.active && sinceHit>8){
+        if(!ballState.passedMinimum){
+          finishHitResult('OUT','最低ライン未通過',{out:true});
+        }else if(ballState.entered2BH){
+          finishHitResult('2BH','打球追跡終了 / 2BHゾーン到達');
+        }else{
+          finishHitResult('IN PLAY','打球追跡終了');
+        }
       }
     }
   }
