@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.5.0</title>
+<title>KICK BASE 3D — Three.js v2.5.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -88,12 +88,14 @@ body[data-role="attack"] #pitchSettings,body[data-live="yes"] #pitchSettings{dis
 #throwControls{width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #throwControls button{min-height:48px;padding:4px}
 #pitchWait{display:none!important}
-#lineupScreen{position:fixed;inset:0;z-index:40;background:#101820;overflow:auto;padding:16px;color:#fff}#lineupInner{max-width:780px;margin:auto}#lineupScreen table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}#lineupScreen td,#lineupScreen th{padding:8px 5px;text-align:center;border-bottom:1px solid #35434d}#lineupScreen select{background:#25333e;color:white;border:1px solid #52616d;border-radius:6px;padding:8px;font-size:16px;width:100%}#lineupAssignments{display:grid;grid-template-columns:1fr 1fr;gap:12px}#lineupAssignments label{display:block;margin:6px 0}#lineupStart{width:100%;background:#ffd166;color:#15191d;margin-top:16px}#lineupScreen h2{font-size:18px}#lineupScreen p{font-size:13px;color:#b9c8d4}#lineupTableWrap{overflow-x:auto}</style>
+#lineupScreen{position:fixed;inset:0;z-index:40;background:#101820;overflow:auto;padding:16px;color:#fff}#lineupInner{max-width:780px;margin:auto}#lineupScreen table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}#lineupScreen td,#lineupScreen th{padding:8px 5px;text-align:center;border-bottom:1px solid #35434d}#lineupScreen select{background:#25333e;color:white;border:1px solid #52616d;border-radius:6px;padding:8px;font-size:16px;width:100%}#lineupAssignments{display:grid;grid-template-columns:1fr 1fr;gap:12px}#lineupAssignments label{display:block;margin:6px 0}#lineupStart{width:100%;background:#ffd166;color:#15191d;margin-top:16px}#lineupScreen h2{font-size:18px}#lineupScreen p{font-size:13px;color:#b9c8d4}#lineupTableWrap{overflow-x:auto}
+#lineupScreen [hidden],#lineupScreen[hidden]{display:none!important}.rank{display:inline-flex;align-items:center;justify-content:center;color:white;font-weight:800;border-radius:4px;min-width:25px;height:28px;font-size:15px}.lineupTabs{display:flex;gap:8px;margin:12px 0}.lineupTabs button{flex:1}.lineupTabs .active{background:#ffd166;color:#15191d}#lineupScreen table{table-layout:fixed;white-space:normal}#lineupScreen th,#lineupScreen td{padding:7px 2px;font-size:clamp(10px,2.8vw,14px)}#lineupScreen select{font-size:clamp(10px,2.8vw,14px);padding:6px 1px}#lineupScreen .name{width:29%;overflow-wrap:anywhere}#toDefense{width:100%;margin-top:16px}#abilityInfo .rank{height:16px;min-width:16px;font-size:11px}
+</style>
 </head>
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.5.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.5.2</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -107,7 +109,7 @@ body[data-role="attack"] #pitchSettings,body[data-live="yes"] #pitchSettings{dis
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.5.0</b>
+    <b style="color:#ffd166">VERSION 2.5.2</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -167,7 +169,7 @@ body[data-role="attack"] #pitchSettings,body[data-live="yes"] #pitchSettings{dis
     <button id="rematchBtn">REMATCH</button>
   </section>
 </div>
-<section id="lineupScreen" hidden><div id="lineupInner"><h2>TEAM A · チーム編成</h2><p>5人の能力を確認し、打順と守備位置を決めてください。各選手はそれぞれ1回ずつ割り当てます。</p><div id="lineupTableWrap"><table id="lineupTable"></table></div><div id="lineupAssignments"><div id="battingChoices"></div><div id="fieldChoices"></div></div><button id="lineupStart">試合開始</button></div></section><script type="module">
+<section id="lineupScreen" hidden><div id="lineupInner"><h2>TEAM A · チーム編成</h2><div class="lineupTabs"><button id="attackTab">攻撃・打順</button><button id="defenseTab">守備・投手</button></div><div id="attackPage"><table id="attackTable"></table><button id="toDefense">守備編成へ</button></div><div id="defensePage" hidden><h2>守備配置</h2><table id="defenseTable"></table><h2>投手能力</h2><table id="pitchTable"></table><button id="lineupStart">試合開始</button></div></div></section><script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 const canvas=document.getElementById('view');
@@ -754,8 +756,16 @@ const basePoints=[{x:4.20,z:.65},{x:1.20,z:31.85},{x:38.65,z:43.28},{x:27.0,z:17
 let runners=[],runningPlay=null,runs=0;
 const match={inning:1,side:0,score:[0,0],lines:[[],[]],order:[0,0],over:false};
 // Balanced random abilities: each team has the same per-attribute total.
-const abilityKeys=['power','contact','run','pitch','curve','catch','arm','accuracy'];
-function makeTeams(){return [0,1].map(()=>{const team=Array.from({length:5},(_,i)=>({number:i+1}));for(const key of abilityKeys){const vals=[40,55,70,85,100];for(let i=4;i>0;i--){const j=Math.floor(Math.random()*(i+1));[vals[i],vals[j]]=[vals[j],vals[i]];}team.forEach((p,i)=>p[key]=vals[i]);}return team;});}
+const abilityKeys=['power','contact','run','pitch','control','slider','shoot','catch','arm','accuracy'];
+const names=['エカマイ','プロンポン','トンロー','アソーク','プルンチット','チットロム','サイアム','ナショナルスタジアム','オンヌット','ナナ','モーチット','パヤタイ'];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function rank(v){return ['G','F','E','D','C','B','A','S'][Math.max(0,Math.min(7,Math.round((v-40)/60*7)))];}
+const rankColors={G:'#777',F:'#9565b9',E:'#3985c5',D:'#32975b',C:'#9b861c',B:'#d47828',A:'#dc4249',S:'#b88a13'};
+function chip(v){const r=rank(v);return '<span class="rank" style="background:'+rankColors[r]+'">'+r+'</span>';}
+const roles=['投手','一塁','三塁','遊撃','右翼'];
+
+function makeTeams(){const pool=shuffle([...names]);const distributions=Object.fromEntries(abilityKeys.map(k=>[k,shuffle([40,49,57,66,74,83,91,100]).slice(0,5)]));return [0,1].map(side=>{const team=Array.from({length:5},(_,i)=>({number:i+1,name:pool[side*5+i],positions:[i]}));for(const key of abilityKeys){const vals=shuffle([...distributions[key]]);team.forEach((p,i)=>p[key]=vals[i]);}const second=1+Math.floor(Math.random()*4);team[second].positions.push(0);team[0].positions.push(second);team.forEach((p,i)=>{for(let j=1;j<5;j++)if(!p.positions.includes(j)&&Math.random()<.45)p.positions.push(j);});return team;});}
+
 let teams=makeTeams();
 let battingOrders=[[0,1,2,3,4],[0,1,2,3,4]], fieldOrders=[[0,1,2,3,4],[0,1,2,3,4]], choosingLineup=false;
 const batterAbility=()=>teams[match.side][battingOrders[match.side][match.order[match.side]]];
@@ -1040,7 +1050,7 @@ function updateHud(){
   const attack=match.side===0;document.body.dataset.role=attack?'attack':'defense';document.body.dataset.live=runningPlay?'yes':'no';document.getElementById('roleLabel').textContent=attack?'TEAM A · 攻撃':'TEAM A · 守備';
   renderMatch();
   const a=attack?batterAbility():fieldAbility(fielders[0]);
-  document.getElementById("abilityInfo").textContent=attack?`打者 ${a.number}｜キック ${a.power}・ミート ${a.contact}・走力 ${a.run}`:`投手 ${a.number}｜球速 ${a.pitch}・変化 ${a.curve}・肩 ${a.arm}`;
+  document.getElementById("abilityInfo").innerHTML=(attack?'打者 ':'投手 ')+a.name+' ｜ '+(attack?'威力 '+chip(a.power)+' ミート '+chip(a.contact)+' 走力 '+chip(a.run):'球速 '+chip(a.pitch)+' 制球 '+chip(a.control)+' ス '+chip(a.slider)+' シ '+chip(a.shoot));
   const pitching=!attack&&ballState.active&&['windup','pitch','through'].includes(ballState.phase);
   document.body.dataset.pitching=pitching?'yes':'no';
   document.getElementById('pitchWait').hidden=!pitching;
@@ -1113,7 +1123,7 @@ function startPitch(){
   document.getElementById('resultFlash').classList.remove('show');
   diag={mode:'手動',speed:+speedSlider.value};
   resetBall();
-  ballState.pitchSpin=selectedSpin*factor(fieldAbility(fielders[0]).curve,.25);ballState.spinContactTime=0;
+  ballState.pitchSpin=selectedSpin*factor(fieldAbility(fielders[0])[selectedSpin<0?'slider':'shoot'],.35);ballState.spinContactTime=0;
   timingFrozen=false;
   frozenTimingPct=0;inputTimingPct=null;
   ballState.active=true;ballState.phase='windup';ballState.result='PITCHING';ballState.reason='投球モーション';
@@ -1900,7 +1910,7 @@ function updateBall(dt,now){
     if(p>=.56){
       ballState.phase='pitch';
       // Wide aim range: can intentionally miss the strike zone on either side.
-      const targetX=Math.max(7.0,Math.min(25.2,16.12+(+aimSlider.value)));
+      const targetX=Math.max(7.0,Math.min(25.2,16.12+(+aimSlider.value)+(Math.random()-.5)*1.4*factor(fieldAbility(fielders[0]).control,-.8)));
       const speed=14*(+speedSlider.value/100)*factor(fieldAbility(fielders[0]).pitch,.15);
       // v1.3.18 pitch behavior: fixed forward speed and lateral velocity
       // calculated so the ball reaches targetX at the strike line.
@@ -2106,16 +2116,16 @@ function resetMatch(){
  document.getElementById('resultFlash').classList.remove('show');document.getElementById('matchSummary').hidden=true;document.getElementById('app').inert=false;
  switchPlayCamera('kicker');updateHud();
 }
-function openLineup(){
- choosingLineup=true;resetMatch();
- battingOrders=[[0,1,2,3,4],[0,1,2,3,4]];fieldOrders=[[0,1,2,3,4],[0,1,2,3,4]];
- const cpu=teams[1];battingOrders[1].sort((a,b)=>(cpu[b].power+cpu[b].contact+cpu[b].run)-(cpu[a].power+cpu[a].contact+cpu[a].run));
- const remaining=[0,1,2,3,4];fieldOrders[1]=['P','1B','3B','SS','RF'].map((role)=>{const rating=i=>role==='P'?cpu[i].pitch+cpu[i].curve:role==='RF'?cpu[i].arm+cpu[i].run:cpu[i].catch+cpu[i].accuracy+cpu[i].run;remaining.sort((a,b)=>rating(b)-rating(a));return remaining.shift();});
- document.getElementById('lineupTable').innerHTML='<tr>'+['選手','キック','ミート','走力','球速','変化','捕球','肩','精度'].map(x=>'<th>'+x+'</th>').join('')+'</tr>'+teams[0].map(p=>'<tr><th>'+p.number+'</th>'+abilityKeys.map(k=>'<td>'+p[k]+'</td>').join('')+'</tr>').join('');
- function choices(id,labels,order){const el=document.getElementById(id);el.innerHTML='<h2>'+ (id==='battingChoices'?'打順':'守備位置')+'</h2>'+labels.map((label,i)=>'<label>'+label+'<select data-slot="'+i+'">'+teams[0].map((p,j)=>'<option value="'+j+'">選手 '+p.number+'</option>').join('')+'</select></label>').join('');const selects=[...el.querySelectorAll('select')];const sync=()=>selects.forEach((sel,i)=>sel.value=order[i]);sync();selects.forEach((sel,i)=>sel.onchange=()=>{const j=order.indexOf(+sel.value);[order[i],order[j]]=[order[j],order[i]];sync();});}
- choices('battingChoices',['1番','2番','3番','4番','5番'],battingOrders[0]);choices('fieldChoices',['投手','一塁','三塁','遊撃','右翼'],fieldOrders[0]);
- document.getElementById('app').inert=true;document.getElementById('lineupScreen').hidden=false;
-}
+function legalOrders(team){const out=[];function visit(a){if(a.length===5){out.push(a);return;}for(let i=0;i<5;i++)if(!a.includes(i)&&team[i].positions.includes(a.length))visit([...a,i]);}visit([]);return out;}
+function showLineupPage(defense){document.getElementById('attackPage').hidden=defense;document.getElementById('defensePage').hidden=!defense;document.getElementById('attackTab').classList.toggle('active',!defense);document.getElementById('defenseTab').classList.toggle('active',defense);}
+function renderLineup(){const team=teams[0],order=battingOrders[0],field=fieldOrders[0],legal=legalOrders(team);const header=(labels)=>'<tr>'+labels.map(x=>'<th>'+x+'</th>').join('')+'</tr>';const cells=(p,keys)=>keys.map(k=>'<td>'+chip(p[k])+'</td>').join('');
+ document.getElementById('attackTable').innerHTML=header(['打順','選手','キック力','ミート','走力'])+order.map((j,i)=>'<tr><td>'+(i+1)+'番</td><td class="name"><select data-bat="'+i+'">'+team.map((p,k)=>'<option value="'+k+'" '+(k===j?'selected':'')+'>'+p.name+'</option>').join('')+'</select></td>'+cells(team[j],['power','contact','run'])+'</tr>').join('');
+ document.querySelectorAll('[data-bat]').forEach(el=>el.onchange=()=>{const i=+el.dataset.bat,j=order.indexOf(+el.value);[order[i],order[j]]=[order[j],order[i]];renderLineup();});
+ document.getElementById('defenseTable').innerHTML=header(['選手','捕球','肩力','精度','配置'])+team.map((p,j)=>'<tr><td class="name">'+p.name+'</td>'+cells(p,['catch','arm','accuracy'])+'<td><select data-field="'+j+'">'+p.positions.filter(k=>legal.some(a=>a[k]===j)).map(k=>'<option value="'+k+'" '+(field[k]===j?'selected':'')+'>'+roles[k]+'</option>').join('')+'</select></td></tr>').join('');
+ document.querySelectorAll('[data-field]').forEach(el=>el.onchange=()=>{const j=+el.dataset.field,k=+el.value;const candidates=legal.filter(a=>a[k]===j);candidates.sort((a,b)=>b.filter((x,i)=>x===field[i]).length-a.filter((x,i)=>x===field[i]).length);if(candidates.length)fieldOrders[0]=candidates[0];renderLineup();});
+ document.getElementById('pitchTable').innerHTML=header(['選手','球速','制球','スライダー','シュート'])+team.map((p,j)=>p.positions.includes(0)?'<tr><td class="name">'+p.name+(field[0]===j?'（先発）':'')+'</td>'+cells(p,['pitch','control','slider','shoot'])+'</tr>':'').join('');}
+function openLineup(){choosingLineup=true;resetMatch();battingOrders=[[0,1,2,3,4],[0,1,2,3,4]];fieldOrders=[[0,1,2,3,4],[0,1,2,3,4]];const cpu=teams[1];battingOrders[1].sort((a,b)=>(cpu[b].power+cpu[b].contact+cpu[b].run)-(cpu[a].power+cpu[a].contact+cpu[a].run));const score=a=>a.reduce((sum,j,i)=>sum+(i===0?cpu[j].pitch+cpu[j].control+cpu[j].slider+cpu[j].shoot:cpu[j].catch+cpu[j].accuracy+cpu[j].arm+cpu[j].run),0);fieldOrders[1]=legalOrders(cpu).sort((a,b)=>score(b)-score(a))[0];renderLineup();showLineupPage(false);document.getElementById('app').inert=true;document.getElementById('lineupScreen').hidden=false;}
+document.getElementById('attackTab').onclick=()=>showLineupPage(false);document.getElementById('defenseTab').onclick=document.getElementById('toDefense').onclick=()=>showLineupPage(true);
 document.getElementById('lineupStart').onclick=()=>{document.getElementById('lineupScreen').hidden=true;document.getElementById('app').inert=false;choosingLineup=false;cpuAt=performance.now()+1800;updateHud();};
 document.getElementById('newMatch').onclick=()=>{if(!match.over&&!confirm('試合をリセットしますか？'))return;openLineup();};
 document.getElementById('rematchBtn').onclick=openLineup;
