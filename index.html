@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.0.3</title>
+<title>KICK BASE 3D — Three.js v2.0.4</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -54,7 +54,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v2.0.3</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v2.0.4</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -66,7 +66,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.0.3</b>
+    <b style="color:#ffd166">VERSION 2.0.4</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -685,8 +685,9 @@ const fielders=[{name:'P',model:pitcher,x:pitcherPos.x,z:pitcherPos.z},
     return {name,model,x,z};
   })];
 let fieldChaser=null, possession=null, relay=null;
+let coverAssignments=new Map();
 function resetFielders(){
-  fieldChaser=null;possession=null;relay=null;
+  fieldChaser=null;possession=null;relay=null;coverAssignments.clear();
   for(const f of fielders){f.model.position.set(f.x,0,f.z);f.model.rotation.y=Math.atan2(KICKER.x-f.x,KICKER.z-f.z);
     const r=f.model.userData.rig;
     for(const leg of [r.lLeg,r.rLeg]){leg.hip.rotation.set(0,0,0);leg.knee.rotation.set(0,0,0);}
@@ -1473,6 +1474,13 @@ function collideHitWalls(){
   return hit;
 }
 
+function foulOutside(p){
+  const b1=basePoints[1], b3=basePoints[3];
+  const z=Math.max(strikeZ,p.z);
+  const left=strikeLeft+(b1.x-strikeLeft)*(z-strikeZ)/(b1.z-strikeZ);
+  const right=strikeRight+(b3.x-strikeRight)*(z-strikeZ)/(b3.z-strikeZ);
+  return p.x<left-1e-6 || p.x>right+1e-6;
+}
 function collideHitPillars(){
   const p=ballState.pos,r=.42;
   if(p.y-r>ceilingH)return false;
@@ -1504,6 +1512,9 @@ function collideHitPillars(){
 
       const dot=ballState.vel.x*nx+ballState.vel.z*nz;
       if(dot<0){
+        if(P===pillarDefs[1] && nz<0 && Math.abs(nz)>=Math.abs(nx)){
+          registerFoul('3塁柱 キッカー側の面');return true;
+        }
         ballState.vel.x-=1.86*dot*nx;
         ballState.vel.z-=1.86*dot*nz;
         ballState.vel.x*=.91;ballState.vel.z*=.91;
@@ -1531,7 +1542,7 @@ function legalFielderPosition(x,z){
 }
 function updateFielding(dt,now){
   const p=ballState.pos,v=ballState.vel;
-  if(!ballState.active||!ballState.passedMinimum||ballState.entered2BH)return;
+  if(!ballState.active||ballState.entered2BH)return;
   // Choose the closest reachable interception point, rather than chase with all five.
   const tx=Math.max(.5,Math.min(33.3,p.x+v.x*.22));
   const tz=Math.max(7,Math.min(42.6,p.z+v.z*.22));
@@ -1550,6 +1561,8 @@ function updateFielding(dt,now){
     r.lLeg.hip.rotation.x=stride;r.rLeg.hip.rotation.x=-stride;
     r.lLeg.knee.rotation.x=Math.max(0,-stride);r.rLeg.knee.rotation.x=Math.max(0,stride);
   }
+  anticipateCovers(f,dt,now);
+  if(!ballState.passedMinimum)return;
   for(const other of fielders){
     const q=other.model.position;
     if(Math.hypot(p.x-q.x,p.z-q.z)>.95||p.y>2.65||p.z>43.5)continue;
@@ -1569,11 +1582,26 @@ function holdBall(f,retrieve=false){
   possession=f;relay=null;ballState.result='LIVE';ballState.reason=f.name+' ボール保持';
   count.strikes=0;count.balls=0;
 }
+function anticipateCovers(chaser,dt,now){
+ if(!runningPlay||runningPlay.resolved)return;
+ const needed=[...new Set(runners.filter(r=>r.base<r.target).map(r=>r.base+1))];
+ const available=fielders.filter(f=>f!==chaser);
+ const next=new Map();
+ // Preserve existing assignments when possible to prevent oscillation.
+ for(const b of needed){const f=coverAssignments.get(b);if(available.includes(f)){next.set(b,f);available.splice(available.indexOf(f),1);}}
+ for(const b of needed){if(next.has(b)||!available.length)continue;const p=coverPoint(b);
+ available.sort((a,c)=>Math.hypot(a.model.position.x-p.x,a.model.position.z-p.z)-Math.hypot(c.model.position.x-p.x,c.model.position.z-p.z));next.set(b,available.shift());}
+ coverAssignments=next;
+ for(const [b,f] of next)moveCover(f,coverPoint(b),dt,now);
+}
 function coverPoint(b){const p=basePoints[b];return {x:p.x,z:p.z};}
 function moveCover(f,p,dt,now){
  const m=f.model,dX=p.x-m.position.x,dZ=p.z-m.position.z,d=Math.hypot(dX,dZ);
  if(d<.06)return true;
- const k=Math.min(1,7.5*dt/d);m.position.x+=dX*k;m.position.z+=dZ*k;m.rotation.y=Math.atan2(dX,dZ);
+ const step=Math.min(d,7.5*dt), angle=Math.atan2(dZ,dX);
+ const clear=(x,z)=>!pillarDefs.some(q=>Math.abs(x-q.x)<q.w/2+.12&&Math.abs(z-q.z)<q.d/2+.12);
+ for(const offset of [0,.65,-.65,1.25,-1.25,1.57,-1.57]){const x=m.position.x+Math.cos(angle+offset)*step,z=m.position.z+Math.sin(angle+offset)*step;if(clear(x,z)){m.position.x=x;m.position.z=z;break;}}
+ m.rotation.y=Math.atan2(dX,dZ);
  const a=Math.sin(now*.014)*.55,r=m.userData.rig;r.lLeg.hip.rotation.x=a;r.rLeg.hip.rotation.x=-a;return d<.15;
 }
 function forcedRunner(b){
@@ -1593,7 +1621,8 @@ function checkBase(b,f){
 function startRelay(b){
  if(!possession||relay||!runningPlay)return;
  const p=coverPoint(b),from=possession;
- const receiver=fielders.filter(f=>f!==from).sort((a,c)=>Math.hypot(a.model.position.x-p.x,a.model.position.z-p.z)-Math.hypot(c.model.position.x-p.x,c.model.position.z-p.z))[0];
+ const assigned=coverAssignments.get(b);
+ const receiver=assigned&&assigned!==from?assigned:fielders.filter(f=>f!==from).sort((a,c)=>Math.hypot(a.model.position.x-p.x,a.model.position.z-p.z)-Math.hypot(c.model.position.x-p.x,c.model.position.z-p.z))[0];
  relay={b,p,from,receiver,stage:'cover',t:0};ballState.reason=receiver.name+' ベースカバー';
 }
 function startRunnerThrow(){
@@ -1612,6 +1641,7 @@ function hitRunnerOnSegment(a,b){
 function recoverThrow(){const p=ballState.pos;const f=fielders.reduce((a,b)=>a.model.position.distanceTo(p)<b.model.position.distanceTo(p)?a:b);relay={stage:'recover',receiver:f,p:{x:p.x,z:p.z}};}
 function updateRelay(dt,now){
  if(!runningPlay||ballState.phase!=='field')return;
+ if(!relay&&possession)anticipateCovers(possession,dt,now);
  if(relay){const q=relay;
   if(q.stage==='recover'){if(moveCover(q.receiver,q.p,dt,now)){possession=q.receiver;relay=null;}}
   else if(q.stage==='runner'){const prev=ballState.pos.clone();q.t+=dt;const u=Math.min(1,q.t/q.duration);ballState.pos.copy(q.start).lerp(q.end,u);if(hitRunnerOnSegment(prev,ballState.pos)||u>=1)recoverThrow();}
@@ -1724,8 +1754,12 @@ function updateBall(dt,now){
         }
       }
       if(ballState.phase==='hit'){
-        collideHitWalls();
+        // Check the actual ball position before a wall can reflect it back.
+        const beforeCollision=ballState.pos.clone();
         collideHitPillars();
+        if(!ballState.active)break;
+        if(foulOutside(beforeCollision)){registerFoul('ファールライン外側');break;}
+        collideHitWalls();
         ballState.maxZ=Math.max(ballState.maxZ,ballState.pos.z);
         if(ballState.pos.z>=MIN_HIT_Z)ballState.passedMinimum=true;
         if(updateHitZones())break;
@@ -1754,15 +1788,6 @@ function updateBall(dt,now){
       if(ballState.pos.z>=MIN_HIT_Z)ballState.passedMinimum=true;
 
       const sinceHit=ballState.age-ballState.hitStartAge;
-
-      // 1) FAIR / FOUL:
-      // A backward or extreme-sideways deflection is foul only if it fails to
-      // become fair by eventually crossing the minimum line.
-      if(!ballState.passedMinimum &&
-         (ballState.foulCandidate || ballState.pos.z<KICKER.z-.85) &&
-         sinceHit>.38){
-        registerFoul(`ファール / ${ballState.foulReason||'かすり当たり'}`);
-      }
 
       // 2) Minimum distance is tracked continuously above.
       // 3) Wall/pillar/ceiling collisions remain live.
