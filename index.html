@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.7.1</title>
+<title>KICK BASE 3D — Three.js v1.7.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -51,7 +51,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.1</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.7.2</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -63,7 +63,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.7.1</b>
+    <b style="color:#ffd166">VERSION 1.7.2</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -782,6 +782,7 @@ function updateReadouts(){
 }
 aimSlider.oninput=updateReadouts;speedSlider.oninput=updateReadouts;updateReadouts();
 
+function timingPct(z){return Math.max(0,Math.min(1,(14-z)/(14-3.2)))*100;}
 function updateHud(){
   document.getElementById('call').textContent=ballState.result;
   document.getElementById('reason').textContent=ballState.reason;
@@ -791,8 +792,7 @@ function updateHud(){
   document.getElementById('bounceCount').textContent=ballState.phase==='hit'?ballState.hitBounces:ballState.bounces;
   document.getElementById('maxZReadout').textContent=ballState.lastWasHit?ballState.maxZ.toFixed(1):'—';
 
-  const span=14-3.2;
-  const pct=z=>Math.max(0,Math.min(1,(14-z)/span))*100;
+  const pct=timingPct;
   document.getElementById('zone').style.left=pct(10.5)+'%';
   document.getElementById('zone').style.width=(pct(3.0)-pct(10.5))+'%';
   document.getElementById('perfect').style.left=pct(7.7)+'%';
@@ -801,7 +801,7 @@ function updateHud(){
   const label=document.getElementById('timingLabel'),hint=document.getElementById('timingHint'),marker=document.getElementById('marker');
   if(ballState.phase==='windup'){
     label.textContent='PITCHER';hint.textContent='投球モーション中…';marker.style.left='0%';
-  }else if(ballState.phase==='pitch'){
+  }else if(ballState.phase==='pitch'||ballState.phase==='through'){
     marker.style.left=(timingFrozen?frozenTimingPct:pct(ballState.pos.z))+'%';
     const ready=ballState.pos.z>=3&&ballState.pos.z<=10.5&&ballState.pos.y<=3.2;
     label.textContent=timingFrozen?'KICK TIMING':(ready?'KICK OK':'ボール接近中');
@@ -936,11 +936,14 @@ function startSwing(lift=0){
 
   // Store the exact marker position at kick input.
   // Keep it visible through the entire result until the next PITCH.
-  const timingPct=v=>Math.max(0,Math.min(100,100-(v-strikeZ)/(32-strikeZ)*100));
-  frozenTimingPct=timingPct(ballState.pos.z);
+  if(!timingFrozen){
+    frozenTimingPct=parseFloat(document.getElementById('marker').style.left);
+    if(!Number.isFinite(frozenTimingPct))frozenTimingPct=timingPct(ballState.pos.z);
+  }
   timingFrozen=true;
 
   swingStart=performance.now()-60;swingActive=true;contactDone=false;
+  updateHud();
 }
 
 function updateKickerAnim(now){
