@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v1.9.0</title>
+<title>KICK BASE 3D — Three.js v1.9.1</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -52,7 +52,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.9.0</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v1.9.1</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -64,7 +64,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 1.9.0</b>
+    <b style="color:#ffd166">VERSION 1.9.1</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -674,21 +674,21 @@ pitcher.rotation.y=Math.PI;
 
 // Five fielders, including the existing pitcher.
 const fielders=[{name:'P',model:pitcher,x:pitcherPos.x,z:pitcherPos.z},
-  ...[['1B',29,10],['3B',5,12],['SS',9,25],['RF',29,37]].map(([name,x,z])=>{
-    const model=makePlayer3D('fielder');model.position.set(x,0,z);model.rotation.y=Math.PI;
+  ...[['1B',3,36.8],['3B',26.8,22.7],['SS',28,36.1],['RF',12.1,39.6]].map(([name,x,z])=>{
+    const model=makePlayer3D('fielder');model.position.set(x,0,z);model.rotation.y=Math.atan2(KICKER.x-x,KICKER.z-z);
     return {name,model,x,z};
   })];
 let fieldChaser=null;
 function resetFielders(){
   fieldChaser=null;
-  for(const f of fielders){f.model.position.set(f.x,0,f.z);f.model.rotation.y=Math.PI;
+  for(const f of fielders){f.model.position.set(f.x,0,f.z);f.model.rotation.y=Math.atan2(KICKER.x-f.x,KICKER.z-f.z);
     const r=f.model.userData.rig;
     for(const leg of [r.lLeg,r.rLeg]){leg.hip.rotation.set(0,0,0);leg.knee.rotation.set(0,0,0);}
     for(const arm of [r.lArm,r.rArm]){arm.shoulder.rotation.set(0,0,0);arm.elbow.rotation.set(0,0,0);}
   }
 }
 // Running: home and first use the existing drains; second/third are wall-touch points.
-const basePoints=[{x:4.20,z:.65},{x:1.20,z:31.85},{x:16,z:43.65},{x:33.85,z:12},{x:4.20,z:.65}];
+const basePoints=[{x:4.20,z:.65},{x:1.20,z:31.85},{x:38.65,z:43.28},{x:27.0,z:17.69},{x:4.20,z:.65}];
 let runners=[],runningPlay=null,runs=0;
 function spawnRunner(x,z,base=0){
   const model=makePlayer3D('runner');model.position.set(x,0,z);
@@ -719,8 +719,7 @@ function updateRunning(dt,now){
   for(const r of [...runners]){
     if(r.base>=r.target)continue;
     const m=r.model,goal=basePoints[r.base+1];
-    let p=goal;
-    if(r.base===0&&m.position.z<21){p=m.position.z<14?{x:4.2,z:14}:{x:4.2,z:21};}
+    const p=goal;
     const dx=p.x-m.position.x,dz=p.z-m.position.z,d=Math.hypot(dx,dz),step=8*dt;
     if(d<=step){m.position.set(p.x,0,p.z);if(p===goal)r.base++;}
     else{m.position.x+=dx/d*step;m.position.z+=dz/d*step;m.rotation.y=Math.atan2(dx,dz);}
