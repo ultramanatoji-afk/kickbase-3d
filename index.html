@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.2.7</title>
+<title>KICK BASE 3D — Three.js v2.2.8</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -72,7 +72,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.7</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.8</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -86,7 +86,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.2.7</b>
+    <b style="color:#ffd166">VERSION 2.2.8</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -796,7 +796,7 @@ function beginRunning(){
   if(runningPlay)return;
   const prior=runners.map(r=>({r,base:r.base}));
   const batter=spawnRunner(kicker.position.x,kicker.position.z);
-  runningPlay={prior,batter,extra:0,resolved:false,retired:new Set()};kicker.visible=false;
+  runningPlay={prior,batter,extra:0,resolved:false,retired:new Set(),scored:new Set()};kicker.visible=false;
   for(const r of runners)r.target=Math.min(4,r.base+1);
 }
 function resolveRunning(kind,out=false){
@@ -808,26 +808,31 @@ function resolveRunning(kind,out=false){
     runningPlay=null;kicker.visible=true;return;
   }
   const advance=kind==='HOME RUN'?4:kind==='2BH'?2:kind==='SINGLE'?1:1+play.extra;
-  for(const r of runners){const original=r===play.batter?0:play.prior.find(p=>p.r===r).base;r.target=kind==='SINGLE'?Math.min(4,original+1):kind==='HOME RUN'||kind==='2BH'?Math.max(r.base,Math.min(4,original+advance)):r.target;}
+  for(const r of runners){const original=r===play.batter?0:play.prior.find(p=>p.r===r).base;r.target=kind==='SINGLE'?Math.min(4,original+1):kind==='HOME RUN'||kind==='2BH'?Math.min(4,original+advance):r.target;}
   play.resolved=true;
 }
 function runnerGoal(r){return r.target>r.base?r.base+1:r.target<r.base?r.base-1:r.base;}
 function runnerMoving(r){const p=basePoints[r.base];return r.base!==r.target||Math.hypot(r.model.position.x-p.x,r.model.position.z-p.z)>.02;}
 function updateRunning(dt,now){
   if(!runningPlay)return;
-  for(const r of [...runners]){
+  for(const r of [...runners].sort((a,b)=>b.base-a.base)){
     if(!runnerMoving(r))continue;
+    if(r.target>r.base && runnerGoal(r)<4 && runners.some(o=>o!==r&&o.base===runnerGoal(r)&&!runnerMoving(o)))continue;
     const m=r.model,goal=basePoints[runnerGoal(r)];
     const p=goal;
     const dx=p.x-m.position.x,dz=p.z-m.position.z,d=Math.hypot(dx,dz),step=8*dt;
-    if(d<=step){m.position.set(p.x,0,p.z);r.base=runnerGoal(r);}
+    if(d<=step){m.position.set(p.x,0,p.z);r.base=runnerGoal(r);if(r.mustRetouch===r.base)delete r.mustRetouch;}
     else{m.position.x+=dx/d*step;m.position.z+=dz/d*step;m.rotation.y=Math.atan2(dx,dz);}
     const rig=m.userData.rig,a=runnerMoving(r)?Math.sin(now*.014)*.65:0;
     rig.lLeg.hip.rotation.x=a;rig.rLeg.hip.rotation.x=-a;
     rig.lArm.shoulder.rotation.x=-a;rig.rArm.shoulder.rotation.x=a;
   }
+  if(!runningPlay.resolved && ballState.phase==='field' && !runningPlay.tagup){
+    for(const r of runners)if(r.base===4&&!runningPlay.scored.has(r)){runningPlay.scored.add(r);addRun();}
+    if(match.inning>=7&&match.side===1&&match.score[1]>match.score[0]&&count.outs<2){gameSet();return;}
+  }
   if(runningPlay.resolved&&runners.every(r=>!runnerMoving(r))){
-    for(const r of [...runners])if(r.base===4){addRun();removeRunner(r);}
+    for(const r of [...runners])if(r.base===4){if(!runningPlay.scored?.has(r))addRun();removeRunner(r);}
     runningPlay=null;kicker.visible=true;
     nextPitchAt=Math.max(nextPitchAt,now+1500);
   }
@@ -842,7 +847,7 @@ function walkBatter(){
 function changeRun(delta){
   if(!runningPlay||runningPlay.resolved||!ballState.passedMinimum)return;
   const play=runningPlay;play.extra=Math.max(0,Math.min(2,play.extra+delta));
-  for(const r of runners){const original=r===play.batter?0:play.prior.find(p=>p.r===r).base;r.target=r.base===4?4:Math.min(4,original+(play.tagup?0:1)+play.extra);}
+  for(const r of runners){const original=r===play.batter?0:play.prior.find(p=>p.r===r).base;r.target=r.mustRetouch!==undefined?r.mustRetouch:r.base===4?4:Math.min(4,original+(play.tagup?0:1)+play.extra);}
 }
 document.getElementById('advanceBtn').onclick=()=>{if(match.side===0)changeRun(1)};
 document.getElementById('returnBtn').onclick=()=>{if(match.side===0)changeRun(-1)};
@@ -1163,9 +1168,8 @@ function finishStoppedHit(reason='打球停止'){
     finishHitResult('OUT','最低ライン未通過',{out:true});
   }else if(ballState.entered2BH){
     finishHitResult('2BH',`${reason} / 2BHゾーン到達`);
-  }else{
-    holdBall(fielders.reduce((a,b)=>a.model.position.distanceTo(ballState.pos)<b.model.position.distanceTo(ballState.pos)?a:b),true);
-  }
+  }else if(inSecondPocket(ballState.pos)){finishHitResult('SINGLE','2塁横の空洞で停止');}
+  else{ballState.vel.set(0,0,0);}
 }
 
 function classifyPitch(){
@@ -1623,7 +1627,7 @@ function inSecondPocket(p){
   return p.x>34.56+.42 && p.x<46.44+.42 && p.z>31.62+.42 && p.z<bottomLowFront+.42;
 }
 function foulOutside(p){
-  if(p.z>=pillarDefs[1].z+pillarDefs[1].d/2 && p.x>=leftWallX-.42 && p.x<=46.44+.42 && p.z<=grassZ1+.42)return false;
+  if(p.z>=31.62 && p.x>=leftWallX-.42 && p.x<=46.44+.42 && p.z<=grassZ1+.42)return false;
   const b1=basePoints[1], b3=basePoints[3], r=.42;
   const z=Math.max(strikeZ,p.z);
   const m1=(b1.x-.62-strikeLeft)/(b1.z-strikeZ);
@@ -1703,7 +1707,8 @@ function updateFielding(dt,now){
   if(!fieldChaser||Math.hypot(tx-fieldChaser.model.position.x,tz-fieldChaser.model.position.z)>bestDist+2)fieldChaser=best;
   const f=fieldChaser,m=f.model,r=m.userData.rig;
   const dx=tx-m.position.x,dz=tz-m.position.z,d=Math.hypot(dx,dz);
-  if(d>.12){
+  if(d>.12 && v.length()<.55){moveCover(f,{x:tx,z:tz},dt,now);}
+  else if(d>.12){
     const travel=Math.min(d,7.5*dt),a=dx/d*travel,b=dz/d*travel;
     m.rotation.y=Math.atan2(dx,dz);
     if(legalFielderPosition(m.position.x+a,m.position.z+b)){m.position.x+=a;m.position.z+=b;}
@@ -1724,7 +1729,7 @@ function updateFielding(dt,now){
     if(!ballState.groundTouched){
       if(!runningPlay){finishHitResult('OUT','フライ捕球',{out:true});return;}
       const play=runningPlay;retireRunner(play.batter,'フライ捕球');play.tagup=true;play.extra=0;
-      for(const {r,base} of play.prior){if(!runners.includes(r))continue;r.base=r.target=base;r.model.position.set(basePoints[base].x,0,basePoints[base].z);}
+      for(const {r,base} of play.prior){if(!runners.includes(r))continue;r.target=base;r.mustRetouch=base;}
       holdBall(other);flash('OUT');
     }
     else{holdBall(other);}
@@ -1769,10 +1774,10 @@ function forcedRunner(b){
 }
 function retireRunner(r,reason){
  if(count.outs>=3||!runningPlay||!runners.includes(r))return;
- runningPlay.retired.add(r);removeRunner(r);count.outs++;ballState.result='OUT';flash('OUT');ballState.reason=reason;
+ const force=[1,2,3,4].some(b=>forcedRunner(b)===r);runningPlay.retired.add(r);removeRunner(r);count.outs++;if(count.outs===3&&(force||r===runningPlay.batter&&r.base===0)){const n=runningPlay.scored?.size||0;runs-=n;match.score[match.side]-=n;match.lines[match.side][match.inning-1]-=n;}ballState.result='OUT';flash('OUT');ballState.reason=reason;
 }
 function checkBase(b,f){
- const r=forcedRunner(b);if(r){retireRunner(r,b+'塁 フォースアウト');return;}
+ const r=runners.find(r=>r.mustRetouch===b)||forcedRunner(b);if(r){retireRunner(r,b+'塁 フォースアウト');return;}
  ballState.result='SAFE';flash('SAFE');ballState.reason=(b===4?'本塁':b+'塁')+' 送球到達';
 }
 function startRelay(b){
@@ -1796,16 +1801,22 @@ function hitRunnerOnSegment(a,b){
  return false;
 }
 function recoverThrow(){const p=ballState.pos;const f=fielders.reduce((a,b)=>a.model.position.distanceTo(p)<b.model.position.distanceTo(p)?a:b);relay={stage:'recover',receiver:f,p:{x:p.x,z:p.z}};}
+function reflectRelay(prev,q,dt){
+ const v=ballState.pos.clone().sub(prev).multiplyScalar(1/Math.max(dt,.001));
+ ballState.vel.copy(v);const hit=collideHitPillars()||collideHitWalls();
+ if(hit){relay={stage:'bounce',v:ballState.vel.clone()};return true;}return false;
+}
 function updateRelay(dt,now){
  if(!runningPlay||ballState.phase!=='field')return;
  if(!relay&&possession)anticipateCovers(possession,dt,now);
  if(relay){const q=relay;
-  if(q.stage==='recover'){if(moveCover(q.receiver,q.p,dt,now)){possession=q.receiver;relay=null;heldSince=now;quietSince=0;}}
-  else if(q.stage==='runner'){const prev=ballState.pos.clone();q.t+=dt;const u=Math.min(1,q.t/q.duration);ballState.pos.copy(q.start).lerp(q.end,u);if(hitRunnerOnSegment(prev,ballState.pos)||u>=1)recoverThrow();}
+  if(q.stage==='bounce'){const prev=ballState.pos.clone();q.v.y-=GRAV*dt;ballState.pos.addScaledVector(q.v,dt);ballState.vel.copy(q.v);collideHitPillars();collideHitWalls();q.v.copy(ballState.vel);if(ballState.pos.y<.42){ballState.pos.y=.42;q.v.y=Math.abs(q.v.y)*.35;q.v.x*=.8;q.v.z*=.8;}q.v.multiplyScalar(Math.pow(.96,dt*60));if(hitRunnerOnSegment(prev,ballState.pos)||q.v.length()<1)recoverThrow();}
+  else if(q.stage==='recover'){if(moveCover(q.receiver,q.p,dt,now)){possession=q.receiver;relay=null;heldSince=now;quietSince=0;}}
+  else if(q.stage==='runner'){const prev=ballState.pos.clone();q.t+=dt;const u=Math.min(1,q.t/q.duration);ballState.pos.copy(q.start).lerp(q.end,u);if(reflectRelay(prev,q,dt)){}else if(hitRunnerOnSegment(prev,ballState.pos)||u>=1)recoverThrow();}
   else if(q.stage==='cover'){
    if(moveCover(q.receiver,q.p,dt,now)){q.stage='flight';q.start=handPosition(q.from);q.end=handPosition(q.receiver);q.duration=Math.max(.12,q.start.distanceTo(q.end)/26);q.t=0;q.miss=Math.random()<.08;if(q.miss){q.end.x+=(Math.random()-.5)*4;q.end.z+=(Math.random()-.5)*4;}possession=null;ballState.reason='送球中';}
   }else{const prev=ballState.pos.clone();q.t+=dt;const u=Math.min(1,q.t/q.duration);ballState.pos.copy(q.start).lerp(q.end,u);ballState.pos.y+=Math.sin(Math.PI*u)*1.1;
-   if(hitRunnerOnSegment(prev,ballState.pos)){recoverThrow();}
+   if(reflectRelay(prev,q,dt)){}else if(hitRunnerOnSegment(prev,ballState.pos)){recoverThrow();}
    else if(u>=1&&q.miss){recoverThrow();}else if(u>=1){possession=q.receiver;relay=null;heldSince=now;quietSince=0;checkBase(q.b,possession);}
   }
  }
@@ -1915,7 +1926,7 @@ function updateBall(dt,now){
       if(ballState.phase==='hit'){
         // Check the actual ball position before a wall can reflect it back.
         const beforeCollision=ballState.pos.clone();
-        if(inSecondPocket(beforeCollision)){ballState.fairLocked=true;ballState.passedMinimum=true;finishHitResult('SINGLE','2塁横の空洞');break;}
+        if(inSecondPocket(beforeCollision))ballState.fairLocked=true;
         collideHitPillars();
         if(!ballState.active)break;
         collideHitWalls();
@@ -1962,16 +1973,7 @@ function updateBall(dt,now){
         finishStoppedHit('打球停止');
       }
 
-      // Hit timer starts at contact, not at pitch release.
-      if(ballState.active && sinceHit>8){
-        if(!ballState.passedMinimum){
-          finishHitResult('OUT','最低ライン未通過',{out:true});
-        }else if(ballState.entered2BH){
-          finishHitResult('2BH','打球追跡終了 / 2BHゾーン到達');
-        }else{
-          holdBall(fielders.reduce((a,b)=>a.model.position.distanceTo(ballState.pos)<b.model.position.distanceTo(ballState.pos)?a:b),true);
-        }
-      }
+
     }
   }
   ball.position.copy(ballState.pos);
