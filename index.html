@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.2.3</title>
+<title>KICK BASE 3D — Three.js v2.2.4</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -60,7 +60,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body data-role="attack" data-live="no" data-camera="kicker">
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.3</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">v2.2.4</div></div>
   <div class="sub"><span id="roleLabel">攻撃</span></div>
 </header>
 
@@ -74,7 +74,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     <b>THREE.JS / Z-BUFFER</b><br>
     Strike zone: 10 tiles<br>
     Ceiling: 9.25 tiles<br>
-    <b style="color:#ffd166">VERSION 2.2.3</b>
+    <b style="color:#ffd166">VERSION 2.2.4</b>
   </div>
 
   <div id="cameraHud" class="panel">
@@ -709,7 +709,7 @@ const basePoints=[{x:4.20,z:.65},{x:1.20,z:31.85},{x:38.65,z:43.28},{x:27.0,z:17
 let runners=[],runningPlay=null,runs=0;
 const match={inning:1,side:0,score:[0,0],lines:[[],[]],order:[0,0],over:false};
 let flashUntil=0,scoreKey='';
-let cpuAt=0,cpuSwing=false,lastRole="";
+let cpuAt=0,cpuSwing=false,lastRole="",cpuPlan=null;
 function flash(label){const el=document.getElementById('resultFlash');el.textContent=label;el.style.color=({'HOME RUN!':'#ffd166','OUT':'#ff6464','FOUL':'#ffad55','2 BASE!':'#63dfff','STRIKE':'#ffdf65','BALL':'#75bfff'})[label]||'#8cf29a';el.classList.add('show');flashUntil=performance.now()+1500;}
 function nextBatter(){match.order[match.side]=(match.order[match.side]+1)%5;}
 function addRun(){runs++;match.score[match.side]++;match.lines[match.side][match.inning-1]=(match.lines[match.side][match.inning-1]||0)+1;}
@@ -992,7 +992,7 @@ function resetBall(){
   ballState.bounces=0;ballState.hitBounces=0;ballState.maxZ=31.7;ballState.passedMinimum=false;
   ballState.lastWasHit=false;ballState.swingAttempted=false;ballState.pendingCall=null;ballState.age=0;
   ballState.contactPart=null;ballState.contactQuality=0;ballState.hitStartAge=0;
-  ballState.foulCandidate=false;ballState.foulReason='';
+  ballState.foulCandidate=false;ballState.foulReason='';ballState.fairLocked=false;ballState.fairThirdContact=false;cpuPlan=null;
   ballState.entered2BH=false;ballState.wallHits=0;ballState.pillarHits=0;ballState.ceilingHits=0;
   ball.visible=false;swingActive=false;contactDone=false;
 }
@@ -1045,7 +1045,7 @@ function registerFoul(reason){
 
 function finishHitResult(kind,reason,{out=false,hideBall=false}={}){
   if(!ballState.active||ballState.phase!=='hit')return;
-  if(out && !ballState.entered2BH && !ballState.fairThirdContact && foulOutside(ballState.pos)){registerFoul('ファールライン外側');return;}
+  if(out && !ballState.entered2BH && !ballState.fairLocked && foulOutside(ballState.pos)){registerFoul('ファールライン外側');return;}
   resolveRunning(kind,out);
   nextBatter();flash(({'HOME RUN':'HOME RUN!','2BH':'2 BASE!','IN PLAY':'HIT!'})[kind]||kind);
   ballState.result=kind;
@@ -1245,6 +1245,7 @@ function sampleKickerMotion(now){
 }
 
 function detectPlayerContact(now){
+  if(match.side!==0 && cpuPlan && !cpuPlan.swing)return false;
   if(contactDone||!ballState.active||!(ballState.phase==='pitch'||ballState.phase==='through'))return false;
 
   kicker.updateMatrixWorld(true);
@@ -1419,6 +1420,7 @@ function detectPlayerContact(now){
   }
 
   // Prevent numerical spikes while allowing a clean kick to travel properly.
+  if(match.side!==0 && deliberate){reflected.multiplyScalar(.88+Math.random()*.24);reflected.x+=(Math.random()-.5)*5;}
   const speed=reflected.length();
   if(speed>62)reflected.setLength(62);
 
@@ -1519,6 +1521,7 @@ function collideHitWalls(){
     if(dist<r+t/2 && dist>.0001){
       const nx=dx/dist,nz=dz/dist,dot=ballState.vel.x*nx+ballState.vel.z*nz;
       if(dot<0){
+        if(cz>=strikeZ && !foulOutside({x:cx,z:cz}))ballState.fairLocked=true;
         // Walls are fully live: reflect strongly and retain most horizontal speed.
         ballState.vel.x-=1.82*dot*nx;ballState.vel.z-=1.82*dot*nz;
         ballState.vel.x*=.90;ballState.vel.z*=.90;
@@ -1534,9 +1537,9 @@ function collideHitWalls(){
 function foulOutside(p){
   const b1=basePoints[1], b3=basePoints[3], r=.42;
   const z=Math.max(strikeZ,p.z);
-  const m1=(b1.x-strikeLeft)/(b1.z-strikeZ);
+  const m1=(b1.x-.62-strikeLeft)/(b1.z-strikeZ);
   const m3=(pillarDefs[1].x-pillarDefs[1].w/2-strikeRight)/(b3.z-strikeZ);
-  const left=strikeLeft+m1*(z-strikeZ), right=strikeRight+m3*(z-strikeZ);
+  const left=Math.max(-.5625,strikeLeft+m1*(z-strikeZ)), right=strikeRight+m3*(z-strikeZ);
   return p.x<left-r*Math.hypot(1,m1)-1e-6 || p.x>right+r*Math.hypot(1,m3)+1e-6;
 }
 function collideHitPillars(){
@@ -1572,8 +1575,8 @@ function collideHitPillars(){
       const dot=ballState.vel.x*nx+ballState.vel.z*nz;
       if(dot<0){
         if(P===pillarDefs[1]){
-          if(nz<0 && Math.abs(nz)>=Math.abs(nx)){registerFoul('3塁柱 キッカー側の面');return true;}
-          if(nx<0 && Math.abs(nx)>Math.abs(nz))ballState.fairThirdContact=true;
+          if(!ballState.fairLocked && nz<0 && Math.abs(nz)>=Math.abs(nx)){registerFoul('3塁柱 キッカー側の面');return true;}
+          if(nx<0 && Math.abs(nx)>Math.abs(nz)){ballState.fairThirdContact=true;ballState.fairLocked=true;}
         }
         ballState.vel.x-=1.86*dot*nx;
         ballState.vel.z-=1.86*dot*nz;
@@ -1602,7 +1605,7 @@ function legalFielderPosition(x,z){
 }
 function updateFielding(dt,now){
   const p=ballState.pos,v=ballState.vel;
-  if(!ballState.active||ballState.phase!=='hit'||ballState.entered2BH)return;
+  if(!ballState.active||ballState.phase!=='hit'||ballState.entered2BH||!ballState.passedMinimum)return;
   // Choose the closest reachable interception point, rather than chase with all five.
   const tx=Math.max(.5,Math.min(33.3,p.x+v.x*.22));
   const tz=Math.max(7,Math.min(42.6,p.z+v.z*.22));
@@ -1818,8 +1821,8 @@ function updateBall(dt,now){
         const beforeCollision=ballState.pos.clone();
         collideHitPillars();
         if(!ballState.active)break;
-        if(!ballState.entered2BH && !ballState.fairThirdContact && foulOutside(beforeCollision)){registerFoul('ファールライン外側');break;}
         collideHitWalls();
+        if(!ballState.entered2BH && !ballState.fairLocked && foulOutside(beforeCollision)){registerFoul('ファールライン外側');break;}
         if(!ballState.entered2BH && beforeCollision.z<strikeZ && beforeCollision.z<ballState.contactZ-.42 && ballState.vel.z<0 && !ballState.passedMinimum && ballState.wallHits===0 && ballState.pillarHits===0){registerFoul('後方への打球');break;}
         ballState.maxZ=Math.max(ballState.maxZ,ballState.pos.z);
         if(ballState.pos.z>=MIN_HIT_Z)ballState.passedMinimum=true;
@@ -1895,7 +1898,23 @@ function updateOpponent(now){
   cpuSwing=false;
   if(attack&&now>=cpuAt){aimSlider.value=(Math.random()*4-2).toFixed(1);speedSlider.value=85+Math.floor(Math.random()*46);selectSpin(Math.floor(Math.random()*3)-1);updateReadouts();startPitch();cpuAt=now+1800;}
  }else if(ballState.active){cpuAt=now+1800;}
- if(!attack&&!cpuSwing&&ballState.phase==='pitch'&&ballState.pos.z<8.4){cpuSwing=true;KICKER.x=Math.max(BATTER_CENTER-BATTER_X_RANGE,Math.min(BATTER_CENTER+BATTER_X_RANGE,ballState.pos.x));kicker.position.x=KICKER.x;startSwing(.35+Math.random()*.45,now);}
+ if(!attack&&!cpuSwing&&ballState.phase==='pitch'&&ballState.pos.z<13){
+  if(!cpuPlan){
+    const p=ballState.pos.clone(),v=ballState.vel.clone();let n=ballState.bounces,spin=ballState.pitchSpin||0,elapsed=ballState.spinContactTime||0;
+    let zoneX=p.x,zoneY=p.y,zoneN=n,recorded=false;
+    for(let i=0;i<1500&&p.z>3.65;i++){
+      const dt=.004;elapsed+=dt;v.y-=GRAV*dt;p.addScaledVector(v,dt);
+      if(p.y<.42&&v.y<0){p.y=.42;v.y=Math.max(-v.y*.52,recorded?3.2:4);v.x*=.997;v.z*=.997;v.x+=spin*2.4*Math.min(elapsed,.65);spin*=Math.exp(-.32*elapsed);elapsed=0;n++;}
+      if(!recorded&&p.z<=strikeZ){zoneX=p.x;zoneY=p.y;zoneN=n;recorded=true;}
+    }
+    const edge=Math.min(zoneX-strikeLeft,strikeRight-zoneX);
+    const croc=zoneY<.9&&Math.min(Math.abs(zoneX-(strikeLeft-.48)),Math.abs(zoneX-(strikeRight+.48)))<=.81;
+    const probability=zoneN<=2?.06:croc?.12:edge>1?.94:edge>=0?.80:edge>-.8?.25:.035;
+    cpuPlan={swing:Math.random()<probability,x:p.x+(Math.random()-.5)*1.25,trigger:3.65+Math.abs(ballState.vel.z)*(.15+Math.random()*.13),lift:Math.random()*.95};
+    if(!cpuPlan.swing){cpuSwing=true;KICKER.x=zoneX<BATTER_CENTER?BATTER_CENTER+BATTER_X_RANGE:BATTER_CENTER-BATTER_X_RANGE;kicker.position.x=KICKER.x;}
+  }
+  if(cpuPlan.swing&&!cpuSwing){KICKER.x=Math.max(BATTER_CENTER-BATTER_X_RANGE,Math.min(BATTER_CENTER+BATTER_X_RANGE,cpuPlan.x));kicker.position.x=KICKER.x;if(ballState.pos.z<=cpuPlan.trigger){cpuSwing=true;startSwing(cpuPlan.lift,now);}}
+ }
  if(attack&&ballState.phase==='field'&&possession&&!relay&&runningPlay){
   const moving=runners.filter(runnerMoving);if(!moving.length){closeFieldPlay();cpuAt=now+1800;}else if(now>=cpuAt){const b=moving.map(runnerGoal).find(b=>forcedRunner(b));if(b)startRelay(b);else startRunnerThrow();cpuAt=now+650;}
  }
