@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KICK BASE 3D — Three.js v2.0.1</title>
+<title>KICK BASE 3D — Three.js v2.0.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -39,6 +39,8 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 #padGuide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:#c4cdd3;pointer-events:none}
 #padThumb{position:absolute;left:50%;top:62%;width:32px;height:32px;border-radius:50%;transform:translate(-50%,-50%);background:#61b9e8;border:2px solid #d8f4ff;box-shadow:0 3px 10px #0008;pointer-events:none}
 #note{flex-basis:100%;font-size:9px;color:#8f9aa3;padding:0 2px 2px}
+#pitchType{display:none;gap:4px;align-items:center}body[data-camera="pitcher"] #pitchType{display:flex}
+#pitchType button.active{background:#e8a24a;color:#17120d}
 #fatal{display:none;position:absolute;inset:20px;background:#351919e8;border:1px solid #a44;border-radius:12px;padding:16px;color:#fff;z-index:20}
 @media(max-width:650px){
   header{height:48px}.title{font-size:12px}.sub{font-size:9px}
@@ -52,7 +54,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 <body>
 <div id="app">
 <header>
-  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v2.0.1</div></div>
+  <div><div class="title">KICK BASE 3D</div><div class="sub">ARENA 01 — Three.js / WebGL migration v2.0.2</div></div>
   <div class="sub">1 unit = 1 floor tile</div>
 </header>
 
@@ -97,6 +99,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
   <span id="aimReadout" class="readout">中央</span>
   <label>速度 <input id="speedSlider" type="range" min="70" max="180" value="100" step="1"></label>
   <span id="speedReadout" class="readout">100%</span>
+  <span id="pitchType" aria-label="球種"><button data-spin="-1">左カーブ</button><button data-spin="0" class="active">ストレート</button><button data-spin="1">右カーブ</button></span>
   <button id="pitchBtn">PITCH</button><button id="advanceBtn" disabled>進塁</button>
   <span id="throwControls" hidden><button data-throw="1">1塁へ</button><button data-throw="2">2塁へ</button><button data-throw="3">3塁へ</button><button data-throw="4">本塁へ</button><button id="throwRunner">走者へ送球</button><button id="endPlay">プレー終了</button></span>
   <button id="testBtn">自動検証</button><button id="diagBtn">検証ログ</button>
@@ -109,7 +112,7 @@ input[type=range]{width:110px;accent-color:#e8a24a}
     </div>
     <div id="padLift" class="readout">LIFT 0%</div>
   </div>
-  <div id="note">守備5人・自動追球・フライアウト・ゴロ捕球。自動走塁・進塁ボタン・得点。送球によるアウトは未実装。</div>
+  <div id="note">守備5人・自動追球・フライアウト・ゴロ捕球。自動走塁・進塁ボタン・得点。投手視点で球種選択。横回転は固定。</div>
 </div>
 </div>
 
@@ -814,7 +817,7 @@ function syncCamera(){
   camera.lookAt(orbit.target);
 }
 function setView(name){
-  currentView=name;
+  currentView=name;document.body.dataset.camera=name;
   const p=presets[name];
   camera.fov=p.fov;camera.updateProjectionMatrix();
   camera.position.fromArray(p.pos);orbit.target.fromArray(p.target);
@@ -875,6 +878,10 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.data
 
 // --- UI ---
 const aimSlider=document.getElementById('aimSlider'),speedSlider=document.getElementById('speedSlider');
+let selectedSpin=0;
+const spinButtons=document.querySelectorAll('[data-spin]');
+function selectSpin(v){selectedSpin=v;spinButtons.forEach(b=>b.classList.toggle('active',+b.dataset.spin===v));}
+spinButtons.forEach(b=>b.onclick=()=>{if(!ballState.active&&!runningPlay)selectSpin(+b.dataset.spin);});
 function updateReadouts(){
   const aim=+aimSlider.value,speed=+speedSlider.value;
   document.getElementById('aimReadout').textContent=Math.abs(aim)<.05?'中央':`${aim<0?'左':'右'} ${Math.abs(aim).toFixed(1)}タイル`;
@@ -949,6 +956,7 @@ function startPitch(){
   autoTarget=null;
   diag={mode:'手動',speed:+speedSlider.value};
   resetBall();
+  ballState.pitchSpin=selectedSpin;ballState.spinContactTime=0;
   timingFrozen=false;
   frozenTimingPct=0;inputTimingPct=null;
   ballState.active=true;ballState.phase='windup';ballState.result='PITCHING';ballState.reason='投球モーション';
@@ -959,7 +967,7 @@ document.getElementById('pitchBtn').onclick=startPitch;
 document.getElementById('diagBtn').onclick=()=>{const el=document.getElementById('diagLog');el.hidden=!el.hidden;renderDiag();};
 document.getElementById('testBtn').onclick=()=>{
  if(ballState.active||runningPlay)return;
- aimSlider.value=0;updateReadouts();
+ aimSlider.value=0;selectSpin(0);updateReadouts();
  KICKER.x=BATTER_CENTER;kicker.position.x=KICKER.x;
  startPitch();autoTarget=testTargets[autoIndex++%testTargets.length];
  diag.mode=`自動 Z=${autoTarget}`;document.getElementById('diagLog').hidden=false;
@@ -1662,6 +1670,7 @@ function updateBall(dt,now){
     for(let step=0;step<physicsSteps;step++){
       const stepNow=now-(physicsSteps-1-step)*stepDt*1000;
       if(ballState.phase==='pitch'||ballState.phase==='through'){updateKickerAnim(stepNow);sampleKickerMotion(stepNow);}
+      if(ballState.phase==='pitch'||ballState.phase==='through')ballState.spinContactTime+=stepDt;
       ballState.vel.y-=GRAV*stepDt;
       ballState.pos.addScaledVector(ballState.vel,stepDt);
 
@@ -1685,6 +1694,12 @@ function updateBall(dt,now){
             const minRebound=ballState.phase==='through'?3.2:4.0;
             ballState.vel.y=Math.max(-ballState.vel.y*.52,minRebound);
             ballState.vel.x*=.997;ballState.vel.z*=.997;
+            // Fixed spin per pitch type; lateral impulse occurs only at floor contact.
+            // Longer flight at lower forward speed yields more lateral displacement.
+            const elapsed=ballState.spinContactTime||0;
+            ballState.vel.x+=(ballState.pitchSpin||0)*2.4*Math.min(elapsed,.65);
+            ballState.pitchSpin=(ballState.pitchSpin||0)*Math.exp(-.32*elapsed);
+            ballState.spinContactTime=0;
             ballState.bounces++;
           }
         }
