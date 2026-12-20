@@ -22,3 +22,7 @@ jobs:
           done
           CHROME="$(which google-chrome)" python -u tests/browser.py
           CHROME="$(which google-chrome)" python -u tests/network.py
+      - name: Opt-in live RTC and Firebase
+        if: contains(github.event.head_commit.message, '[live-room]')
+        timeout-minutes: 5
+        run: CHROME="$(which google-chrome)" python -u tests/live.py
