@@ -938,11 +938,32 @@ function renderMatch(){
  if(gameTime()>flashUntil)document.getElementById('resultFlash').classList.remove('show');
 }
 match.lines[0][0]=0;
+// Three occupied bases plus the kicker. Keep geometry and materials alive
+// between plays, but never reuse a runner's identity, ability or pose.
+const spareRunners=[];
+function prepareRunners(){
+  while(spareRunners.length+runners.length<4){
+    const m=makePlayer3D('runner');
+    world.remove(m);
+    m.userData.initialPose=pose(m);
+    spareRunners.push(m);
+  }
+}
 function spawnRunner(x,z,base=0){
-  const model=makePlayer3D('runner');model.position.set(x,0,z);
+  const model=(online&&spareRunners.pop())||makePlayer3D('runner');
+  if(model.userData.initialPose){
+    setPose(model,model.userData.initialPose);
+    world.add(model);
+  }
+  model.position.set(x,0,z);
   const r={model,base,target:base,done:false,ability:batterAbility(),netId:nextNetRunnerId++};runners.push(r);return r;
 }
-function removeRunner(r){world.remove(r.model);runners=runners.filter(x=>x!==r);}
+function removeRunner(r){
+  if(!runners.includes(r))return;
+  world.remove(r.model);
+  runners=runners.filter(x=>x!==r);
+  if(r.model.userData.initialPose&&spareRunners.length<4)spareRunners.push(r.model);
+}
 function beginRunning(){
   if(runningPlay)return;
   const prior=runners.map(r=>({r,base:r.base}));
@@ -2541,6 +2562,7 @@ function randomPlay(){
  return online.seed/4294967296;
 }
 function initEngine(){
+ prepareRunners();
  const link=new Link(netSession.room,performance.now());
  online={link,clock:new Clock(),time:10000,play:0,tick:0,seed:1,history:[],scheduled:[],debug:new URLSearchParams(location.search).has('metrics')};
  nextNetRunnerId=1;

@@ -130,5 +130,27 @@ rows=run(g,"""(async()=>{
 })()"""%json.dumps(stream))
 print('actual guest rAF replay',measure(rows))
 assert measure(rows)['players'] and measure(rows)['kick_to_hit'] is not None
+# Contact must not build geometry even with three occupied bases.
+for p in peers:
+ result=run(p,"""(()=>{
+  clearRunners();initEngine();
+  const available=new Set(spareRunners),times=[];
+  for(let i=0;i<50;i++){
+   for(let base=1;base<=3;base++)spawnRunner(0,0,base);
+   const t=performance.now();beginRunning();times.push(performance.now()-t);
+   if(new Set(runners.map(r=>r.model)).size!==4)throw Error('shared runner');
+   for(const r of runners){
+    const m=r.model;
+    if(!available.has(m)||m.parent!==world||
+       JSON.stringify(pose(m).slice(3))!==JSON.stringify(m.userData.initialPose.slice(3)))
+      throw Error('new model or stale pose');
+    m.rotation.y=2;m.userData.rig.rLeg.hip.rotation.x=1;
+   }
+   clearRunners();
+   if(spareRunners.length!==4)throw Error('pool leak');
+  }
+  times.sort((a,b)=>a-b);return [netMode,times[25],times[47],times[49]]
+ })()""")
+ print('loaded contact median/p95/max ms',result)
 browser.close()
 pw.stop()
