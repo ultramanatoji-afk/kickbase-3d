@@ -46,3 +46,41 @@ jobs:
             curl --retry 3 -fsSL "https://cdn.jsdelivr.net/npm/three@0.187.0/build/$file" -o "../bench/$file"
           done
           CHROME="$(which google-chrome)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python -u tests/compat.py ${{ matrix.engine }}
+  rendezvous:
+    if: contains(github.event.head_commit.message, '[two-machines]')
+    runs-on: ubuntu-latest
+    outputs:
+      pair: ${{ steps.ticket.outputs.pair }}
+    steps:
+      - id: ticket
+        run: python -c 'import os,secrets; print("pair="+secrets.token_hex(24),file=open(os.environ["GITHUB_OUTPUT"],"a"))'
+  player:
+    needs: rendezvous
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [host, guest]
+    outputs:
+      host: ${{ steps.match.outputs.host }}
+      guest: ${{ steps.match.outputs.guest }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install playwright
+      - id: match
+        env:
+          PAIR: ${{ needs.rendezvous.outputs.pair }}
+        run: CHROME="$(which google-chrome)" python -u tests/remote.py ${{ matrix.role }}
+  compare:
+    needs: player
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          HOST: ${{ needs.player.outputs.host }}
+          GUEST: ${{ needs.player.outputs.guest }}
+        run: |
+          echo "$HOST $GUEST"
+          test "${HOST%%-*}" != "${GUEST%%-*}"
+          test -n "$HOST" && test -n "$GUEST" || exit 1
+          test "${HOST#*-}" = "${GUEST#*-}"
