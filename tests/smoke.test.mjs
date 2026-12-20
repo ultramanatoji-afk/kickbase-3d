@@ -22,7 +22,7 @@ test('Game modules parse without running game or network code', () => {
 test('Service worker parses', () => checkSyntax(read('sw.js'), 'commonjs'));
 
 test('Title, metadata and multiplayer protocol agree', () => {
-  const version = html.match(/name="app-version" content="(\d+\.\d+\.\d+)"/)?.[1];
+  const version = html.match(/name="app-version" content="(\d+\.\d+\.\d+(?:-dev|-rc)?)"/)?.[1];
   assert.ok(version);
   assert.equal(html.match(/<title>.* v([^<]+)<\/title>/)?.[1], version);
   assert.equal(html.match(/const NET_VERSION\s*=\s*'([^']+)'/)?.[1], version);
