@@ -21,3 +21,4 @@ jobs:
             curl --retry 3 -fsSL "https://cdn.jsdelivr.net/npm/three@0.187.0/build/$file" -o "../bench/$file"
           done
           CHROME="$(which google-chrome)" python -u tests/browser.py
+          CHROME="$(which google-chrome)" python -u tests/network.py

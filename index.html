@@ -2564,7 +2564,9 @@ function restoreState(d){
  if(!validScore(d.match)||!validSetup(d)||!d.players?.every(validPose)||d.players.length!==6||
     !Array.isArray(d.runners)||d.runners.length>10||!d.runners.every(r=>validPose(r.pose)))throw Error('試合状態が不正です');
  const s=online.link.stats;
- s.equal=JSON.stringify([match,count,runs])===JSON.stringify([d.match,d.count,d.runs]);
+ s.equal=JSON.stringify([match,count,runs,ballState.result,runners.map(r=>[r.netId,r.base,r.target])])===
+         JSON.stringify([d.match,d.count,d.runs,d.result,d.runners.map(r=>[r.id,r.base,r.target])]);
+ if(online.debug)s.positionError=ballState.pos.distanceTo(new THREE.Vector3().fromArray(d.pos));
  if(!s.equal)s.corrections++;
  resetBall();runningPlay=null;
  Object.assign(match,d.match);Object.assign(count,d.count);runs=d.runs;
@@ -2583,13 +2585,14 @@ function restoreState(d){
  ballState.result=d.result;ballState.reason=d.reason;halfEnding=d.halfEnding;
  timingFrozen=d.timingFrozen;frozenTimingPct=d.frozenTimingPct;
  if(d.flash)flash(d.flash);
+ else document.getElementById('resultFlash').classList.remove('show');
  nextPitchAt=gameTime()+d.wait;flashUntil=nextPitchAt;
  if(match.over){match.over=false;gameSet(true)}
  updateHud();
 }
 function launch(value){
  const o=online;
- o.tick=0;o.live=true;o.move=null;o.orders=null;o.history=[];o.scheduled=[];o.signature='';o.contact=null;
+ o.tick=0;o.live=true;o.startedAt=performance.now();o.move=null;o.orders=null;o.history=[];o.scheduled=[];o.signature='';o.contact=null;
  nextPitchAt=0;kickerMotion.lastTime=0;
  applyAction('pitch',value,1-match.side);
 }
@@ -2611,6 +2614,7 @@ function hostInput(kind,value,side,tick){
  if(!['swing','move','run','runner','throw'].includes(kind))return;
  if((side===match.side)!==['swing','move','run'].includes(kind))return;
  if(kind==='swing'&&side!==localSide){
+  if(!Array.isArray(value)||value.length!==2||!value.every(Number.isFinite))return;
   if(ballState.swingAttempted||!['pitch','through'].includes(ballState.phase))return;
   const delta=o.tick-tick;
   const stats=o.link.stats;
@@ -2622,7 +2626,10 @@ function hostInput(kind,value,side,tick){
    const end=o.tick;
    o.tick=tick;o.time=h.time;
    Object.assign(ballState,h.b);ballState.pos.copy(h.pos);ballState.vel.copy(h.vel);
-   kickerMotion.lastTime=0;
+   setPose(kicker,h.pose);
+   kickerMotion.rightFoot.copy(h.motion.rightFoot);
+   kickerMotion.rightKnee.copy(h.motion.rightKnee);
+   kickerMotion.lastTime=h.motion.lastTime;
    applyAction(kind,value,side);
    while(o.tick<end&&['pitch','through'].includes(ballState.phase)){
     o.tick++;o.time+=STEP;updateBall(STEP/1000,o.time);
@@ -2662,7 +2669,7 @@ function incoming(e){
   emit('started',null);
  }else if(e.play===o.play){
   if(e.kind==='boundary'){
-   o.preRoll=0;
+   o.preRoll=0;o.orders=null;
    o.live=false;o.scheduled=[];restoreState(d);
   }else if(e.kind==='input'||e.kind==='contact'||e.kind==='release'||e.kind==='field'){
    if(e.tick>o.tick&&o.live){
@@ -2682,6 +2689,23 @@ function replay(e){
   ballState.pitchSpin=d.spin;o.seed=d.seed;
  }
  if(e.kind==='field'&&runningPlay){
+  // Only the host confirms catches, retirements and scores.
+  if(d.phase==='field'&&d.holder>=0&&d.relay==null&&possession!==fielders[d.holder]){
+   holdBall(fielders[d.holder]);
+   ballState.pos.copy(handPosition(possession));
+   ball.position.copy(ballState.pos);
+  }
+  if(d.retired){
+   for(const r of [...runners])if(d.retired.includes(r.netId)){
+    runningPlay.retired?.add(r);removeRunner(r);
+   }
+  }
+  if(d.tagup)runningPlay.tagup=true;
+  if(validScore(d.match)){
+   Object.assign(match,d.match);Object.assign(count,d.count);runs=d.runs;
+   if(d.result!==ballState.result&&['OUT','SAFE'].includes(d.result))flash(d.result);
+   ballState.result=d.result;ballState.reason=d.reason;
+  }
   o.orders=d;
   fieldChaser=fielders[d.chaser]||null;
   for(const [i,f] of fielders.entries()){
@@ -2691,14 +2715,18 @@ function replay(e){
   coverAssignments=new Map(d.covers.map(([b,i])=>[b,fielders[i]]));
   for(const r of runners){
    const cmd=d.runners.find(v=>v.id===r.netId);
-   if(cmd)r.target=cmd.target;
+   if(cmd){
+    r.target=cmd.target;
+    if(cmd.retouch!=null&&r.base!==cmd.retouch)r.mustRetouch=cmd.retouch;
+   }
   }
  }
  if(e.kind==='contact'){
   const error=o.contact?new THREE.Vector3().fromArray(o.contact.pos).distanceTo(new THREE.Vector3().fromArray(d.pos)):Infinity;
   o.link.stats.contactError=error;
-  if(error>.01||o.contact.vel.some((v,i)=>Math.abs(v-d.vel[i])>.01)){
+  if(!o.contact||error>.01||o.contact.vel.some((v,i)=>Math.abs(v-d.vel[i])>.01)){
    o.link.stats.corrections++;
+   o.contact=d;
    if(!runningPlay&&['pitch','through'].includes(ballState.phase)){
     setPose(kicker,d.pose);KICKER.x=d.pose[0];beginRunning();
     contactDone=true;ballState.phase='hit';ballState.hitStartAge=ballState.age;ballState.contactZ=d.pos[2];
@@ -2713,12 +2741,13 @@ function updateEvents(previous){
  const o=online,b=ballState;
  if(previous==='windup'&&b.phase==='pitch')emit('release',{pos:b.pos.toArray(),vel:b.vel.toArray(),spin:b.pitchSpin,seed:o.seed});
  if(o.live){
-  const key=[b.phase,b.result,count.outs,fielders.indexOf(fieldChaser),fielders.indexOf(possession),relay?.stage,relay?.b,...runners.map(r=>[r.netId,r.base,r.target])].join('|');
+  const key=[b.phase,b.result,count.outs,runs,fielders.indexOf(fieldChaser),fielders.indexOf(possession),relay?.stage,relay?.b,...runners.map(r=>[r.netId,r.base,r.target])].join('|');
   if(key!==o.signature){
    o.signature=key;
-   emit('field',{phase:b.phase,result:b.result,outs:count.outs,chaser:fielders.indexOf(fieldChaser),holder:fielders.indexOf(possession),
+   emit('field',{phase:b.phase,result:b.result,reason:b.reason,match,count,runs,
+    retired:[...(runningPlay?.retired||[])].map(r=>r.netId),tagup:!!runningPlay?.tagup,chaser:fielders.indexOf(fieldChaser),holder:fielders.indexOf(possession),
     covers:[...coverAssignments].map(([b,f])=>[b,fielders.indexOf(f)]),routes:fielders.map(f=>({goal:f.navRoute?.goal,points:f.navRoute?.points,speed:fieldRunSpeed(f)})),relay:relay&&{stage:relay.stage,base:relay.b},
-    runners:runners.map(r=>({id:r.netId,base:r.base,target:r.target,speed:runSpeed(r)}))});
+    runners:runners.map(r=>({id:r.netId,base:r.base,target:r.target,retouch:r.mustRetouch,speed:runSpeed(r)}))});
   }
  }
  const end=match.over||!b.active&&!runningPlay&&!relay;
@@ -2737,7 +2766,8 @@ function fixedStep(){
  const previous=ballState.phase;
  if(netMode==='host'&&['pitch','through'].includes(previous)){
   const b=ballState;
-  o.history.push({tick:o.tick,time:o.time,pos:b.pos.clone(),vel:b.vel.clone(),b:{phase:b.phase,bounces:b.bounces,pitchSpin:b.pitchSpin,spinContactTime:b.spinContactTime,age:b.age,pendingCall:b.pendingCall}});
+  o.history.push({tick:o.tick,time:o.time,pose:pose(kicker),
+   motion:{rightFoot:kickerMotion.rightFoot.clone(),rightKnee:kickerMotion.rightKnee.clone(),lastTime:kickerMotion.lastTime},pos:b.pos.clone(),vel:b.vel.clone(),b:{phase:b.phase,bounces:b.bounces,pitchSpin:b.pitchSpin,spinContactTime:b.spinContactTime,age:b.age,pendingCall:b.pendingCall}});
   if(o.history.length>25)o.history.shift();
  }
  o.tick++;o.time+=STEP;
@@ -2755,13 +2785,28 @@ function pump(now,ms){
  }
  const start=o.debug?performance.now():0;
  if(!o.clock.step(ms,fixedStep))s.stalls++;
+ if(o.debug&&ballState.active){
+  const p=ballState.pos;
+  if(o.prev&&o.prev.phase===ballState.phase&&o.prev.play===o.play&&o.tick>o.prev.tick){
+   const distance=p.distanceTo(o.prev.pos);
+   const dt=(o.tick-o.prev.tick)/60;
+   if(distance>Math.max(o.prev.speed,ballState.vel.length())*dt+.42)s.jumps=(s.jumps||0)+1;
+  }
+  o.prev={pos:p.clone(),tick:o.tick,play:o.play,phase:ballState.phase,speed:ballState.vel.length()};
+ }
  if(o.debug){
   s.physics=performance.now()-start;s.fps=1000/ms;s.play=o.play;s.tick=o.tick;s.queue=l.queue.length;
  }
  const networkAt=o.debug?performance.now():0;
  const packet=l.packet(now);
  if(packet)sendNet(packet);
- if(o.debug)s.sendMs=performance.now()-networkAt;
+ if(o.debug){
+  s.sendMs=performance.now()-networkAt;
+  s.received=l.rx;s.sent=l.id;s.pending=l.pending.size;
+  s.unconfirmed=l.id-(l.queue[0]?.id??l.id+1)+1;
+  s.rtcBuffered=netSession.rtcControl?.bufferedAmount||0;
+  s.age=now-l.lastRx;
+ }
 }
 
 function applyAction(kind,value,side){if(choosingLineup||match.over||halfEnding)return;const attack=match.side===side;
@@ -2772,35 +2817,25 @@ function applyAction(kind,value,side){if(choosingLineup||match.over||halfEnding)
  if(kind==='runner'&&!attack)startRunnerThrow();
 }
 // Only animated joints are synchronized. Static meshes stay in local memory.
-const netRound=n=>Math.round(n*1000)/1000;
-const netVec=v=>[netRound(v.x),netRound(v.y),netRound(v.z)];
+
 function poseJoints(m){
  const r=m.userData.rig;
  return r.netJoints||(r.netJoints=[r.pelvis,r.lLeg.hip,r.lLeg.knee,r.rLeg.hip,r.rLeg.knee,r.lArm.shoulder,r.lArm.elbow,r.rArm.shoulder,r.rArm.elbow]);
 }
 function pose(m){
- const a=[...netVec(m.position),netRound(m.rotation.y),m.visible?1:0];
- for(const joint of poseJoints(m)){const r=joint.rotation;a.push(netRound(r.x),netRound(r.y),netRound(r.z));}
+ const a=[...m.position.toArray(),m.rotation.y,m.visible?1:0];
+ for(const joint of poseJoints(m)){const r=joint.rotation;a.push(r.x,r.y,r.z);}
  return a;
 }
-const netLerp=(a,b,t)=>a+(b-a)*t;
-function netAngle(a,b,t){
- let delta=(b-a)%(Math.PI*2);
- if(delta>Math.PI)delta-=Math.PI*2;
- if(delta< -Math.PI)delta+=Math.PI*2;
- return a+delta*t;
-}
 function validPose(p){return Array.isArray(p)&&p.length===32&&p.every(Number.isFinite);}
-function setPose(m,p,from=p,t=1,keepX=false){
- if(!keepX)m.position.x=netLerp(from[0],p[0],t);
- m.position.y=netLerp(from[1],p[1],t);m.position.z=netLerp(from[2],p[2],t);
- m.rotation.y=netAngle(from[3],p[3],t);m.visible=!!p[4];
+function setPose(m,p){
+ m.position.fromArray(p);
+ m.rotation.y=p[3];m.visible=!!p[4];
  let i=5;
  for(const joint of poseJoints(m)){
-  joint.rotation.set(netAngle(from[i],p[i],t),netAngle(from[i+1],p[i+1],t),netAngle(from[i+2],p[i+2],t));i+=3;
+  joint.rotation.set(p[i],p[i+1],p[i+2]);i+=3;
  }
 }
-
 function readyOnline(){if(!netSession?.established||netReady[localSide])return;netReady[localSide]=true;document.querySelectorAll('#lineupScreen select').forEach(el=>el.disabled=true);document.getElementById('lineupStart').disabled=true;document.getElementById('lineupStart').textContent='相手の編成を待っています…';if(netMode==='guest')sendNet({type:'ready',bat:battingOrders[localSide],field:fieldOrders[localSide]});else tryStartOnline();}
 function tryStartOnline(){if(netMode!=='host'||!netReady.every(Boolean))return;if(sendNet({type:'start',bat:battingOrders,field:fieldOrders}))beginOnline();}
 function beginOnline(){initEngine();document.getElementById('lineupScreen').hidden=true;document.getElementById('inviteBox')?.remove();document.getElementById('networkCancel')?.remove();document.getElementById('app').inert=false;choosingLineup=false;lastRole='';updateHud();}
@@ -2953,7 +2988,7 @@ function attachDirectChannel(s,ch){
   s.rtcLastRx=performance.now();
   if(s.rtcMotion?.readyState==='open'&&s.rtcControl?.readyState==='open'){
    clearTimeout(s.rtcConnectTimer);s.rtcConnectTimer=null;
-   s.lastDbState=-Infinity;s.lastDbMove=-Infinity;
+
   }
  };
  ch.onopen=opened;if(ch.readyState==='open')opened();

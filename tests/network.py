@@ -1,0 +1,55 @@
+"""Playwright deterministic network. Uses real game steps, synthetic transport time."""
+from harness import browser,pw,page,run,json
+import random,math,statistics
+players=[page(),page()]
+def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0):
+ rng=random.Random(20261220)
+ wire=[]
+ coords=[{},{}]
+ totals=[0,0]
+ for i,x in enumerate(players):
+  run(x,f"online=null;netMode='{['host','guest'][i]}';localSide={side^i};netSession={{room:'sim',subscriptions:[]}};openLineup();beginOnline();online.link.lastRx=0;true")
+ run(players[1-side],"netAction('pitch',[0,120,-1])")
+ for t in range(0,45000,50):
+  done=[]
+  for i,x in enumerate(players):
+   if i and 1300<=t<1300+stall:continue
+   due=[v for v in wire if v[0]<=t and v[1]==i]
+   wire=[v for v in wire if v not in due]
+   # Each pair advances 50ms. Host at 60Hz, guest at 40Hz.
+   state=run(x,"""(()=>{
+    const t=%d,l=online.link,track=[];
+    for(const packet of %s)l.receive(packet,t);
+    for(const e of l.inbox.splice(0))incoming(e);
+    for(let f=0;f<%d;f++)online.clock.step(50/%d,()=>{
+     if(match.side===localSide&&ballState.phase==='pitch'&&!ballState.swingAttempted&&ballState.pos.z<10)
+       netAction('swing',[ballState.pos.x,.6]);
+     fixedStep();
+     if(ballState.phase==='pitch')track.push([online.tick,ballState.pos.toArray()]);
+    });
+    return [l.packet(t),track,online.play===1&&!online.live&&!l.queue.length]
+   })()"""%(t,json.dumps([v[2] for v in due]),3-i,3-i))
+   packet,points,ready=state
+   done.append(ready)
+   coords[i].update(points)
+   if packet:
+    totals[i]+=len(json.dumps(packet,ensure_ascii=False,separators=(',',':')).encode())
+    if rng.random()<loss or 1100<=t<1100+outage:continue
+    at=t+max(0,rtt/2+rng.uniform(-jitter,jitter))
+    wire.append((at,1-i,packet))
+    if jitter and rng.random()<.25:wire.append((at+150,1-i,packet))
+  if done==[True,True]:break
+ else:raise AssertionError(('timeout',rtt,side))
+ a,b=[run(x,'[match,count,runs,ballState.result,runners.map(r=>[r.netId,r.base,r.target]),teams,battingOrders,fieldOrders,online.seed]') for x in players]
+ assert a==b,(rtt,side,a[:5],b[:5])
+ errors=[math.dist(coords[0][k],coords[1][k]) for k in coords[0].keys()&coords[1].keys()]
+ assert len(errors)>10
+ print('network',rtt,side,jitter,loss,outage,stall,'ms',t,'bytes',totals,'samples',len(errors),'mean/max',statistics.mean(errors),max(errors),'result',a[3])
+ assert max(errors)<=.042
+for rtt in (0,50,100,300,500,1000):
+ for side in (0,1):scenario(rtt,side)
+scenario(100,0,40,.05,500,0)
+scenario(300,1,120,.10,1000,500)
+scenario(1000,0,400,.25,3000,1000)
+browser.close()
+pw.stop()
