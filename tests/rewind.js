@@ -10,7 +10,7 @@
   incoming(invalid);
   if(ballState.swingAttempted||online.scheduled.length)throw Error('invalid swing accepted');
  }
- const historical=online.history.find(h=>h.tick===46);
+ const historical=online.history.find(h=>h?.tick===46);
  incoming(action);
  if(!ballState.swingAttempted||diag.input.z!==historical.pos.z||online.tick!==50)throw Error('rewind');
  const mark=swingStart;

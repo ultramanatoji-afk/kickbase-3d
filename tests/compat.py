@@ -5,7 +5,7 @@ if kind!='chromium':
  browser.close()
  browser=getattr(pw,kind).launch(headless=False)
 for w,h in [(390,844),(1024,768)]:
- p=browser.new_page(viewport={'width':w,'height':h},has_touch=True)
+ p=browser.new_context(viewport={'width':w,'height':h},has_touch=True).new_page()
  p.on('pageerror',lambda e:print('script error',e.message))
  p.route('https://cdn.jsdelivr.net/**',lambda r:r.fulfill(path=root.parent/'bench'/r.request.url.split('/')[-1],headers={'Access-Control-Allow-Origin':'*','Content-Type':'text/javascript'}))
  p.goto(url+'?room='+'4d40'+'0'*28+'&v=2.9.2')
