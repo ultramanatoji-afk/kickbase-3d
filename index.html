@@ -2592,7 +2592,7 @@ function restoreState(d){
 }
 function launch(value){
  const o=online;
- o.tick=0;o.observed=new Map();o.draw=null;o.live=true;o.startedAt=performance.now();o.move=null;o.orders=null;o.history.length=0;o.scheduled=[];o.signature='';o.contact=null;
+ o.tick=0;o.observed=new Map();o.draw=null;o.live=true;o.startedAt=performance.now();o.move=null;o.orders=null;o.scheduled=[];o.signature='';o.contact=null;
  nextPitchAt=0;kickerMotion.lastTime=0;
  quietSince=0;heldSince=0;
  applyAction('pitch',value,1-match.side);
@@ -2623,7 +2623,7 @@ function hostInput(kind,value,side,tick){
   if(delta>Math.min(24,Math.ceil((100+stats.rtt+stats.jitter*2)/STEP))||delta< -24)return;
   if(delta>0){
    const h=o.history[tick%25];
-   if(h?.tick!==tick)return;
+   if(h?.play!==o.play||h.tick!==tick)return;
    // Replay only the uncommitted pitch. No score, field or result rollback.
    const end=o.tick;
    o.tick=tick;o.time=h.time;
@@ -2752,7 +2752,10 @@ function repairField(d){
 function replay(e){
  const d=e.data,o=online;
  if(netMode==='host')return hostInput(d.kind,d.value,1-localSide,e.tick);
- if(e.kind==='input')applyAction(d.kind,d.value,d.side);
+ if(e.kind==='input'){
+  if(d.kind==='swing'&&d.side===match.side&&d.side!==localSide)hostInput('swing',d.value,d.side,e.tick);
+  else applyAction(d.kind,d.value,d.side);
+ }
  if(e.kind==='release'&&o.tick===e.tick){
   ballState.pos.fromArray(d.pos);ballState.vel.fromArray(d.vel);
   ballState.pitchSpin=d.spin;o.seed=d.seed;
@@ -2867,13 +2870,13 @@ function fixedStep(){
  }
  if(o.live&&o.clock.rest<STEP-1e-9)sampleDisplay(o);
  const previous=ballState.phase;
- if(netMode==='host'&&['pitch','through'].includes(previous)){
+ if(match.side!==localSide&&['pitch','through'].includes(previous)){
   const b=ballState;
   const h=o.history[o.tick%25]??={
    b:{},pose:[],motion:{rightFoot:new THREE.Vector3(),rightKnee:new THREE.Vector3()},
    pos:new THREE.Vector3(),vel:new THREE.Vector3()
   };
-  h.tick=o.tick;h.time=o.time;pose(kicker,h.pose);
+  h.play=o.play;h.tick=o.tick;h.time=o.time;pose(kicker,h.pose);
   h.motion.rightFoot.copy(kickerMotion.rightFoot);h.motion.rightKnee.copy(kickerMotion.rightKnee);
   h.motion.lastTime=kickerMotion.lastTime;h.pos.copy(b.pos);h.vel.copy(b.vel);
   const v=h.b;
