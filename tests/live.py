@@ -15,7 +15,7 @@ def exchange(route,label,action,drop=False):
  end=time.monotonic()+15
  while time.monotonic()<end:
   for x in (h,g):run(x,'pump(performance.now(),0);true')
-  if run(g,'online.link.rx')==goal and run(h,'online.link.queue.length')==0:break
+  if run(g,'online.link.rx')==goal and run(h,'online.link.queue.length+online.link.inbox.length')==0 and run(g,'online.link.inbox.length')==0:break
   h.wait_for_timeout(30)
  else:raise TimeoutError(label)
  assert run(h,'online.link.stats.route')==route,label
@@ -38,6 +38,11 @@ try:
    incoming=e=>{window.applied.push(e.id);accept(e)};
   })()""")
  exchange('rtc','pitch',"hostInput('pitch',[0,110,0],1,0)")
+ for i in range(100):
+  for x in (g,h):run(x,'pump(performance.now(),0);true')
+  if not run(h,'online.awaitStart'):break
+  h.wait_for_timeout(25)
+ assert not run(h,'online.awaitStart')
  exchange('firebase','release',"for(let i=0;i<30;i++)fixedStep()")
  for x in (h,g):
   run(x,"""online.preRoll=0;while(online.tick<31)fixedStep();
