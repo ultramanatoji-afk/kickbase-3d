@@ -151,16 +151,18 @@ p.route('https://cdn.jsdelivr.net/**',lambda r:r.fulfill(path=root.parent/'bench
 p.goto(url+'manifest.webmanifest')
 p.evaluate("caches.open('kickbase-shell-stable-v2')")
 p.evaluate("caches.open('kickbase-shell-4.0.0-dev')")
+p.evaluate("caches.open('kickbase-shell-4.0.0-rc')")
 p.goto(url+'index.html')
 p.evaluate('navigator.serviceWorker.ready')
 p.wait_for_function("!!navigator.serviceWorker.controller")
 keys=p.evaluate('caches.keys()')
 assert "kickbase-shell-4.0.0-dev" not in keys
-assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.0.0-rc' in keys,keys
-assert p.evaluate("caches.match('./engine.mjs?v=4.0.0-rc').then(Boolean)")
+assert "kickbase-shell-4.0.0-rc" not in keys
+assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.0.0' in keys,keys
+assert p.evaluate("caches.match('./engine.mjs?v=4.0.0').then(Boolean)")
 p.context.set_offline(True)
 p.reload()
-assert '4.0.0-rc' in p.title()
+assert '4.0.0' in p.title()
 print('PWA shell upgrade + offline navigation')
 browser.close()
 pw.stop()

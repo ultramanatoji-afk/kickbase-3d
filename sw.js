@@ -1,5 +1,5 @@
-const CACHE='kickbase-shell-4.0.0-rc';
-const SHELL=['./engine.mjs?v=4.0.0-rc','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const CACHE='kickbase-shell-4.0.0';
+const SHELL=['./engine.mjs?v=4.0.0','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
