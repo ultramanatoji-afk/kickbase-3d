@@ -17,6 +17,7 @@ export class Link {
   this.queue.push({id:++this.id,play,tick,kind,data:structuredClone(data)});
  }
  packet(now){
+  if(!this.queue.length&&!this.dirty&&now-this.lastTx<1000)return;
   // Track retry deadlines individually so a missing early packet cannot
   // monopolize every retransmission slot after a burst outage.
   const delay=Math.max(220,Math.min(1500,this.stats.rtt*1.25));

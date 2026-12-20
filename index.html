@@ -2501,7 +2501,7 @@ function animate(now){
   ball.visible=ballState.active||ballState.phase==='field';
   updateFrameHud(now);
   renderDiag();
-  renderer.render(scene,camera);
+  if(online)renderOnline(online);else renderer.render(scene,camera);
   if(online?.debug)Object.assign(online.link.stats,{render:performance.now()-renderAt,frame:performance.now()-last});
 }
 function resetMatch(){
@@ -2592,7 +2592,7 @@ function restoreState(d){
 }
 function launch(value){
  const o=online;
- o.tick=0;o.observed=new Map();o.live=true;o.startedAt=performance.now();o.move=null;o.orders=null;o.history=[];o.scheduled=[];o.signature='';o.contact=null;
+ o.tick=0;o.observed=new Map();o.draw=null;o.live=true;o.startedAt=performance.now();o.move=null;o.orders=null;o.history.length=0;o.scheduled=[];o.signature='';o.contact=null;
  nextPitchAt=0;kickerMotion.lastTime=0;
  quietSince=0;heldSince=0;
  applyAction('pitch',value,1-match.side);
@@ -2622,8 +2622,8 @@ function hostInput(kind,value,side,tick){
   const stats=o.link.stats;
   if(delta>Math.min(24,Math.ceil((100+stats.rtt+stats.jitter*2)/STEP))||delta< -24)return;
   if(delta>0){
-   const h=o.history.find(v=>v.tick===tick);
-   if(!h)return;
+   const h=o.history[tick%25];
+   if(h?.tick!==tick)return;
    // Replay only the uncommitted pitch. No score, field or result rollback.
    const end=o.tick;
    o.tick=tick;o.time=h.time;
@@ -2830,19 +2830,55 @@ function updateEvents(previous){
   o.live=false;o.half=half;o.final=match.over;o.scheduled=[];emit('boundary',checkpoint());
  }
 }
+// Only render between completed ticks. Restore the simulation before any input.
+function sampleDisplay(o){
+ const draw=o.draw??={items:[],size:0};
+ draw.size=0;draw.phase=ballState.phase;
+ saveDisplay(draw,ball);
+ for(const f of fielders)saveDisplay(draw,f.model);
+ for(const r of runners)saveDisplay(draw,r.model);
+}
+function saveDisplay(draw,model){
+ const item=draw.items[draw.size++]??={prev:new THREE.Vector3(),current:new THREE.Vector3()};
+ item.model=model;item.prev.copy(model.position);
+}
+function renderOnline(o){
+ const draw=o.draw;
+ if(!draw||!o.live||draw.phase!==ballState.phase)return renderer.render(scene,camera);
+ const alpha=Math.max(0,Math.min(1,o.clock.rest/STEP));
+ for(let i=0;i<draw.size;i++){
+  const it=draw.items[i],p=it.model.position;
+  it.current.copy(p);
+  if(it.prev.distanceToSquared(p)<4)p.lerpVectors(it.prev,it.current,alpha);
+ }
+ try{return renderer.render(scene,camera)}
+ finally{
+  for(let i=0;i<draw.size;i++){
+   const it=draw.items[i];it.model.position.copy(it.current);
+  }
+ }
+}
 function fixedStep(){
  const o=online;
  if(match.over||o.awaitStart)return;
  if(o.preRoll>0){o.preRoll--;return}
- for(const e of o.scheduled.splice(0)){
+ if(o.scheduled.length)for(const e of o.scheduled.splice(0)){
   if(e.tick<=o.tick)replay(e);else o.scheduled.push(e);
  }
+ if(o.live&&o.clock.rest<STEP-1e-9)sampleDisplay(o);
  const previous=ballState.phase;
  if(netMode==='host'&&['pitch','through'].includes(previous)){
   const b=ballState;
-  o.history.push({tick:o.tick,time:o.time,pose:pose(kicker),
-   motion:{rightFoot:kickerMotion.rightFoot.clone(),rightKnee:kickerMotion.rightKnee.clone(),lastTime:kickerMotion.lastTime},pos:b.pos.clone(),vel:b.vel.clone(),b:{phase:b.phase,bounces:b.bounces,pitchSpin:b.pitchSpin,spinContactTime:b.spinContactTime,age:b.age,pendingCall:b.pendingCall}});
-  if(o.history.length>25)o.history.shift();
+  const h=o.history[o.tick%25]??={
+   b:{},pose:[],motion:{rightFoot:new THREE.Vector3(),rightKnee:new THREE.Vector3()},
+   pos:new THREE.Vector3(),vel:new THREE.Vector3()
+  };
+  h.tick=o.tick;h.time=o.time;pose(kicker,h.pose);
+  h.motion.rightFoot.copy(kickerMotion.rightFoot);h.motion.rightKnee.copy(kickerMotion.rightKnee);
+  h.motion.lastTime=kickerMotion.lastTime;h.pos.copy(b.pos);h.vel.copy(b.vel);
+  const v=h.b;
+  v.phase=b.phase;v.bounces=b.bounces;v.pitchSpin=b.pitchSpin;
+  v.spinContactTime=b.spinContactTime;v.age=b.age;v.pendingCall=b.pendingCall;
  }
  o.tick++;o.time+=STEP;
  simulate(STEP/1000,o.time);
@@ -2859,7 +2895,7 @@ function fixedStep(){
 function pump(now,ms){
  const o=online,l=o.link,s=l.stats;
  if(now-l.lastRx>30000&&!match.over)throw Error('対戦相手の応答がありません');
- for(const e of l.inbox.splice(0))incoming(e);
+ if(l.inbox.length)for(const e of l.inbox.splice(0))incoming(e);
  if(o.move!=null&&now-(o.movedAt||0)>50&&l.queue.length<8){
   const value=o.move;o.move=null;o.movedAt=now;
   if(netMode==='guest')emit('action',{kind:'move',value});
@@ -2906,8 +2942,9 @@ function poseJoints(m){
  const r=m.userData.rig;
  return r.netJoints||(r.netJoints=[r.pelvis,r.lLeg.hip,r.lLeg.knee,r.rLeg.hip,r.rLeg.knee,r.lArm.shoulder,r.lArm.elbow,r.rArm.shoulder,r.rArm.elbow]);
 }
-function pose(m){
- const a=[...m.position.toArray(),m.rotation.y,m.visible?1:0];
+function pose(m,out){
+ const a=Array.isArray(out)?out:[];
+ m.position.toArray(a);a[3]=m.rotation.y;a[4]=m.visible?1:0;a.length=5;
  for(const joint of poseJoints(m)){const r=joint.rotation;a.push(r.x,r.y,r.z);}
  return a;
 }
@@ -2945,7 +2982,7 @@ function netDetail(e){return [e?.code,e?.message].filter(Boolean).join(' / ')||S
 function alive(s){return netSession===s&&!s.closed;}
 function clearNetTimer(s){clearTimeout(s.timer);s.timer=null;}
 function netTimeout(s,ms,msg){clearNetTimer(s);s.timer=setTimeout(()=>{if(alive(s))networkFailure(msg);},ms);}
-function newRoomId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}
+function newRoomId(){return "4d40"+Array.from(crypto.getRandomValues(new Uint8Array(14)),b=>b.toString(16).padStart(2,'0')).join('');}
 async function loadFirebase(){
  if(!firebaseInit)firebaseInit=(async()=>{
   const [appSdk,authSdk,dbSdk]=await Promise.all([
@@ -3238,7 +3275,7 @@ function bindChannel(s,channel){
 }
 async function openNetwork(room=null){
  if(netSession)return;
- if(room&&!ROOM_RE.test(room)){restoreTitle('無効な招待URLです。');return;}
+ if(room&&(!ROOM_RE.test(room)||!room.startsWith('4d40'))){restoreTitle('無効な招待URLです。');return;}
  const s={role:room?'guest':'host',room:room||newRoomId(),subscriptions:[],closed:false,created:false,claimed:false,established:false,stage:'Firebase認証'};
  netSession=s;netMode=s.role;localSide=room?1:0;choosingLineup=true;netReady=[false,false];
  document.getElementById('titleCpu').disabled=true;document.getElementById('titleOnline').disabled=true;

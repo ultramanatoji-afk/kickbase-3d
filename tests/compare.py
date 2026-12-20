@@ -3,9 +3,12 @@ from harness import page,run,browser,pw
 import subprocess,statistics,math
 def summarize(v):
  return dict(mean=round(statistics.mean(v),3),median=round(statistics.median(v),3),p95=round(sorted(v)[math.ceil(.95*len(v))-1],3),maximum=round(max(v),3))
-for version in ('e5c19ce','worktree'):
+for version in ('e5c19ce','7fed4c0','worktree','worktree','7fed4c0','e5c19ce','7fed4c0','e5c19ce','worktree'):
  source=subprocess.check_output(['git','show',version+':index.html']).decode() if version!='worktree' else None
  p=page(source=source)
+ if version=='7fed4c0':
+  source=source.replace("'./engine.mjs?v=4.0.0-dev'","'data:text/javascript;base64,"+__import__('base64').b64encode(subprocess.check_output(['git','show','7fed4c0:engine.mjs'])).decode()+"'")
+  p.close();p=page(source=source)
  data=run(p,"""(async()=>{
   document.querySelector('#titleCpu').click();document.querySelector('#lineupStart').click();
   const cpu=[],frames=[],renders=[];
