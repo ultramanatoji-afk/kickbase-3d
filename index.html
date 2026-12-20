@@ -2844,7 +2844,7 @@ function saveDisplay(draw,model){
 }
 function renderOnline(o){
  const draw=o.draw;
- if(!draw||!o.live||draw.phase!==ballState.phase)return renderer.render(scene,camera);
+ if(!draw||!o.live||(draw.phase!==ballState.phase&&!(draw.phase==='windup'&&ballState.phase==='pitch')))return renderer.render(scene,camera);
  const alpha=Math.max(0,Math.min(1,o.clock.rest/STEP));
  for(let i=0;i<draw.size;i++){
   const it=draw.items[i],p=it.model.position;

@@ -18,7 +18,7 @@ for w,h in [(390,844),(1024,768)]:
  cover.bring_to_front()
  p.wait_for_timeout(600)
  p.bring_to_front()
- p.wait_for_function("document.body.dataset.pitching==='yes'",timeout=15000)
+ p.wait_for_function("['ボール接近中','KICK OK'].includes(document.querySelector('#timingLabel').textContent)",timeout=15000)
  print(kind,w,h,'touch, CPU, page focus, version gate pass')
  p.context.close()
 browser.close()
