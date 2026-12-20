@@ -1,0 +1,43 @@
+network 0 0 0 0 0 0 ms 2400 bytes [9630, 749] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 0 1 0 0 0 0 ms 8600 bytes [13953, 1560] samples 89 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 217 0.0
+network 50 0 0 0 0 0 ms 2450 bytes [9665, 842] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 50 1 0 0 0 0 ms 2500 bytes [6700, 766] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 100 0 0 0 0 0 ms 2750 bytes [9725, 843] samples 102 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 100 1 0 0 0 0 ms 2500 bytes [6714, 765] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 300 0 0 0 0 0 ms 3000 bytes [14418, 1253] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 37 0.0
+network 300 1 0 0 0 0 ms 9700 bytes [16077, 1759] samples 89 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 151 0.0
+network 500 0 0 0 0 0 ms 3050 bytes [12600, 962] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 500 1 0 0 0 0 ms 3350 bytes [11402, 853] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 25 0.0
+network 1000 0 0 0 0 0 ms 3800 bytes [21394, 1489] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 1000 1 0 0 0 0 ms 4300 bytes [15700, 1117] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 100 0 40 0.05 500 0 ms 2850 bytes [10144, 941] samples 102 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 300 1 120 0.1 1000 500 ms 3900 bytes [11452, 1193] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 62 0.0
+network 1000 0 400 0.25 3000 1000 ms 5550 bytes [34813, 2383] samples 102 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 50 0 0 0 0 0 ms 8650 bytes [16965, 1744] samples 89 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 217 0.0
+network 50 1 0 0 0 0 ms 8700 bytes [13954, 1663] samples 89 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 217 0.0
+network 300 0 0 0 0 0 ms 8950 bytes [19963, 2035] samples 89 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 217 0.0
+network 300 1 0 0 0 0 ms 9100 bytes [16889, 1660] samples 89 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 217 0.0
+network 1000 0 0 0 0 0 ms 10000 bytes [28607, 2341] samples 89 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 217 0.0
+network 1000 1 0 0 0 0 ms 10500 bytes [22957, 2020] samples 89 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 217 0.0
+verified checkpoints 53

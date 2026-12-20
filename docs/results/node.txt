@@ -1,0 +1,192 @@
+{
+  rtt: 0,
+  jitter: 0,
+  loss: 0,
+  outage: 0,
+  peak: 1,
+  recovery: 0,
+  duplicates: 0,
+  gaps: 0
+}
+{
+  rtt: 50,
+  jitter: 0,
+  loss: 0,
+  outage: 0,
+  peak: 1,
+  recovery: 30,
+  duplicates: 0,
+  gaps: 0
+}
+{
+  rtt: 100,
+  jitter: 0,
+  loss: 0,
+  outage: 0,
+  peak: 2,
+  recovery: 50,
+  duplicates: 0,
+  gaps: 0
+}
+{
+  rtt: 300,
+  jitter: 0,
+  loss: 0,
+  outage: 0,
+  peak: 4,
+  recovery: 150,
+  duplicates: 1,
+  gaps: 0
+}
+{
+  rtt: 500,
+  jitter: 0,
+  loss: 0,
+  outage: 0,
+  peak: 6,
+  recovery: 250,
+  duplicates: 4,
+  gaps: 0
+}
+{
+  rtt: 1000,
+  jitter: 0,
+  loss: 0,
+  outage: 0,
+  peak: 11,
+  recovery: 500,
+  duplicates: 20,
+  gaps: 0
+}
+{
+  rtt: 100,
+  jitter: 40,
+  loss: 0,
+  outage: 0,
+  peak: 2,
+  recovery: 40,
+  duplicates: 0,
+  gaps: 0
+}
+{
+  rtt: 300,
+  jitter: 200,
+  loss: 0,
+  outage: 0,
+  peak: 6,
+  recovery: 90,
+  duplicates: 39,
+  gaps: 23
+}
+{
+  rtt: 100,
+  jitter: 0,
+  loss: 0.05,
+  outage: 0,
+  peak: 4,
+  recovery: 50,
+  duplicates: 1,
+  gaps: 8
+}
+{
+  rtt: 100,
+  jitter: 0,
+  loss: 0.2,
+  outage: 0,
+  peak: 6,
+  recovery: 190,
+  duplicates: 2,
+  gaps: 22
+}
+{
+  rtt: 100,
+  jitter: 0,
+  loss: 0,
+  outage: 0,
+  peak: 2,
+  recovery: 50,
+  duplicates: 26,
+  gaps: 0
+}
+{
+  rtt: 100,
+  jitter: 0,
+  loss: 0,
+  outage: 500,
+  peak: 8,
+  recovery: 210,
+  duplicates: 0,
+  gaps: 6
+}
+{
+  rtt: 100,
+  jitter: 0,
+  loss: 0,
+  outage: 3000,
+  peak: 32,
+  recovery: 250,
+  duplicates: 0,
+  gaps: 28
+}
+{
+  rtt: 100,
+  jitter: 0,
+  loss: 0,
+  outage: 0,
+  peak: 9,
+  recovery: 50,
+  duplicates: 15,
+  gaps: 6
+}
+{
+  rtt: 500,
+  jitter: 220,
+  loss: 0.15,
+  outage: 1500,
+  peak: 22,
+  recovery: 810,
+  duplicates: 48,
+  gaps: 59
+}
+{
+  rtt: 1000,
+  jitter: 400,
+  loss: 0.25,
+  outage: 3000,
+  peak: 46,
+  recovery: 1720,
+  duplicates: 29,
+  gaps: 71
+}
+✔ RTT 0 jitter ±0 loss 0 outage 0 duplicate 0 stall 0 (7.892234ms)
+✔ RTT 50 jitter ±0 loss 0 outage 0 duplicate 0 stall 0 (2.589602ms)
+✔ RTT 100 jitter ±0 loss 0 outage 0 duplicate 0 stall 0 (2.28289ms)
+✔ RTT 300 jitter ±0 loss 0 outage 0 duplicate 0 stall 0 (2.438766ms)
+✔ RTT 500 jitter ±0 loss 0 outage 0 duplicate 0 stall 0 (2.796044ms)
+✔ RTT 1000 jitter ±0 loss 0 outage 0 duplicate 0 stall 0 (1.096292ms)
+✔ RTT 100 jitter ±40 loss 0 outage 0 duplicate 0 stall 0 (1.006006ms)
+✔ RTT 300 jitter ±200 loss 0 outage 0 duplicate 0 stall 0 (2.376261ms)
+✔ RTT 100 jitter ±0 loss 0.05 outage 0 duplicate 0 stall 0 (1.421372ms)
+✔ RTT 100 jitter ±0 loss 0.2 outage 0 duplicate 0 stall 0 (1.457866ms)
+✔ RTT 100 jitter ±0 loss 0 outage 0 duplicate 0.5 stall 0 (1.658159ms)
+✔ RTT 100 jitter ±0 loss 0 outage 500 duplicate 0 stall 0 (2.07651ms)
+✔ RTT 100 jitter ±0 loss 0 outage 3000 duplicate 0 stall 0 (1.643286ms)
+✔ RTT 100 jitter ±0 loss 0 outage 0 duplicate 0 stall 800 (1.530196ms)
+✔ RTT 500 jitter ±220 loss 0.15 outage 1500 duplicate 0.3 stall 400 (1.88428ms)
+✔ RTT 1000 jitter ±400 loss 0.25 outage 3000 duplicate 0.5 stall 1000 (1.484427ms)
+✔ different rendering rates and suspended frame (2.089138ms)
+✔ bounded queue and room isolation (0.47099ms)
+✔ four timestamps remove peer processing delay (0.144628ms)
+✔ Game modules parse without running game or network code (39.647129ms)
+✔ Service worker parses (42.074887ms)
+✔ Title, metadata and multiplayer protocol agree (0.631452ms)
+✔ Manifest launches the game and icons match declared dimensions (0.91567ms)
+✔ Engine import and service worker cache match the app build (0.486062ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 151.330907

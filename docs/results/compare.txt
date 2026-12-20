@@ -1,0 +1,14 @@
+e5c19ce fps 15.39
+cpu {'mean': 4.033, 'median': 3.6, 'p95': 7.4, 'maximum': 13.4}
+frames {'mean': 64.997, 'median': 66.65, 'p95': 83.4, 'maximum': 100.1}
+renders {'mean': 10.52, 'median': 9.4, 'p95': 17.5, 'maximum': 19.2}
+costs {'mean': 0.115, 'median': 0.1, 'p95': 0.3, 'maximum': 0.9}
+bytes 23903
+packets 20
+worktree fps 14.64
+cpu {'mean': 3.917, 'median': 3.35, 'p95': 6.3, 'maximum': 12}
+frames {'mean': 68.327, 'median': 66.7, 'p95': 100, 'maximum': 100.1}
+renders {'mean': 12.17, 'median': 9.7, 'p95': 29.7, 'maximum': 33.3}
+costs {'mean': 0.148, 'median': 0.1, 'p95': 0.6, 'maximum': 0.9}
+bytes 3172
+packets 2
