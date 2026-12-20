@@ -1,7 +1,7 @@
 name: Development checks
 on:
   push:
-    branches: [develop/online-engine-v4]
+    branches: [develop/online-engine-v4, develop/v4.1.0]
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,7 @@ jobs:
             curl --retry 3 -fsSL "https://cdn.jsdelivr.net/npm/three@0.187.0/build/$file" -o "../bench/$file"
           done
           CHROME="$(which google-chrome)" python -u tests/browser.py
+          CHROME="$(which google-chrome)" python -u tests/scoring.py
           CHROME="$(which google-chrome)" python -u tests/network.py
           CHROME="$(which google-chrome)" python -u tests/fairness.py
           CHROME="$(which google-chrome)" python -u tests/motion.py
@@ -29,7 +30,10 @@ jobs:
       - name: Opt-in live RTC and Firebase
         if: contains(github.event.head_commit.message, '[live-room]')
         timeout-minutes: 5
-        run: CHROME="$(which google-chrome)" python -u tests/live.py
+        run: |
+          export CHROME="$(which google-chrome)"
+          python -u tests/live.py
+          python -u tests/rooms.py
   compatibility:
     runs-on: ubuntu-latest
     strategy:
@@ -70,6 +74,7 @@ jobs:
       - run: python -m pip install playwright
       - id: match
         env:
+          MATCH_TARGET: ${{ contains(github.event.head_commit.message, '[stable-pair]') && 'stable' || contains(github.event.head_commit.message, '[lab-pair]') && 'lab' || 'checkout' }}
           PAIR: ${{ needs.rendezvous.outputs.pair }}
         run: CHROME="$(which google-chrome)" python -u tests/remote.py ${{ matrix.role }}
   compare:

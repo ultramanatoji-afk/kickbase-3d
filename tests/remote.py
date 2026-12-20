@@ -1,4 +1,4 @@
-"""Opt-in public RC smoke. One independent runner per player, no transport mocks."""
+"""Opt-in two-machine smoke. One independent runner per player, no transport mocks."""
 import hashlib
 import os
 import sys
@@ -6,10 +6,20 @@ import time
 from playwright.sync_api import sync_playwright
 
 site = 'https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/'
+target=os.getenv('MATCH_TARGET','lab')
+if target=='checkout':
+    import threading, http.server
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self,*args): pass
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',8131),Quiet)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    site='http://127.0.0.1:8131/'
+elif target=='stable':
+    site='https://ultramanatoji-afk.github.io/kickbase-3d/'
 role = sys.argv[1]
 host = role == 'host'
 ticket = hashlib.sha256(os.environ['PAIR'].encode()).digest()[:14]
-invite = site + '?v=4.0.0-rc&room=4c40' + ticket.hex() + '&openExternalBrowser=1'
+invite = site + ('?v=4.0.0&room=4a40' if target=='stable' else '?v=4.1.0&room=4a41') + ticket.hex() + '&openExternalBrowser=1'
 stage = 'launch'
 
 
@@ -50,11 +60,22 @@ def play(w):
                 p.wait_for_timeout(4000)
                 p.tap('#titleOnline')
         stage = 'lineup'
+        p.wait_for_selector('#lineupStart')
+        if target=='stable':
+            pass
+        elif host:
+            p.select_option('#innings','5')
+        else:
+            p.wait_for_function("document.getElementById('innings').value==='5'")
+            assert p.is_disabled('#innings')
         p.tap('#lineupStart')
         stage = 'start'
         p.wait_for_function('!!window.kickbaseMetrics && !!document.body.dataset.role')
         side = p.get_attribute('body', 'data-role')
         assert side in ('defense', 'attack')
+        if target!='stable':
+            p.wait_for_function("document.querySelector('#scoreTable tr').cells.length===8")
+            assert p.locator('#scoreTable tr').first.locator('th').all_text_contents()[-2:]==['R','H']
         stage = 'pitch'
         if side == 'defense':
             p.tap('#pitchBtn')
