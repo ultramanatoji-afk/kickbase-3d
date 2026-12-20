@@ -1,0 +1,63 @@
+e5c19ce fps 15.13
+cpu {'mean': 4.607, 'median': 3.95, 'p95': 7, 'maximum': 15.2}
+frames {'mean': 66.11, 'median': 66.7, 'p95': 83.4, 'maximum': 99.9}
+renders {'mean': 12.513, 'median': 10.3, 'p95': 28.8, 'maximum': 29.7}
+costs {'mean': 0.14, 'median': 0.1, 'p95': 0.3, 'maximum': 1}
+bytes 23903
+packets 20
+7fed4c0 fps 15.52
+cpu {'mean': 4.187, 'median': 4.0, 'p95': 6.5, 'maximum': 12.8}
+frames {'mean': 64.44, 'median': 66.6, 'p95': 83.4, 'maximum': 83.4}
+renders {'mean': 11.45, 'median': 9.75, 'p95': 33.1, 'maximum': 42.8}
+costs {'mean': 0.512, 'median': 0.1, 'p95': 0.7, 'maximum': 19.5}
+bytes 3172
+packets 2
+worktree fps 15.13
+cpu {'mean': 4.01, 'median': 3.5, 'p95': 4.6, 'maximum': 16.5}
+frames {'mean': 66.11, 'median': 66.65, 'p95': 83.4, 'maximum': 100}
+renders {'mean': 10.973, 'median': 9.25, 'p95': 27.9, 'maximum': 29.4}
+costs {'mean': 0.177, 'median': 0.1, 'p95': 0.5, 'maximum': 1.4}
+bytes 3172
+packets 2
+worktree fps 15.39
+cpu {'mean': 3.917, 'median': 3.6, 'p95': 5.4, 'maximum': 13.1}
+frames {'mean': 64.997, 'median': 66.6, 'p95': 83.4, 'maximum': 100.1}
+renders {'mean': 11.11, 'median': 9.25, 'p95': 32.3, 'maximum': 35.1}
+costs {'mean': 0.203, 'median': 0.1, 'p95': 0.5, 'maximum': 1.5}
+bytes 3172
+packets 2
+7fed4c0 fps 14.63
+cpu {'mean': 4.13, 'median': 3.6, 'p95': 5.7, 'maximum': 14.1}
+frames {'mean': 68.33, 'median': 66.7, 'p95': 83.4, 'maximum': 100}
+renders {'mean': 10.307, 'median': 9.6, 'p95': 15.3, 'maximum': 18.6}
+costs {'mean': 0.128, 'median': 0.1, 'p95': 0.2, 'maximum': 1.6}
+bytes 3172
+packets 2
+e5c19ce fps 14.52
+cpu {'mean': 3.82, 'median': 3.35, 'p95': 5.4, 'maximum': 14}
+frames {'mean': 68.883, 'median': 66.65, 'p95': 100, 'maximum': 116.7}
+renders {'mean': 11.9, 'median': 9.65, 'p95': 26.6, 'maximum': 39.2}
+costs {'mean': 0.178, 'median': 0.1, 'p95': 0.4, 'maximum': 1.8}
+bytes 23903
+packets 20
+7fed4c0 fps 15.93
+cpu {'mean': 4.03, 'median': 3.8, 'p95': 5.1, 'maximum': 12.7}
+frames {'mean': 62.773, 'median': 66.6, 'p95': 83.4, 'maximum': 83.4}
+renders {'mean': 9.34, 'median': 9.4, 'p95': 11.5, 'maximum': 12}
+costs {'mean': 0.16, 'median': 0.1, 'p95': 0.6, 'maximum': 1.1}
+bytes 3172
+packets 2
+e5c19ce fps 15.0
+cpu {'mean': 3.903, 'median': 3.5, 'p95': 4.9, 'maximum': 13.5}
+frames {'mean': 66.667, 'median': 66.65, 'p95': 83.4, 'maximum': 100.1}
+renders {'mean': 10.947, 'median': 10.3, 'p95': 12.5, 'maximum': 29.3}
+costs {'mean': 0.123, 'median': 0.1, 'p95': 0.3, 'maximum': 0.8}
+bytes 23903
+packets 20
+worktree fps 15.79
+cpu {'mean': 5.11, 'median': 4.0, 'p95': 14, 'maximum': 14.4}
+frames {'mean': 63.33, 'median': 66.6, 'p95': 83.3, 'maximum': 83.4}
+renders {'mean': 9.6, 'median': 9.35, 'p95': 12.1, 'maximum': 14}
+costs {'mean': 0.16, 'median': 0.1, 'p95': 0.4, 'maximum': 1.8}
+bytes 3172
+packets 2

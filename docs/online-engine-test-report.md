@@ -1,5 +1,7 @@
 # v4.0.0-dev 検証記録
 
+最新版は [RC 検証記録](rc-verification.md) を参照。以下は開発途中の記録。
+
 対象実装 2bfb82a。[Actions 50626999027](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/50626999027) の smoke ジョブと Node・Browser integration の両ステップ成功。実行方法は [AGENTS.md](../AGENTS.md)。
 
 ## 試験数と対象

@@ -2,7 +2,9 @@
 
 ## 現在地
 
-develop/online-engine-v4 の v4.0.0-dev。基準は e5c19ce。公開版と main は変更していない。RC・正式版・実機テストURLは未発行。
+v4.0.0-rc a4c8161 を独立サイトに配備。公開版は e5c19ce のまま。[最新の検証結果と残作業](rc-verification.md) を参照。次は iPhone と iPad の実機確認。正式版への昇格は承認後。
+
+## 以前の開発記録（dev 時点）
 
 |コミット|内容|
 |---|---|

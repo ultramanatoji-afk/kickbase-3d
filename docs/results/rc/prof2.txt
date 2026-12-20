@@ -1,0 +1,13 @@
+post GC JS bytes 6553128
+{'side': 0, 'debug': False, 'calls': 7200, 'costs': {'simulate': 447.10000000009313, 'queue': 2.4999999995343387, 'events': 3.600000001490116}, 'ms': 467.3000000012107, 'p95': 0.20000000018626451, 'max': 3, 'queue': 0, 'history': 0}
+pre GC JS bytes 7955688 post GC JS bytes 7066212
+{'side': 1, 'debug': False, 'calls': 7200, 'costs': {'simulate': 445.50000000186265, 'queue': 2.2999999998137355, 'events': 4.20000000204891}, 'ms': 470.20000000298023, 'p95': 0.20000000018626451, 'max': 2.1000000000931323, 'queue': 0, 'history': 25}
+pre GC JS bytes 9223872 post GC JS bytes 7107120
+{'side': 1, 'debug': True, 'calls': 7200, 'costs': {'simulate': 447.5000000023283, 'queue': 1.8999999999068677, 'events': 2.899999998975545}, 'ms': 474.6000000014901, 'p95': 0.20000000018626451, 'max': 2.1000000000931323, 'queue': 0, 'history': 25}
+pre GC JS bytes 8106916 post GC JS bytes 7113640
+{'side': 0, 'debug': True, 'calls': 7200, 'costs': {'simulate': 440.20000000158325, 'queue': 1.900000000372529, 'events': 1.7000000001862645}, 'ms': 462.69999999925494, 'p95': 0.20000000018626451, 'max': 1.7000000001862645, 'queue': 0, 'history': 25}
+pre GC JS bytes 9115532 post GC JS bytes 7173372
+{'side': 1, 'debug': False, 'calls': 7200, 'costs': {'simulate': 448.10000000102445, 'queue': 3.5000000009313226, 'events': 4.100000000093132}, 'ms': 468.90000000037253, 'p95': 0.20000000018626451, 'max': 0.900000000372529, 'queue': 0, 'history': 25}
+pre GC JS bytes 7816928 post GC JS bytes 7217740
+{'side': 0, 'debug': False, 'calls': 7200, 'costs': {'simulate': 422.500000001397, 'queue': 2.8000000002793968, 'events': 2.299999998882413}, 'ms': 437.50000000279397, 'p95': 0.20000000018626451, 'max': 1.7000000001862645, 'queue': 0, 'history': 25}
+pre GC JS bytes 9415096 post GC JS bytes 7221348

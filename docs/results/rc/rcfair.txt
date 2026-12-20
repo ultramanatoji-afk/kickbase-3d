@@ -1,0 +1,1 @@
+{'pairs': 243, 'deliberate': 93, 'miss': 103, 'foul': 56, 'limits': [[0, True], [6, True], [12, True], [23, True], [24, True], [25, False], [30, False]]}
