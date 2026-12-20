@@ -56,3 +56,12 @@ test('bounded queue and room isolation',()=>{
  b.receive(a.packet(0),10);
  assert.equal(b.inbox.length,0);
 });
+test('four timestamps remove peer processing delay',()=>{
+ const a=new Link('room'),b=new Link('room');
+ a.emit(1,2,'kick',[]);
+ b.receive(a.packet(100),650);
+ a.receive(b.packet(730),280);
+ assert.equal(a.stats.rtt,100);
+ assert.equal(a.stats.offset,500);
+ assert.equal(a.queue.length,0);
+});

@@ -88,6 +88,8 @@ print('full match',n,a)
 assert n==142 and a[1]['over'] and a[1]['score']==[1,0]
 for x in [p,q]:
  assert run(x,"incoming({kind:'action',play:1,data:{kind:'run',value:1}});match.over&&match.score[0]===1")
+print(run(p,(root/"tests/rewind.js").read_text()))
+run(p,"localSide=0;true")
 # Real browser SCTP, signaling via Playwright. RTDB writes use an in-memory adapter.
 for x in [p,q]:
  run(x,"""openLineup();beginOnline();

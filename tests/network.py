@@ -2,13 +2,22 @@
 from harness import browser,pw,page,run,json
 import random,math,statistics
 players=[page(),page()]
+paired=False
 def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0):
  rng=random.Random(20261220)
  wire=[]
  coords=[{},{}]
+ hits=[{},{}]
  totals=[0,0]
  for i,x in enumerate(players):
   run(x,f"online=null;netMode='{['host','guest'][i]}';localSide={side^i};netSession={{room:'sim',subscriptions:[]}};openLineup();beginOnline();online.link.lastRx=0;true")
+ if side==1 and rtt==0:
+  global paired_seed,paired_setup
+  paired_seed=players[0].evaluate('seed')
+  paired_setup=run(players[0],'[teams,battingOrders,fieldOrders]')
+ if paired:
+  players[0].evaluate('s=>{seed=s}',paired_seed)
+  run(players[0],'[teams,battingOrders,fieldOrders]='+json.dumps(paired_setup)+';true')
  run(players[1-side],"netAction('pitch',[0,120,-1])")
  for t in range(0,45000,50):
   done=[]
@@ -25,13 +34,13 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0):
      if(match.side===localSide&&ballState.phase==='pitch'&&!ballState.swingAttempted&&ballState.pos.z<10)
        netAction('swing',[ballState.pos.x,.6]);
      fixedStep();
-     if(ballState.phase==='pitch')track.push([online.tick,ballState.pos.toArray()]);
+     if(['pitch','hit'].includes(ballState.phase))track.push([online.tick,ballState.pos.toArray(),ballState.phase]);
     });
     return [l.packet(t),track,online.play===1&&!online.live&&!l.queue.length]
    })()"""%(t,json.dumps([v[2] for v in due]),3-i,3-i))
    packet,points,ready=state
    done.append(ready)
-   coords[i].update(points)
+   for k,pos,phase in points:(coords if phase=='pitch' else hits)[i][k]=pos
    if packet:
     totals[i]+=len(json.dumps(packet,ensure_ascii=False,separators=(',',':')).encode())
     if rng.random()<loss or 1100<=t<1100+outage:continue
@@ -46,10 +55,22 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0):
  assert len(errors)>10
  print('network',rtt,side,jitter,loss,outage,stall,'ms',t,'bytes',totals,'samples',len(errors),'mean/max',statistics.mean(errors),max(errors),'result',a[3])
  assert max(errors)<=.042
+ impacts=[run(x,'online.contact?.pos') for x in players]
+ deviations=[math.dist(hits[0][k],hits[1][k]) for k in hits[0].keys()&hits[1].keys()]
+ print("impact",math.dist(*impacts) if all(impacts) else [bool(v) for v in impacts],"hit",len(deviations),max(deviations,default=None))
+ assert bool(impacts[0])==bool(impacts[1])
+ if all(impacts):assert math.dist(*impacts)<=.042
+ assert max(deviations,default=0)<=.042
+ return a[3]
 for rtt in (0,50,100,300,500,1000):
  for side in (0,1):scenario(rtt,side)
 scenario(100,0,40,.05,500,0)
 scenario(300,1,120,.10,1000,500)
 scenario(1000,0,400,.25,3000,1000)
+paired=True
+for rtt in [50,300,1000]:
+ outcomes=[scenario(rtt,i) for i in (0,1)]
+ assert outcomes[0]==outcomes[1],outcomes
+print('verified checkpoints',run(players[1],'window.verified'))
 browser.close()
 pw.stop()

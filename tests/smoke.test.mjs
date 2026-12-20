@@ -38,3 +38,13 @@ test('Manifest launches the game and icons match declared dimensions', () => {
     assert.equal(png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), sizes);
   }
 });
+
+test('Engine import and service worker cache match the app build',()=>{
+ const version=html.match(/name="app-version" content="([^"]+)"/)[1];
+ const sw=read('sw.js').toString();
+ const path='./engine.mjs?v='+version;
+ assert.ok(html.includes("from '"+path+"'"));
+ assert.ok(sw.includes("'"+path+"'"));
+ assert.ok(sw.includes("'kickbase-shell-"+version+"'"));
+ assert.ok(html.includes('VERSION '+version));
+});

@@ -24,17 +24,19 @@ self.addEventListener('fetch',event=>{
 
   // Always ask the network for page navigations so a home-screen launch gets
   // the newest index.html. Cache is only the offline fallback.
-  if(req.mode==='navigate'){
+  const moduleRequest=url.origin===self.location.origin&&url.pathname===new URL('./engine.mjs',self.registration.scope).pathname;
+  if(req.mode==='navigate'||moduleRequest){
+    const key=moduleRequest?req:'./index.html';
     event.respondWith((async()=>{
       try{
         const fresh=await fetch(req,{cache:'no-store'});
         if(fresh&&fresh.ok){
           const cache=await caches.open(CACHE);
-          cache.put('./index.html',fresh.clone()).catch(()=>{});
+          await cache.put(key,fresh.clone()).catch(()=>{});
         }
         return fresh;
       }catch{
-        return (await caches.match('./index.html')) || Response.error();
+        return (await caches.match(key)) || Response.error();
       }
     })());
     return;

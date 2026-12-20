@@ -17,8 +17,22 @@ def page(seed=True,source=None):
  html=source or (root/'index.html').read_text()
  pos=html.rindex('requestAnimationFrame(animate);')
  p.route(url,lambda r:r.fulfill(content_type='text/html',body=html[:pos]+'window.game=code=>eval(code);'+html[pos+len('requestAnimationFrame(animate);'):]))
- if seed:p.add_init_script("let seed=9812;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);crypto.getRandomValues=a=>a.fill(Math.floor(Math.random()*4294967296))")
+ if seed:p.add_init_script("window.seed=9812;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);crypto.getRandomValues=a=>a.fill(Math.floor(Math.random()*4294967296))")
  p.goto(url)
  p.wait_for_function('!!window.game',timeout=10000)
+ if 'function restoreState(' in html:
+  run(p,"""(()=>{
+   const apply=restoreState;
+   window.verified=0;
+   restoreState=d=>{
+    apply(d);
+    const actual=checkpoint();
+    for(const key of Object.keys(d)){
+     if(key==='wait'&&Math.abs(d.wait-actual.wait)<1e-6)continue;
+     if(JSON.stringify(d[key])!==JSON.stringify(actual[key]))throw Error('checkpoint mismatch '+key);
+    }
+    window.verified++;
+   }
+  })()""")
  return p
 def run(p,code):return p.evaluate('code=>game(code)',code)
