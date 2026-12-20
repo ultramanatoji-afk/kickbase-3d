@@ -13,6 +13,6 @@
   updateEvents('hit');
   return online.link.queue.at(-1).data;
  }
- holdBall(fielders[1]);count.outs=2;runners[0].target=3;
+ holdBall(fielders[1]);retireRunner(runningPlay.batter,'test');count.outs=2;runners[0].target=3;
  return true;
 })()

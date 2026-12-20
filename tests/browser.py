@@ -97,6 +97,11 @@ run(q,fixture)
 run(q,"replay({kind:'field',data:"+json.dumps(official)+"});true")
 for x in [p,q]:
  assert run(x,"[fielders.indexOf(possession),count.outs,runners.map(r=>r.target)]")==[0,0,[2,1]]
+for command,stage in [("startRelay(1)","cover"),("relay=null;holdBall(fielders[0]);startRunnerThrow()","runner"),("recoverThrow()","recover")]:
+ official=run(p,command+";updateEvents('field');online.link.queue.at(-1).data")
+ run(q,"holdBall(fielders[1]);replay({kind:'field',tick:online.tick,data:"+json.dumps(official)+"});true")
+ assert run(q,'relay.stage')==stage
+ assert run(q,'updateRelay(1/60,gameTime());ballState.pos.toArray().every(Number.isFinite)')
 print('field recovery before boundary')
 # Real browser SCTP, signaling via Playwright. RTDB writes use an in-memory adapter.
 for x in [p,q]:

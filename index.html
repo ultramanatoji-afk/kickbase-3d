@@ -2592,7 +2592,7 @@ function restoreState(d){
 }
 function launch(value){
  const o=online;
- o.tick=0;o.live=true;o.startedAt=performance.now();o.move=null;o.orders=null;o.history=[];o.scheduled=[];o.signature='';o.contact=null;
+ o.tick=0;o.observed=new Map();o.live=true;o.startedAt=performance.now();o.move=null;o.orders=null;o.history=[];o.scheduled=[];o.signature='';o.contact=null;
  nextPitchAt=0;kickerMotion.lastTime=0;
  quietSince=0;heldSince=0;
  applyAction('pitch',value,1-match.side);
@@ -2695,6 +2695,60 @@ function incoming(e){
   }
  }
 }
+// Keep identities (including retired runners) across graph reconstruction.
+// This is sent only on field transitions, never on ordinary movement ticks.
+function fieldKey(){
+ return [ballState.phase,ballState.result,count.outs,runs,fielders.indexOf(fieldChaser),
+  fielders.indexOf(possession),relay?.stage,relay?.b,fielders.indexOf(relay?.receiver),
+  ...runners.map(r=>[r.netId,r.base,r.target,r.mustRetouch])].join('|');
+}
+function fieldRecovery(){
+ const play=runningPlay;
+ if(!play||play.resolved||ballState.phase!=='field')return null;
+ const q=relay;
+ return {
+  seed:online.seed,nextNetRunnerId,extra:play.extra,batter:play.batter.netId,
+  prior:play.prior.map(({r,base})=>[r.netId,base]),scored:[...play.scored].map(r=>r.netId),
+  pos:ballState.pos.toArray(),vel:ballState.vel.toArray(),players:fielders.map(f=>f.model.position.toArray()),
+  athletes:runners.map(r=>({id:r.netId,pos:r.model.position.toArray(),ability:r.ability})),
+  throw:q&&{...q,from:fielders.indexOf(q.from),receiver:fielders.indexOf(q.receiver),
+   target:q.target?.netId,start:q.start?.toArray(),end:q.end?.toArray(),v:q.v?.toArray()}
+ };
+}
+function repairField(d){
+ const a=d.recovery;
+ if(!a||a.athletes.length>10||!validScore(d.match)||d.match.over)return;
+ const ids=new Map(runners.map(r=>[r.netId,r]));
+ for(const r of [...runners])if(!a.athletes.some(v=>v.id===r.netId))removeRunner(r);
+ for(const v of a.athletes){
+  const cmd=d.runners.find(r=>r.id===v.id);
+  const r=ids.get(v.id)||spawnRunner(v.pos[0],v.pos[2],cmd.base);
+  ids.set(v.id,r);
+  Object.assign(r,{netId:v.id,base:cmd.base,target:cmd.target,ability:v.ability,mustRetouch:cmd.retouch});
+  r.model.position.fromArray(v.pos);
+ }
+ runners=a.athletes.map(v=>ids.get(v.id));
+ // Retired athletes have no mesh. Preserve their identity for force-out rules.
+ function byId(id){
+  if(id==null)return;
+  if(!ids.has(id))ids.set(id,{netId:id});
+  return ids.get(id);
+ }
+ runningPlay={batter:byId(a.batter),prior:a.prior.map(([id,base])=>({r:byId(id),base})),
+  scored:new Set(a.scored.map(byId)),retired:new Set(d.retired.map(byId)),
+  extra:a.extra,tagup:d.tagup,resolved:false};
+ kicker.visible=false;
+ fielders.forEach((f,i)=>{f.model.position.fromArray(a.players[i]);f.navRoute=null});
+ const q=a.throw;
+ relay=q&&{...q,from:fielders[q.from],receiver:fielders[q.receiver],target:byId(q.target)};
+ if(q)for(const k of ['start','end','v'])if(q[k])relay[k]=new THREE.Vector3().fromArray(q[k]);
+ possession=fielders[d.holder]||null;
+ Object.assign(ballState,{active:false,phase:'field',passedMinimum:true});
+ ballState.pos.fromArray(a.pos);ballState.vel.fromArray(a.vel);ball.position.copy(ballState.pos);
+ quietSince=0;heldSince=gameTime();swingActive=false;nextPitchAt=0;
+ online.seed=a.seed;nextNetRunnerId=a.nextNetRunnerId;
+ online.link.stats.corrections++;
+}
 function replay(e){
  const d=e.data,o=online;
  if(netMode==='host')return hostInput(d.kind,d.value,1-localSide,e.tick);
@@ -2702,6 +2756,11 @@ function replay(e){
  if(e.kind==='release'&&o.tick===e.tick){
   ballState.pos.fromArray(d.pos);ballState.vel.fromArray(d.vel);
   ballState.pitchSpin=d.spin;o.seed=d.seed;
+ }
+ if(e.kind==='field'&&d.recovery){
+  const observed=e.tick===o.tick?fieldKey():o.observed?.get(e.tick);
+  if(observed!==d.key)repairField(d);
+  else if(o.tick>e.tick)return; // a late confirmation cannot undo a later throw
  }
  if(e.kind==='field'&&runningPlay){
   // Only the host confirms catches, retirements and scores.
@@ -2756,10 +2815,10 @@ function updateEvents(previous){
  const o=online,b=ballState;
  if(previous==='windup'&&b.phase==='pitch')emit('release',{pos:b.pos.toArray(),vel:b.vel.toArray(),spin:b.pitchSpin,seed:o.seed});
  if(o.live&&(runningPlay||previous==='hit'||previous==='field'||b.phase==='hit')){
-  const key=[b.phase,b.result,count.outs,runs,fielders.indexOf(fieldChaser),fielders.indexOf(possession),relay?.stage,relay?.b,...runners.map(r=>[r.netId,r.base,r.target])].join('|');
+  const key=fieldKey();
   if(key!==o.signature){
    o.signature=key;
-   emit('field',{phase:b.phase,result:b.result,reason:b.reason,match,count,runs,
+   emit('field',{key,recovery:fieldRecovery(),phase:b.phase,result:b.result,reason:b.reason,match,count,runs,
     retired:[...(runningPlay?.retired||[])].map(r=>r.netId),tagup:!!runningPlay?.tagup,chaser:fielders.indexOf(fieldChaser),holder:fielders.indexOf(possession),
     covers:[...coverAssignments].map(([b,f])=>[b,fielders.indexOf(f)]),routes:fielders.map(f=>({goal:f.navRoute?.goal,points:f.navRoute?.points,speed:fieldRunSpeed(f)})),relay:relay&&{stage:relay.stage,base:relay.b},
     runners:runners.map(r=>({id:r.netId,base:r.base,target:r.target,retouch:r.mustRetouch,speed:runSpeed(r)}))});
@@ -2788,6 +2847,10 @@ function fixedStep(){
  o.tick++;o.time+=STEP;
  simulate(STEP/1000,o.time);
  if(netMode==='host')updateEvents(previous);
+ else if(o.live&&o.observed&&(runningPlay||previous==='field')){
+  o.observed.set(o.tick,fieldKey());
+  o.observed.delete(o.tick-180);
+ }
  if(o.deferred&&(o.tick>=o.deferred[0].tick||!ballState.active&&!runningPlay)){
   const batch=o.deferred;o.deferred=null;
   for(const e of batch)incoming(e);
