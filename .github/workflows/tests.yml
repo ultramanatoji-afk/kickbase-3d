@@ -25,6 +25,7 @@ jobs:
           CHROME="$(which google-chrome)" python -u tests/fairness.py
           CHROME="$(which google-chrome)" python -u tests/motion.py
           CHROME="$(which google-chrome)" python -u tests/profile.py
+          CHROME="$(which google-chrome)" python -u tests/loaded.py
       - name: Opt-in live RTC and Firebase
         if: contains(github.event.head_commit.message, '[live-room]')
         timeout-minutes: 5

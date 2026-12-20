@@ -108,5 +108,27 @@ rows=run(g,"""(async()=>{
 })()"""%json.dumps(pitch))
 print('actual guest rAF',measure(rows))
 assert measure(rows)['ball']
+# Record an entire hit sequence and replay its real event stream at measured rAF intervals.
+stream=run(h,"""(()=>{
+ window.seed=12;online=null;openLineup();crypto.getRandomValues(new Uint32Array(1));openLineup();
+ beginOnline();hostInput('pitch',[0,120,-1],1,0);
+ for(let i=0;i<900&&online.live;i++){
+  if(ballState.phase==='pitch'&&!ballState.swingAttempted&&ballState.pos.z<10)netAction('swing',[ballState.pos.x,.6]);
+  fixedStep();
+ }
+ return online.link.queue
+})()""")
+rows=run(g,"""(async()=>{
+ online=null;openLineup();beginOnline();traces=[];real=true;
+ for(const e of %s)incoming(e);
+ let prev=performance.now();
+ for(let i=0;i<360&&online.live;i++){
+  const now=await new Promise(requestAnimationFrame);at=now;
+  online.clock.step(now-prev,fixedStep);prev=now;renderOnline(online);
+ }
+ return traces
+})()"""%json.dumps(stream))
+print('actual guest rAF replay',measure(rows))
+assert measure(rows)['players'] and measure(rows)['kick_to_hit'] is not None
 browser.close()
 pw.stop()

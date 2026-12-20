@@ -3,7 +3,7 @@ from harness import browser,pw,page,run,json
 import random,math,statistics
 players=[page(),page()]
 paired=False
-def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0):
+def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None):
  rng=random.Random(20261220)
  wire=[]
  coords=[{},{}]
@@ -18,7 +18,9 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0):
  if paired:
   players[0].evaluate('s=>{seed=s}',paired_seed)
   run(players[0],'[teams,battingOrders,fieldOrders]='+json.dumps(paired_setup)+';true')
- run(players[1-side],"netAction('pitch',[0,120,-1])")
+ speed,spin,z,offset,skill=case or (120,-1,10,0,0)
+ if case:run(players[0],f"batterAbility().contact={skill};batterAbility().power={skill};true")
+ run(players[1-side],f"netAction('pitch',[0,{speed},{spin}])")
  for t in range(0,45000,50):
   done=[]
   for i,x in enumerate(players):
@@ -31,13 +33,13 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0):
     for(const packet of %s)l.receive(packet,t);
     for(const e of l.inbox.splice(0))incoming(e);
     for(let f=0;f<%d;f++)online.clock.step(50/%d,()=>{
-     if(match.side===localSide&&ballState.phase==='pitch'&&!ballState.swingAttempted&&ballState.pos.z<10)
-       netAction('swing',[ballState.pos.x,.6]);
+     if(match.side===localSide&&ballState.phase==='pitch'&&!ballState.swingAttempted&&ballState.pos.z<%d)
+       netAction('swing',[ballState.pos.x+%f,.6]);
      fixedStep();
      if(['pitch','hit'].includes(ballState.phase))track.push([online.tick,ballState.pos.toArray(),ballState.phase]);
     });
     return [l.packet(t),track,online.play===1&&!online.live&&!l.queue.length]
-   })()"""%(t,json.dumps([v[2] for v in due]),3-i,3-i))
+   })()"""%(t,json.dumps([v[2] for v in due]),3-i,3-i,z,offset))
    packet,points,ready=state
    done.append(ready)
    for k,pos,phase in points:(coords if phase=='pitch' else hits)[i][k]=pos
@@ -61,7 +63,7 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0):
  assert bool(impacts[0])==bool(impacts[1])
  if all(impacts):assert math.dist(*impacts)<=.042
  assert max(deviations,default=0)<=.042
- return a[3]
+ return [a[3],impacts[0],run(players[0],'online.contact?.vel')]
 for rtt in (0,50,100,300,500,1000):
  for side in (0,1):scenario(rtt,side)
 scenario(100,0,40,.05,500,0)
@@ -71,6 +73,10 @@ paired=True
 for rtt in [50,300,1000]:
  outcomes=[scenario(rtt,i) for i in (0,1)]
  assert outcomes[0]==outcomes[1],outcomes
+for rtt in [50,300,1000]:
+ for case in [(90,0,8,-.3,45),(120,1,10,0,75),(150,-1,6,.3,98)]:
+  a,b=[scenario(rtt,i,case=case) for i in (0,1)]
+  assert a==b,(rtt,case,a,b)
 print('verified checkpoints',run(players[1],'window.verified'))
 browser.close()
 pw.stop()
