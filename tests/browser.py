@@ -90,6 +90,14 @@ for x in [p,q]:
  assert run(x,"incoming({kind:'action',play:1,data:{kind:'run',value:1}});match.over&&match.score[0]===1")
 print(run(p,(root/"tests/rewind.js").read_text()))
 run(p,"localSide=0;true")
+for x in [p,q]:run(x,"openLineup();beginOnline();true")
+fixture=(root/'tests/field-recovery.js').read_text()
+official=run(p,fixture)
+run(q,fixture)
+run(q,"replay({kind:'field',data:"+json.dumps(official)+"});true")
+for x in [p,q]:
+ assert run(x,"[fielders.indexOf(possession),count.outs,runners.map(r=>r.target)]")==[0,0,[2,1]]
+print('field recovery before boundary')
 # Real browser SCTP, signaling via Playwright. RTDB writes use an in-memory adapter.
 for x in [p,q]:
  run(x,"""openLineup();beginOnline();
@@ -118,6 +126,19 @@ q.wait_for_function("game('online.link.rx===3')")
 assert run(p,'online.link.stats.switches')==2
 assert run(q,"for(const e of online.link.inbox.splice(0))incoming(e);KICKER.x") == 16
 print('RTC -> memory relay -> RTC')
+# During a pitch force a direct path outage. The normal pump chooses the route.
+run(q,"netAction('pitch',[8,130,0])")
+for frame in range(300):
+ for src,dst in [(q,p),(p,q)]:
+  run(src,"netSession.rtcLastRx="+("-Infinity" if 3<=frame<10 else "performance.now()")+";pump(performance.now(),100);true")
+  for payload in run(src,'writes.splice(0)'):
+   run(dst,"netSession.channel.onmessage({data:"+json.dumps(payload)+"})")
+ p.wait_for_timeout(10)
+ if all(run(x,'online.play===1&&!online.live&&!online.link.queue.length') for x in (p,q)):break
+else:raise AssertionError('in-play route switch did not recover')
+assert run(p,'online.link.stats.switches')>=4
+assert run(p,'[match,count,ballState.result]')==run(q,'[match,count,ballState.result]')
+print('mid-pitch transport recovery')
 assert checks(p,"showInvite({room:newRoomId()});const u=new URL(document.querySelector('#inviteBox input').value);return ROOM_RE.test(u.searchParams.get('room'))&&u.searchParams.get('v')===NET_VERSION")
 for x in [p,q]:x.close()
 p=browser.new_page()
