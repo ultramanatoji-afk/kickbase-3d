@@ -38,10 +38,20 @@ def play(w):
             p.tap('#titleOnline')
             assert p.input_value('#inviteBox input') == invite
         else:
-            time.sleep(20)
+            time.sleep(35)
             p.goto(invite+'&metrics=1')
-        stage = 'pair'
+            stage = 'join'
+            for attempt in range(10):
+                p.wait_for_function('''!document.querySelector("#lineupScreen").hidden ||
+                    document.querySelector("#titleOnline").textContent === "招待に再接続"''')
+                if p.is_visible('#lineupScreen'):
+                    break
+                print('retry unclaimed invitation', attempt+1)
+                p.wait_for_timeout(4000)
+                p.tap('#titleOnline')
+        stage = 'lineup'
         p.tap('#lineupStart')
+        stage = 'start'
         p.wait_for_function('!!window.kickbaseMetrics && !!document.body.dataset.role')
         side = p.get_attribute('body', 'data-role')
         assert side in ('defense', 'attack')
@@ -56,6 +66,12 @@ def play(w):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
             print(f'{role}={side}-{strikes}-{balls}', file=out)
         p.wait_for_timeout(12000 if host else 8000)
+    except Exception:
+        status = p.text_content('#titleStatus', timeout=2000) or ''
+        for word in ['Firebase', 'タイムアウト', '参加', '接続', '権限', '通信', 'バージョン']:
+            if word in status:
+                print('status:', word)
+        raise
     finally:
         p.close(run_before_unload=True)
         b.close()
