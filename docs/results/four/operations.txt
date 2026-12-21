@@ -1,0 +1,10 @@
+STRIKE　別の投球は「やり直す」で試せます。
+「進塁」で二塁を狙おう。
+一塁に戻りました。
+defense 32 True アウト！ 練習完了です。
+defense 32 False アウト！ 練習完了です。
+defense 60 True アウト！ 練習完了です。
+defense 60 False アウト！ 練習完了です。
+defense 120 True アウト！ 練習完了です。
+defense 120 False アウト！ 練習完了です。
+four chapters, failure recovery, repeat, skip, back, exit and CPU reset passed
