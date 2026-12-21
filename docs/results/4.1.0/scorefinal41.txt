@@ -1,0 +1,10 @@
+landscape [['scoreboard', 844, 55, 844], ['scoreTable', 413, 51, 413], ['oneHandPad', 812, 104, 810], ['batterLine', 413, 16, 413], ['inningsScroll', 413, 51, 413]]
+['skip', 'extra', 'long', 'grand slam', 'final stats', 'walkoff double', 'walkoff BB', 'foul', 'K', 'error', 'history', 'third out rollback', 'reset']
+3 extra innings and final batting ledger OK
+3 online recovery OK
+['skip', 'extra', 'long', 'grand slam', 'final stats', 'walkoff double', 'walkoff BB', 'foul', 'K', 'error', 'history', 'third out rollback', 'reset']
+5 extra innings and final batting ledger OK
+5 online recovery OK
+['skip', 'extra', 'long', 'grand slam', 'final stats', 'walkoff double', 'walkoff BB', 'foul', 'K', 'error', 'history', 'third out rollback', 'reset']
+7 extra innings and final batting ledger OK
+7 online recovery OK

@@ -10,9 +10,11 @@ for version in versions:
  if version=='7fed4c0':
   source=source.replace("'./engine.mjs?v=4.0.0-dev'","'data:text/javascript;base64,"+__import__('base64').b64encode(subprocess.check_output(['git','show','7fed4c0:engine.mjs'])).decode()+"'")
   p.close();p=page(source=source)
+ if '--fixed-stage' in sys.argv:
+  p.add_style_tag(content='#stage{flex:none!important;height:180px!important}')
  data=run(p,"""(async()=>{
   document.querySelector('#titleCpu').click();document.querySelector('#lineupStart').click();
-  const cpu=[],frames=[],renders=[];
+  resize();const cpu=[],frames=[],renders=[];
   for(let j=0;j<30;j++){
    resetBall();nextPitchAt=0;startPitch();let start=performance.now();
    for(let i=0;i<60;i++){let now=windupStart+i*1000/60;updatePitcherAnim(now);updateBall(1/60,now)}
@@ -47,7 +49,7 @@ for version in versions:
     if(i%3===0)sendSnapshot();
    }
   }
-  return {cpu,frames,renders,costs,bytes,packets};
+  return {cpu,frames,renders,costs,bytes,packets,width:canvas.width,height:canvas.height};
  })()""")
  print(version,'fps',round(1000/statistics.mean(data['frames']),2))
  for k,v in data.items():print(k,summarize(v) if isinstance(v,list) else v)

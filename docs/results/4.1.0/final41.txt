@@ -1,0 +1,54 @@
+v4.0.0 fps 16.07
+cpu {'mean': 3.833, 'median': 3.3, 'p95': 5.5, 'maximum': 12.4}
+frames {'mean': 62.223, 'median': 66.6, 'p95': 83.3, 'maximum': 83.3}
+renders {'mean': 8.72, 'median': 8.65, 'p95': 11.6, 'maximum': 13}
+costs {'mean': 0.125, 'median': 0.1, 'p95': 0.3, 'maximum': 1.1}
+bytes 3171
+packets 2
+width 640
+height 168
+worktree fps 14.88
+cpu {'mean': 3.86, 'median': 3.2, 'p95': 6.5, 'maximum': 16.6}
+frames {'mean': 67.22, 'median': 66.7, 'p95': 83.4, 'maximum': 100.1}
+renders {'mean': 9.5, 'median': 8.05, 'p95': 14.4, 'maximum': 32.7}
+costs {'mean': 0.135, 'median': 0.1, 'p95': 0.3, 'maximum': 1.3}
+bytes 3226
+packets 2
+width 640
+height 225
+worktree fps 15.13
+cpu {'mean': 3.667, 'median': 3.35, 'p95': 5.8, 'maximum': 10.9}
+frames {'mean': 66.107, 'median': 66.6, 'p95': 83.4, 'maximum': 83.4}
+renders {'mean': 11.037, 'median': 8.85, 'p95': 30.2, 'maximum': 30.6}
+costs {'mean': 0.13, 'median': 0.1, 'p95': 0.3, 'maximum': 1}
+bytes 3226
+packets 2
+width 640
+height 225
+v4.0.0 fps 15.65
+cpu {'mean': 3.797, 'median': 3.3, 'p95': 5, 'maximum': 12.7}
+frames {'mean': 63.887, 'median': 66.6, 'p95': 83.4, 'maximum': 133.4}
+renders {'mean': 11.4, 'median': 8.65, 'p95': 32.6, 'maximum': 40.4}
+costs {'mean': 0.178, 'median': 0.1, 'p95': 0.4, 'maximum': 1.5}
+bytes 3171
+packets 2
+width 640
+height 168
+v4.0.0 fps 15.65
+cpu {'mean': 4.697, 'median': 3.95, 'p95': 13.3, 'maximum': 15.9}
+frames {'mean': 63.887, 'median': 66.65, 'p95': 100, 'maximum': 100}
+renders {'mean': 11.413, 'median': 8.7, 'p95': 31.4, 'maximum': 34.8}
+costs {'mean': 0.118, 'median': 0.1, 'p95': 0.3, 'maximum': 0.9}
+bytes 3171
+packets 2
+width 640
+height 168
+worktree fps 14.88
+cpu {'mean': 4.073, 'median': 3.4, 'p95': 5.6, 'maximum': 18}
+frames {'mean': 67.22, 'median': 66.7, 'p95': 99.9, 'maximum': 100}
+renders {'mean': 10.96, 'median': 9.05, 'p95': 34, 'maximum': 34.2}
+costs {'mean': 0.117, 'median': 0.1, 'p95': 0.2, 'maximum': 1}
+bytes 3226
+packets 2
+width 640
+height 225

@@ -1,0 +1,3 @@
+room 3 leave guest OK
+room 5 leave host OK
+room 7 leave guest OK

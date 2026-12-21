@@ -26,4 +26,6 @@ python tests/compare.py
 
 compare.py は e5c19ce の履歴が必要。browser.py の RTC はローカル ICE 候補を得られる環境で実行。tests/firebase.py は実サービスに匿名ログインし新規ルームを作成・削除する手動統合試験。実サービスの試験を許可された場合だけ実行し、常設CIには入れない。
 
-追加試験は tests/{fairness,motion,profile,loaded}.py と tests/compat.py（引数 chromium / firefox / webkit）。依存関係は .github/workflows/tests.yml を参照。実通信を許可された場合のみ、開発ブランチの push メッセージに [live-room] で実通信切替、[two-machines] で独立検証サイトの別VM対戦を指定。後者は配信済みの版を検査する。配信版と変更対象が一致するか別途確認すること。
+追加試験は tests/{fairness,motion,profile,loaded}.py と tests/compat.py（引数 chromium / firefox / webkit）。依存関係は .github/workflows/tests.yml を参照。実通信を許可された場合のみ、開発ブランチの push メッセージに [live-room] で実通信切替、[two-machines] で別VM対戦を指定。対象は下記参照。配信版と変更対象が一致するか別途確認すること。
+
+v4.1.0 は3・5・7回制（初期値7）。tests/scoring.py、tests/compare.py --stable（必要に応じ --fixed-stage）を追加。基準はタグ v4.0.0。実通信許可時に限り [live-room] は rooms.py も実行。[two-machines] は各VMでチェックアウトを配信。追加指定 [stable-pair] は v4.0.0 正式サイト、[lab-pair] は v4.1.0 配備後の検証サイト。公開済みの版を事前に確認すること。
