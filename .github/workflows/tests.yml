@@ -1,7 +1,7 @@
 name: Development checks
 on:
   push:
-    branches: [develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1]
+    branches: [develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1]
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,7 @@ jobs:
           done
           CHROME="$(which google-chrome)" python -u tests/browser.py
           CHROME="$(which google-chrome)" python -u tests/scoring.py
+          CHROME="$(which google-chrome)" python -u tests/defense.py
           CHROME="$(which google-chrome)" python -u tests/hud.py
           CHROME="$(which google-chrome)" python -u tests/network.py
           CHROME="$(which google-chrome)" python -u tests/fairness.py
