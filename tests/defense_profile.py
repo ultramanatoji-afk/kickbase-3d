@@ -1,7 +1,7 @@
-"""Fixed-step defense workload, no rendering. Compare to the official 4.1.1 tag."""
+"""Fixed-step defense workload, no rendering. Compare to the prior defense commit."""
 from harness import browser,pw,page,run
 import subprocess
-for version in ['v4.1.1','current','current','v4.1.1']:
+for version in ['ece6653','current','current','ece6653']:
  source=None if version=='current' else subprocess.check_output(['git','show',version+':index.html']).decode()
  p=page(source=source)
  print(version,run(p,"""(()=>{

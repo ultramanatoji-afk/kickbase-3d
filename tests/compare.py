@@ -4,6 +4,7 @@ import subprocess,statistics,math,sys
 def summarize(v):
  return dict(mean=round(statistics.mean(v),3),median=round(statistics.median(v),3),p95=round(sorted(v)[math.ceil(.95*len(v))-1],3),maximum=round(max(v),3))
 versions=('v4.0.0','worktree','worktree','v4.0.0','v4.0.0','worktree') if '--stable' in sys.argv else ('e5c19ce','7fed4c0','worktree','worktree','7fed4c0','e5c19ce','7fed4c0','e5c19ce','worktree')
+if '--team' in sys.argv:versions=('ece6653','worktree','worktree','ece6653','ece6653','worktree')
 for version in versions:
  source=subprocess.check_output(['git','show',version+':index.html']).decode() if version!='worktree' else None
  p=page(source=source)

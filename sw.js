@@ -1,10 +1,10 @@
-const CACHE='kickbase-shell-4.1.1-dev';
-const SHELL=['./engine.mjs?v=4.1.1-dev','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+const CACHE='kickbase-shell-4.2.0-dev';
+const SHELL=['./vendor/three.module.js','./vendor/three.core.js','./engine.mjs?v=4.2.0-dev','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
-    await Promise.allSettled(SHELL.map(url=>cache.add(new Request(url,{cache:'reload'}))));
+    await Promise.all(SHELL.map(url=>cache.add(new Request(url,{cache:'reload'}))));
     await self.skipWaiting();
   })());
 });

@@ -22,6 +22,10 @@
  if(name==='weak')b.vel.z=6;
  if(name==='short'){b.vel.z=.4;P.model.position.set(x,0,5);}
  if(name==='loaded')b.vel.z=17;
+ if(name==='gap')b.vel.x=6;
+ if(name==='rebound'){b.passedMinimum=true;b.pos.set(1,1,24);b.vel.set(-20,0,10);}
+ if(name==='roof'){b.groundTouched=false;b.vel.set(1,30,17);}
+ if(name==='drop'){for(const a of teams.flat())a.catch=40;if(online)online.seed=1969;else Math.random=()=>.999;}
  if(name==='offAxis'){b.pos.x=4;b.vel.z=19;}
  if(name==='pitcherCover'){
   base(P,1,.25);first.model.position.set(13,0,26);
@@ -70,6 +74,7 @@
   trace.push([fieldKey(),...runners.flatMap(r=>[r.model.position.x,r.model.position.z]),...fielders.flatMap(f=>[f.model.position.x,f.model.position.z]),...b.pos.toArray()]);
   if((name==='loaded'||name==='offAxis')&&i===30)break;
   if(name==='short'&&!b.active)break;
+  if(['gap','rebound','roof','drop'].includes(name)&&(possession||i===120))break;
   if(['fly','ground','weak'].includes(name)&&possession)break;
   if(name==='miss'&&miss&&possession&&!relay)break;
   if(name==='late'&&i===12)break;
@@ -81,6 +86,7 @@
   if(name==='fly')ok(count.outs===1,'fly out');
   else ok(moved&&early,'no movement before red');
  }
+ if(name==='drop')ok(b.fieldMissUntil.some(t=>t>0),'expected missed catch');
  if(name==='offAxis')ok(fieldChaser!==P&&roles[0]==='1B','closest fielder');
  if(name==='short')ok(count.outs===1&&!b.passedMinimum&&b.reason.includes('最低ライン'),'short hit');
  if(name==='carry'||name==='wall')ok(steps.includes('carry')&&count.outs===1&&b.reason.includes('フォース'),'base touch');

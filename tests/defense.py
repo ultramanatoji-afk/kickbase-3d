@@ -2,7 +2,7 @@
 from harness import page,run,browser,pw,root,json
 host,guest=page(),page()
 fn=(root/'tests/defense.js').read_text()
-for name in ['ground','fly','weak','short','carry','wall','tag','lead','double','loaded','miss','direct','late','pitcherCover','offAxis']:
+for name in ['ground','fly','weak','short','carry','wall','tag','lead','double','loaded','miss','direct','late','pitcherCover','offAxis','gap','rebound','roof','drop']:
  def play(p,mode,events=(),delay=0):
   return run(p,'('+fn+')('+json.dumps(mode)+','+json.dumps(name)+','+json.dumps(events)+','+str(delay)+')')
  cpu=play(host,'cpu')
