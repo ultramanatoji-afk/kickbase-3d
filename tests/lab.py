@@ -28,6 +28,9 @@ def check(pw):
         host.wait_for_selector('#coach')
         stage = "lesson-skip"
         host.tap('#lessonSkip')
+        host.tap('#lessonSkip')
+        host.wait_for_selector('#aimSlider')
+        host.tap('#lessonSkip')
         host.wait_for_selector('#oneHandPad')
         stage = "lesson-end"
         host.tap('#lessonEnd')
