@@ -1,7 +1,7 @@
 name: Development checks
 on:
   push:
-    branches: [develop/online-engine-v4, develop/v4.1.0]
+    branches: [develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1]
 permissions:
   contents: read
 jobs:

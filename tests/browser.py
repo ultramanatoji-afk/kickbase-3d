@@ -153,18 +153,20 @@ p.evaluate("caches.open('kickbase-shell-stable-v2')")
 p.evaluate("caches.open('kickbase-shell-4.0.0-dev')")
 p.evaluate("caches.open('kickbase-shell-4.0.0-rc')")
 p.evaluate("caches.open('kickbase-shell-4.0.0')")
+p.evaluate("caches.open('kickbase-shell-4.1.0')")
 p.goto(url+'index.html')
 p.evaluate('navigator.serviceWorker.ready')
 p.wait_for_function("!!navigator.serviceWorker.controller")
 keys=p.evaluate('caches.keys()')
 assert "kickbase-shell-4.0.0-dev" not in keys
 assert "kickbase-shell-4.0.0" not in keys
+assert "kickbase-shell-4.1.0" not in keys
 assert "kickbase-shell-4.0.0-rc" not in keys
-assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.1.0' in keys,keys
-assert p.evaluate("caches.match('./engine.mjs?v=4.1.0').then(Boolean)")
+assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.1.1' in keys,keys
+assert p.evaluate("caches.match('./engine.mjs?v=4.1.1').then(Boolean)")
 p.context.set_offline(True)
 p.reload()
-assert '4.1.0' in p.title()
+assert '4.1.1' in p.title()
 print('PWA shell upgrade + offline navigation')
 browser.close()
 pw.stop()

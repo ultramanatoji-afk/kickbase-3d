@@ -19,7 +19,7 @@ for lap in range(len(versions)):
     const t=performance.now();
     for(let i=0;i<600;i++)updateFrameHud(10000+i*1000/60);
     const cost=performance.now()-t,idle=measure();
-    nextBatter('K');updateHud();
+    nextBatter();updateHud();
     const changes=obs.takeRecords();
     const table=changes.filter(e=>e.target.id==='scoreTable').length;
     obs.disconnect();

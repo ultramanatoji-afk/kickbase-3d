@@ -51,7 +51,7 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None):
     if jitter and rng.random()<.25:wire.append((at+150,1-i,packet))
   if done==[True,True]:break
  else:raise AssertionError(('timeout',rtt,side))
- a,b=[run(x,'[match,count,runs,ballState.result,runners.map(r=>[r.netId,r.base,r.target]),teams,battingOrders,fieldOrders,online.seed,book,settings.innings]') for x in players]
+ a,b=[run(x,'[match,count,runs,ballState.result,runners.map(r=>[r.netId,r.base,r.target]),teams,battingOrders,fieldOrders,online.seed,hits,settings.innings]') for x in players]
  assert a==b,(rtt,side,a[:5],b[:5])
  errors=[math.dist(coords[0][k],coords[1][k]) for k in coords[0].keys()&coords[1].keys()]
  assert len(errors)>10

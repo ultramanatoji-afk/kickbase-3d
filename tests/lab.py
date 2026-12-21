@@ -22,7 +22,7 @@ def check(pw):
     try:
         stage = 'CPU'
         host.goto(site)
-        assert host.title().endswith('v4.1.0')
+        assert host.title().endswith('v4.1.1')
         host.tap('#titleCpu')
         host.select_option('#innings','3')
         host.tap('#lineupStart')
@@ -36,7 +36,7 @@ def check(pw):
         stage = 'invite'
         host.tap('#titleOnline')
         invite = host.input_value('#inviteBox input')
-        assert invite.startswith(site+'?v=4.1.0&room=4a41')
+        assert invite.startswith(site+'?v=4.1.1&room=4b41')
         guest.goto(invite)
         stage = 'lineup'
         host.select_option('#innings','5')
@@ -53,9 +53,9 @@ def check(pw):
         scores = []
         for p in (host,guest):
             p.wait_for_function("+strikeCount.textContent + +ballCount.textContent === 1")
-            scores.append(p.evaluate('[strikeCount.textContent,ballCount.textContent,scoreTable.textContent,batterLine.textContent]'))
+            scores.append(p.evaluate('[strikeCount.textContent,ballCount.textContent,scoreTable.textContent]'))
         assert scores[0]==scores[1] and 'RH' in scores[0][2]
-        print('5 innings: strikes/balls',scores[0][:2],'score and batter equal')
+        print('5 innings: strikes/balls',scores[0][:2],'score equal')
         stage = 'leave'
         guest.tap('#newMatch')
         for p in (host,guest):

@@ -34,7 +34,7 @@ try:
     for p in (h,g):run(p,"pump(performance.now(),0);true")
     if run(g,'teamHits(0)===1'):break
     g.wait_for_timeout(40)
-   a,b=[run(p,"[teamHits(0),book,match.score,scoreTableHTML()]") for p in (h,g)]
+   a,b=[run(p,"[teamHits(0),hits,match.score,scoreTableHTML()]") for p in (h,g)]
    assert a==b and a[0]==1
    leaver.click('#newMatch')
   for p in (h,g):
