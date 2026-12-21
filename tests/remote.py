@@ -71,7 +71,13 @@ def play(w):
         p.tap('#lineupStart')
         stage = 'start'
         p.wait_for_function('!!window.kickbaseMetrics && !!document.body.dataset.role')
+        # data-role is already 'attack' on the title screen. Read it only
+        # after the match has rendered and the lineup has disappeared.
+        p.wait_for_selector('#lineupScreen', state='hidden')
+        p.wait_for_function("Number.isFinite(kickbaseMetrics.frame) && Number.isFinite(kickbaseMetrics.play)")
+        p.wait_for_function("document.body.dataset.role==='defense' ? !!document.querySelector('#pitchBtn').offsetWidth : !!document.querySelector('#oneHandPad').offsetWidth")
         side = p.get_attribute('body', 'data-role')
+        print(role, 'ready', side)
         assert side in ('defense', 'attack')
         if target!='stable':
             p.wait_for_function("document.querySelector('#scoreTable tr').cells.length===8")
@@ -88,6 +94,8 @@ def play(w):
             print(f'{role}={side}-{strikes}-{balls}', file=out)
         p.wait_for_timeout(12000 if host else 8000)
     except Exception:
+        if stage=='pitch':
+            print('pitch counters',p.evaluate('[kickbaseMetrics.play,kickbaseMetrics.tick,kickbaseMetrics.queue,kickbaseMetrics.received]'))
         status = p.text_content('#titleStatus', timeout=2000) or ''
         for word in ['Firebase', 'タイムアウト', '参加', '接続', '権限', '通信', 'バージョン']:
             if word in status:
