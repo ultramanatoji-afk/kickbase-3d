@@ -1,4 +1,4 @@
-"""Run the six chapters against the actual controls with a reproducible game clock."""
+"""Run the four chapters against the actual controls with a reproducible game clock."""
 from harness import page,run,browser,pw
 p=page()
 p.set_default_timeout(5000)
@@ -40,20 +40,22 @@ assert run(p,"""(()=>{
 for w,h in [(667,320),(844,390)]:
  p.set_viewport_size({'width':w,'height':h})
  click('titleLearn')
- for step in range(1,7):
+ for step in range(1,5):
   check(step);click('lessonRetry');check(step)
-  if step!=6:skip(1)
+  if step!=4:skip(1)
  click('lessonEnd')
  assert p.locator('#titleScreen').is_visible()
 click('titleLearn')
-for i in range(19):
- check(1 if i<9 else 2)
- play(30)
+captions=[]
+for i in range(13):
+ check(1)
+ captions.append(play(30))
  assert run(p,"!ballState.active&&!runningPlay&&document.querySelector('#fieldGuide').width>0")
- if i==9:
-  click('lessonBack');check(1);nextpage();check(2)
  nextpage()
-check(3)
+assert len(set(captions))==13
+for term in ['リード','盗塁','フォースアウト','タッチアウト','クロックス','ゾーン内','ファール','フライアウト','二塁打','ホームラン']:
+ assert sum(term in line for line in captions)==1,term
+check(2);click('lessonBack');check(1);nextpage();check(2)
 assert run(p,"document.getElementById('pitchBtn').getBoundingClientRect().bottom<=innerHeight")
 for slider in ['aimSlider','speedSlider']:
  p.locator('#'+slider).press('ArrowRight')
@@ -62,7 +64,7 @@ for spin in [0,-1,1,0]:
 assert p.locator('#pitchBtn.guideTarget').count()==1
 click('pitchBtn')
 print(play(600));assert done()
-nextpage();check(4)
+nextpage();check(3)
 r=p.locator('#oneHandPad').bounding_box()
 x=r['x']+r['width']/2;y=r['y']+r['height']*.7
 p.mouse.click(x+50,y)
@@ -71,21 +73,21 @@ nextpage();assert p.locator('#timing.guideTarget').is_visible()
 nextpage()
 for i in range(4):
  p.mouse.click(x+120,y);play(700)
- assert done() and not run(p,'ballState.swingAttempted')
+ assert p.locator('#advanceBtn.guideTarget').is_enabled() and run(p,'runningPlay.batter.base===1')
  click('lessonRetry')
 p.mouse.move(x,y);p.mouse.down()
 play(320,"ballState.phase==='pitch'&&ballState.pos.z<=8")
 p.mouse.move(x,y-9);p.mouse.up()
 assert run(p,'ballState.swingAttempted')
-print(play(700));assert done()
+print(play(700));assert p.locator('#advanceBtn.guideTarget').is_enabled()
 click('lessonRetry');p.mouse.click(x+120,y);play(700)
-nextpage();check(5)
+check(3)
 assert run(p,'runningPlay.batter.base===1')
 click('advanceBtn');play(60)
 assert run(p,'runningPlay.extra===1&&runnerMoving(runningPlay.batter)')
 click('returnBtn');print(play(100));assert done()
 assert run(p,'!runnerMoving(runningPlay.batter)&&runningPlay.batter.base===1')
-nextpage(3);check(6)
+nextpage();check(4)
 for hz in [32,60,120]:
  for manual in [True,False]:
   click('lessonRetry')
@@ -103,11 +105,11 @@ play(2);assert run(p,"ballState.phase==='hit'")
 run(p,'ballState.active=false')
 play(900)
 assert done()
-click('lessonBack');check(5);nextpage();check(6)
+click('lessonBack');check(3);nextpage();check(4)
 nextpage()
 assert p.locator('#titleScreen').is_visible()
 click('titleCpu');click('lineupStart')
 assert run(p,'[simulate,updateOpponent,detectPlayerContact,randomPlay,updatePlayCamera].every((f,i)=>f===normal[i])&&!online&&!runningPlay&&!hits.some(Boolean)&&!count.outs&&!match.score.some(Boolean)&&!document.body.dataset.lesson')
-print('six chapters, failure recovery, repeat, skip, back, exit and CPU reset passed')
+print('four chapters, failure recovery, repeat, skip, back, exit and CPU reset passed')
 browser.close()
 pw.stop()

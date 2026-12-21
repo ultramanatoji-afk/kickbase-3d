@@ -11,7 +11,6 @@ for target in ('','index.html'):
  p.tap('#titleLearn')
  p.wait_for_selector('#fieldGuide')
  p.tap('#lessonSkip')
- p.tap('#lessonSkip')
  p.wait_for_selector('#aimSlider')
  p.tap('#lessonSkip')
  p.wait_for_selector('#oneHandPad')

@@ -174,7 +174,6 @@ assert "kickbase-shell-4.1.1-dev" not in keys
 p.click("#titleLearn")
 p.wait_for_selector("#coach")
 p.click("#lessonSkip")
-p.click("#lessonSkip")
 p.wait_for_selector('#aimSlider')
 p.click("#lessonSkip")
 p.wait_for_selector("#oneHandPad")
