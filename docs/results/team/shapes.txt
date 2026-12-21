@@ -1,0 +1,8 @@
+center {'initial': 3, 'maxMoving': 3, 'dist': 7.378177040418147, 'turns': 0, 'shapeRoles': ['P'], 'covered': True, 'missed': False, 'walls': 0, 'roof': 0, 'tick': 57}
+gap {'initial': 3, 'maxMoving': 3, 'dist': 7.516035076263107, 'turns': 0, 'shapeRoles': ['3B'], 'covered': True, 'missed': False, 'walls': 0, 'roof': 0, 'tick': 45}
+slow {'initial': 2, 'maxMoving': 2, 'dist': 7.8640032550421015, 'turns': 0, 'shapeRoles': ['P'], 'covered': False, 'missed': False, 'walls': 0, 'roof': 0, 'tick': 181}
+fly {'initial': 3, 'maxMoving': 3, 'dist': 4.014104895013362, 'turns': 0, 'shapeRoles': ['P'], 'covered': True, 'missed': False, 'walls': 0, 'roof': 0, 'tick': 65}
+wall {'initial': 2, 'maxMoving': 3, 'dist': 4.346601514703404, 'turns': 0, 'shapeRoles': ['1B', 'P'], 'covered': False, 'missed': False, 'walls': 1, 'roof': 0, 'tick': 44}
+roof {'initial': 3, 'maxMoving': 3, 'dist': 5.771609830831975, 'turns': 1, 'shapeRoles': ['3B'], 'covered': True, 'missed': False, 'walls': 0, 'roof': 1, 'tick': 65}
+miss {'initial': 3, 'maxMoving': 3, 'dist': 3.106604411916692, 'turns': 2, 'shapeRoles': ['P', 'RF'], 'covered': True, 'missed': True, 'walls': 0, 'roof': 0, 'tick': 95}
+loaded {'initial': 5, 'maxMoving': 5, 'dist': 7.825467932695017, 'turns': 0, 'shapeRoles': ['P'], 'covered': False, 'missed': False, 'walls': 0, 'roof': 0, 'tick': 57}

@@ -26,8 +26,10 @@ def check(pw):
         stage = 'lesson'
         host.tap('#titleLearn')
         host.wait_for_selector('#coach')
+        stage = "lesson-skip"
         host.tap('#lessonSkip')
         host.wait_for_selector('#oneHandPad')
+        stage = "lesson-end"
         host.tap('#lessonEnd')
         print('lesson OK')
         stage = 'CPU'

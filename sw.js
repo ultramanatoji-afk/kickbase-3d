@@ -36,7 +36,13 @@ self.addEventListener('fetch',event=>{
         }
         return fresh;
       }catch{
-        return (await caches.match(key)) || Response.error();
+        const cached=await (await caches.open(CACHE)).match(key);
+        // Static hosts can canonicalize /index.html to /. Navigations in
+        // manual redirect mode reject a cached response with a redirect chain.
+        if(cached?.redirected&&req.mode==='navigate'){
+          return new Response(cached.body,{status:cached.status,statusText:cached.statusText,headers:cached.headers});
+        }
+        return cached||Response.error();
       }
     })());
     return;

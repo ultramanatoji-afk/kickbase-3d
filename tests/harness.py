@@ -5,6 +5,13 @@ root=Path(__file__).resolve().parents[1]
 os.chdir(root)
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args): pass
+ def do_GET(self):
+  if getattr(self.server,'canonical_index',False) and self.path=='/index.html':
+   self.send_response(302)
+   self.send_header('Location','/')
+   self.end_headers()
+   return
+  super().do_GET()
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
