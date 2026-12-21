@@ -125,6 +125,10 @@ body[data-role="attack"] #pitchSettings,body[data-live="yes"] #pitchSettings{dis
 #countBoard{display:flex;align-items:center;gap:12px;margin-top:3px}
 .countRow{display:flex;align-items:center;gap:5px;height:17px}.countRow b{width:13px;font-size:12px}.countRow i{width:10px;height:10px;border-radius:50%;background:#343e47;border:1px solid #69737d}.countRow i.on{background:var(--lamp);border-color:var(--lamp);box-shadow:0 0 4px var(--lamp)}
 #baseBoard{width:49px;height:45px;position:relative}#baseBoard i{position:absolute;width:11px;height:11px;transform:rotate(45deg);background:#343e47;border:1px solid #89939c}#baseBoard i.on{background:#ffd34e;border-color:#ffd34e}#baseBoard [data-base="2"]{left:19px;top:3px}#baseBoard [data-base="1"]{left:34px;top:18px}#baseBoard [data-base="3"]{left:4px;top:18px}#baseBoard:after{content:'';position:absolute;left:21px;top:34px;width:7px;height:7px;transform:rotate(45deg);border:1px solid #89939c}
+#finalStats{text-align:left;font-size:12px;line-height:1.65;margin-bottom:12px}
+#finalStats summary{cursor:pointer;color:#ffd166;padding:6px}
+#resultsByTeam{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#resultsByTeam p{margin:4px 0;padding:4px 0;border-bottom:1px solid #344350}
 #lineupTools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #lineupTools button,#summaryHome{background:#263949;color:#fff;padding:6px 12px;min-height:34px}
 #batterLine,#inningsScroll{overflow-x:auto;white-space:nowrap;scrollbar-width:none}
@@ -220,6 +224,7 @@ body[data-role="attack"] #pitchSettings,body[data-live="yes"] #pitchSettings{dis
     <h1 id="summaryTitle">WIN</h1>
     <div id="summaryScore"><div><span id="summaryA">0</span><small id="summaryLabelA">YOU · A</small></div><span class="dash">–</span><div><span id="summaryB">0</span><small id="summaryLabelB">CPU · B</small></div></div>
     <div id="summaryInnings"><table id="summaryTable"></table></div>
+    <details id="finalStats"><summary>個人成績・打席結果</summary><div id="resultsByTeam"></div></details>
     <button id="summaryHome">タイトルへ</button><button id="rematchBtn">REMATCH</button>
   </section>
 </div>
@@ -928,13 +933,30 @@ function lineStats(row){
  return {ab,h,hr,rbi,history,avg:ab?(h/ab).toFixed(3).replace(/^0/,''):'.000'};
 }
 function teamHits(t){return book[t].reduce((n,row)=>n+lineStats(row).h,0)}
+function totalsText(t,id,a){
+ return teams[t][id].name+'　'+a.ab+'打数'+a.h+'安打　'+a.hr+'HR　'+a.rbi+'打点　'+a.avg;
+}
+function renderFinalStats(){
+ document.getElementById('finalStats').open=false;
+ const results=document.getElementById('resultsByTeam');
+ results.replaceChildren();
+ for(const t of [0,1]){
+  const title=document.createElement('b');
+  title.textContent='TEAM '+['A','B'][t];results.append(title);
+  for(const id of battingOrders[t]){
+   const a=lineStats(book[t][id]),row=document.createElement('p');
+   row.textContent=totalsText(t,id,a)+'　'+(a.history.join('｜')||'—');
+   results.append(row);
+  }
+ }
+}
 function showBatter(){
  const t=match.side,id=battingOrders[t][(match.order[t]+(runningPlay?.resolved?4:0))%5];
  const key=t+'-'+id+'-'+teams[t][id].name;
  if(key===batKey)return;
  batKey=key;
  const a=lineStats(book[t][id]);
- document.getElementById('batTotals').textContent=teams[t][id].name+'　'+a.ab+'打数'+a.h+'安打　'+a.hr+'HR　'+a.rbi+'打点　'+a.avg;
+ document.getElementById('batTotals').textContent=totalsText(t,id,a);
  const el=document.getElementById('history');
  el.innerHTML='打席結果：'+(a.history.map(c=>'<span class="'+(c==='HR'?'hr':isHit(c)?'hit':['BB','E','FC'].includes(c)?'reach':'')+'">'+c+'</span>').join('｜')||'—');
  document.getElementById('batterLine').scrollLeft=0;
@@ -961,9 +983,15 @@ function addRun(){
  if(homeAhead()&&runningPlay?.plate?.code!=='HR')return;
  runs++;match.score[match.side]++;match.lines[match.side][match.inning-1]=(match.lines[match.side][match.inning-1]||0)+1;}
 function clearRunners(){for(const r of [...runners])removeRunner(r);runningPlay=null;kicker.visible=true;}
+function inningCell(t,i){
+ const value=match.lines[t][i];
+ if(value==='X')return 'x';
+ const walkOff=match.over&&homeAhead()&&t===1&&i===match.inning-1;
+ return (value??'–')+(walkOff?'x':'');
+}
 function scoreTableHTML(highlight=false){
  const n=Math.max(settings.innings,match.inning);let h='<tr><th>TEAM</th>';for(let i=1;i<=n;i++)h+='<th>'+i+'</th>';h+='<th>R</th><th>H</th></tr>';
- for(let t=0;t<2;t++){h+='<tr'+(highlight&&t===match.side&&!match.over?' class="current"':'')+'><th>'+['A','B'][t]+'</th>';for(let i=0;i<n;i++)h+='<td>'+(match.lines[t][i]==='X'?'x':(match.lines[t][i]??'–')+(match.over&&homeAhead()&&t===1&&i===match.inning-1?'x':''))+'</td>';h+='<th>'+match.score[t]+'</th><th>'+teamHits(t)+'</th></tr>';}return h;
+ for(let t=0;t<2;t++){h+='<tr'+(highlight&&t===match.side&&!match.over?' class="current"':'')+'><th>'+['A','B'][t]+'</th>';for(let i=0;i<n;i++)h+='<td>'+inningCell(t,i)+'</td>';h+='<th>'+match.score[t]+'</th><th>'+teamHits(t)+'</th></tr>';}return h;
 }
 function gameSet(confirmed=false){
  if(netMode==="guest"&&!confirmed)return;
@@ -974,9 +1002,12 @@ function gameSet(confirmed=false){
  document.getElementById('summaryLabelA').textContent=localSide===0?'YOU · A':netMode==='cpu'?'CPU · A':'相手 · A';document.getElementById('summaryLabelB').textContent=localSide===1?'YOU · B':netMode==='cpu'?'CPU · B':'相手 · B';
  el.dataset.result=win?'win':'lose';document.getElementById('summaryTitle').textContent=win?'WIN':'LOSE';
  document.getElementById('summaryA').textContent=match.score[0];document.getElementById('summaryB').textContent=match.score[1];document.getElementById('summaryTable').innerHTML=scoreTableHTML();
- document.getElementById('summaryInnings').scrollLeft=1e7;
+ renderFinalStats();
  document.getElementById('resultFlash').classList.remove('show');flashUntil=0;
- document.getElementById('app').inert=true;el.hidden=false;document.getElementById('rematchBtn').focus();
+ document.getElementById('app').inert=true;el.hidden=false;
+ document.getElementById('summaryInnings').scrollLeft=1e7;
+ document.getElementById('rematchBtn').focus({preventScroll:true});
+ el.querySelector('.summaryCard').scrollTop=0;
 }
 function updateMatch(now=gameTime()){
  if(match.over)return;
@@ -2249,7 +2280,7 @@ function forcedRunner(b){
 }
 function retireRunner(r,reason){
  if(count.outs>=3||!runningPlay||!runners.includes(r))return;
- const force=[1,2,3,4].some(b=>forcedRunner(b)===r);runningPlay.retired.add(r);removeRunner(r);count.outs++;if(count.outs===3&&(force||r===runningPlay.batter&&r.base===0)){const n=match.score[match.side]-(runningPlay.startScore??match.score[match.side]-(runningPlay.scored?.size||0));runs-=n;match.score[match.side]-=n;match.lines[match.side][match.inning-1]-=n;}ballState.result='OUT';flash('OUT');ballState.reason=reason;
+ const force=[1,2,3,4].some(b=>forcedRunner(b)===r);runningPlay.retired.add(r);removeRunner(r);count.outs++;if(count.outs===3&&(force||r===runningPlay.batter&&r.base===0)){const n=runningPlay.startScore==null?(runningPlay.scored?.size||0):match.score[match.side]-runningPlay.startScore;runs-=n;match.score[match.side]-=n;match.lines[match.side][match.inning-1]-=n;}ballState.result='OUT';flash('OUT');ballState.reason=reason;
 }
 function checkBase(b,f,target){
  const r=runners.find(r=>r.mustRetouch===b)||forcedRunner(b);if(r){retireRunner(r,b+'塁 フォースアウト');return null;}
@@ -3130,7 +3161,6 @@ function cleanNet(s){
  }
 }
 function restoreTitle(msg='',retryRoom=null){
- document.getElementById('matchSummary').hidden=true;
  online=null;const s=netSession;netSession=null;conn=null;cleanNet(s);
  netMode='cpu';localSide=0;netReady=[false,false];choosingLineup=true;
  document.getElementById('app').inert=true;

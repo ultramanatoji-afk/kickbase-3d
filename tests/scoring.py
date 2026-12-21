@@ -16,7 +16,11 @@ print('landscape',h.evaluate("""['scoreboard','scoreTable','oneHandPad','batterL
  if(!r.height||r.bottom>innerHeight||r.right>innerWidth)throw Error(id);
  return [id,r.width,r.height,e.scrollWidth]
 })"""))
-h.screenshot(path='/tmp/land41.png')
+assert h.evaluate("timing.getBoundingClientRect().top>=scoreboard.getBoundingClientRect().bottom")
+h.on('dialog',lambda d:d.accept())
+h.click('#newMatch');h.click('#lineupHome')
+assert h.is_visible('#titleScreen')
+h.click('#titleCpu');h.click('#lineupStart')
 for n in (3,5,7):
  print(run(h,"""(()=>{
  const cases=[],ok=(v,k)=>{if(!v)throw Error(k+' '+JSON.stringify([match,book]));cases.push(k)};
@@ -33,6 +37,7 @@ for n in (3,5,7):
  ok(validScore(match)&&document.querySelector('#scoreTable tr').cells.length===1004&&document.getElementById('inningsScroll').scrollLeft>0,'long');
  start();load();hit('HOME RUN');settle();
  ok(match.over&&match.score[1]===4&&teamHits(1)===1&&stats().rbi===4&&stats().hr===1&&scoreTableHTML().includes('>4x<'),'grand slam');
+ ok(document.querySelectorAll('#resultsByTeam p').length===10&&document.querySelector('#resultsByTeam').textContent.includes('4打点'),'final stats');
  start();match.inning++;load();hit('2BH');settle();
  ok(match.over&&match.score[1]===1&&stats().rbi===1&&stats().history[0]==='2BH'&&teamHits(1)===1,'walkoff double');
  start();load();for(let i=0;i<4;i++)finalizeCall('BALL','test');settle();
@@ -65,7 +70,32 @@ for n in (3,5,7):
  assert run(h,compare)==run(g,compare)
  run(g,"book=emptyBook();restoreState("+json.dumps(state)+");true")
  assert run(h,compare)==run(g,compare)
+ # Advance every half through real strikeout calls; settle tied regulation
+ # with a home run in the bottom of the second extra inning.
+ final=run(h,"""(()=>{
+ openLineup();beginOnline();settings.innings=%d;
+ const halves=(settings.innings+1)*2+1;
+ for(let i=0;i<halves;i++){
+  for(let k=0;k<9;k++)finalizeCall('STRIKE','test');
+  updateMatch(1e10);
+  if(match.over||count.outs||runners.length)throw Error('bad change');
+ }
+ ballState.active=true;ballState.phase='hit';beginRunning();finishHitResult('HOME RUN','test');
+ for(let i=0;i<2000&&runningPlay;i++)updateRunning(1/60,i);
+ if(!match.over||match.inning!==settings.innings+2||teamHits(1)!==1)throw Error('extra');
+ return checkpoint()
+ })()"""%n)
+ run(g,"restoreState("+json.dumps(final)+");true")
+ for p in (h,g):
+  assert run(p,'match.over&&match.score[1]===1&&teamHits(1)===1')
+ assert h.inner_text('#summaryTitle')=='LOSE' and g.inner_text('#summaryTitle')=='WIN'
+ for selector in ['#summaryTable','#resultsByTeam']:
+  assert h.text_content(selector)==g.text_content(selector)
+ print(n,'extra innings and final batting ledger OK')
  run(h,"online=null;netSession=null;netMode='cpu';true")
  print(n,'online recovery OK')
+run(h,'resetMatch();match.inning=7;match.side=1;addRun();updateMatch(1e10);true')
+h.click('#summaryHome')
+assert h.is_visible('#titleScreen')
 browser.close()
 pw.stop()
