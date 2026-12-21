@@ -1,0 +1,10 @@
+STRIKE　7バウンドでゾーン内。別の球も試せます。
+打球が出ました。次は走塁を体験しよう。
+一塁に帰塁しました。次はアウトの仕組みを見てみよう。
+defense 32 True アウト！ 走者より先に一塁を押さえました。これで練習は完了です。
+defense 32 False アウト！ 走者より先に一塁を押さえました。これで練習は完了です。
+defense 60 True アウト！ 走者より先に一塁を押さえました。これで練習は完了です。
+defense 60 False アウト！ 走者より先に一塁を押さえました。これで練習は完了です。
+defense 120 True アウト！ 走者より先に一塁を押さえました。これで練習は完了です。
+defense 120 False アウト！ 走者より先に一塁を押さえました。これで練習は完了です。
+six chapters, failure recovery, repeat, skip, back, exit and CPU reset passed
