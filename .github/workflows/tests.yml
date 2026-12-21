@@ -22,6 +22,7 @@ jobs:
           done
           CHROME="$(which google-chrome)" python -u tests/browser.py
           CHROME="$(which google-chrome)" python -u tests/scoring.py
+          CHROME="$(which google-chrome)" python -u tests/hud.py
           CHROME="$(which google-chrome)" python -u tests/network.py
           CHROME="$(which google-chrome)" python -u tests/fairness.py
           CHROME="$(which google-chrome)" python -u tests/motion.py

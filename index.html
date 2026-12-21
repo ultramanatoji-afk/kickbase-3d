@@ -921,7 +921,7 @@ function flash(label,completed=false){
 }
 // Slot is the stable roster identity for this match, independent of batting order.
 const outcomes=['OUT','K','BB','H','2BH','HR','E','FC'];
-const isHit=code=>['H','2BH','HR'].includes(code);
+const isHit=code=>code==='H'||code==='2BH'||code==='HR';
 function emptyBook(){return [0,1].map(()=>Array(5).fill(''))}
 let book=emptyBook(),batKey='';
 function lineStats(row){
@@ -932,7 +932,11 @@ function lineStats(row){
  }
  return {ab,h,hr,rbi,history,avg:ab?(h/ab).toFixed(3).replace(/^0/,''):'.000'};
 }
-function teamHits(t){return book[t].reduce((n,row)=>n+lineStats(row).h,0)}
+function teamHits(t){
+ let hits=0;
+ for(const row of book[t])for(let i=0;i<row.length;i+=2)if(isHit(outcomes[+row[i]]))hits++;
+ return hits;
+}
 function totalsText(t,id,a){
  return teams[t][id].name+'　'+a.ab+'打数'+a.h+'安打　'+a.hr+'HR　'+a.rbi+'打点　'+a.avg;
 }
@@ -1032,8 +1036,20 @@ function updateMatch(now=gameTime()){
  match.side=1-match.side;match.lines[match.side][match.inning-1]=0;
  ballState.result='CHANGE';ballState.reason='攻守交代';flash('CHANGE',true);
 }
+let lastBoard='';
 function renderMatch(){
- const key=[match.inning,match.side,...match.score,...match.order,match.over,!!runningPlay?.resolved,settings.innings].join(':');if(key!==scoreKey){scoreKey=key;document.getElementById('scoreTable').innerHTML=scoreTableHTML(true);document.getElementById('inningsScroll').scrollLeft=1e7;showBatter();document.getElementById('matchInfo').textContent=match.over?ballState.reason:match.inning+'回'+(match.side?'裏':'表')+' / TEAM '+['A','B'][match.side]+' / '+((match.order[match.side]+(runningPlay&&runningPlay.resolved?4:0))%5+1)+'番';}
+ const key=[match.inning,match.side,...match.score,...match.order,match.over,!!runningPlay?.resolved,settings.innings].join(':');
+ if(key!==scoreKey){
+  scoreKey=key;
+  const table=document.getElementById('scoreTable');
+  const board=scoreTableHTML(true);
+  if(board!==lastBoard){
+   lastBoard=board;
+   table.innerHTML=board;
+   document.getElementById('inningsScroll').scrollLeft=1e7;
+  }
+  showBatter();
+  document.getElementById('matchInfo').textContent=match.over?ballState.reason:match.inning+'回'+(match.side?'裏':'表')+' / TEAM '+['A','B'][match.side]+' / '+((match.order[match.side]+(runningPlay&&runningPlay.resolved?4:0))%5+1)+'番';}
  if(gameTime()>flashUntil)document.getElementById('resultFlash').classList.remove('show');
 }
 match.lines[0][0]=0;
@@ -1295,50 +1311,62 @@ function updateThrowDiamond(){
  const el=document.getElementById('throwControls');if(el.hidden)return;
  const r=el.getBoundingClientRect();if(!r.width)return;
  const pts=[2,1,4,3].map(n=>{const b=el.querySelector(`[data-throw="${n}"]`).getBoundingClientRect();return `${b.left-r.left+b.width/2} ${b.top-r.top+b.height/2}`;});
- el.querySelector('path').setAttribute('d','M'+pts.join(' L')+' Z');
+ setAttributeIfChanged(el.querySelector('path'),'d','M'+pts.join(' L')+' Z');
+}
+// Avoid invalidating style or replacing text nodes for unchanged HUD values.
+function setLabel(el,value){
+ const text=String(value??'');
+ if(el.textContent!==text)el.textContent=text;
+}
+function setFlag(el,key,value){
+ if(el[key]!==!!value)el[key]=!!value;
+}
+function setAttributeIfChanged(el,key,value){
+ if(el.getAttribute(key)!==value)el.setAttribute(key,value);
 }
 function updateHud(){
   const versionEl=document.querySelector('header .sub');
   const versionText='v4.1.0'+(netMode==='cpu'?'':directHealthy(netSession)?' · 直接通信':' · 中継通信');
   if(versionEl&&versionEl.textContent!==versionText)versionEl.textContent=versionText;
-  const attack=match.side===localSide;document.body.dataset.role=attack?'attack':'defense';document.body.dataset.live=runningPlay?'yes':'no';document.getElementById('roleLabel').textContent='TEAM '+['A','B'][localSide]+(attack?' · 攻撃':' · 守備');
+  const attack=match.side===localSide;setAttributeIfChanged(document.body,'data-role',attack?'attack':'defense');setAttributeIfChanged(document.body,'data-live',runningPlay?'yes':'no');setLabel(document.getElementById('roleLabel'),'TEAM '+['A','B'][localSide]+(attack?' · 攻撃':' · 守備'));
   renderMatch();
   const a=attack?(runningPlay&&runningPlay.resolved?teams[match.side][battingOrders[match.side][(match.order[match.side]+4)%5]]:batterAbility()):fieldAbility(fielders[0]);
   const abilityMarkup=(attack?'打者 ':'投手 ')+a.name+' ｜ '+(attack?'威力 '+chip(a.power)+' ミート '+chip(a.contact)+' 走力 '+chip(a.run):'球速 '+chip(a.pitch)+' 制球 '+chip(a.control)+' ス '+chip(a.slider)+' シ '+chip(a.shoot));
   const abilityEl=document.getElementById('abilityInfo');if(abilityEl.dataset.markup!==abilityMarkup){abilityEl.dataset.markup=abilityMarkup;abilityEl.innerHTML=abilityMarkup;}
   const pitching=!attack&&ballState.active&&['windup','pitch','through'].includes(ballState.phase);
-  document.body.dataset.pitching=pitching?'yes':'no';
-  document.getElementById('pitchWait').hidden=!pitching;
-  document.getElementById('throwControls').hidden=attack||!runningPlay||runningPlay.resolved;
+  setAttributeIfChanged(document.body,'data-pitching',pitching?'yes':'no');
+  setFlag(document.getElementById('pitchWait'),'hidden',!pitching);
+  setFlag(document.getElementById('throwControls'),'hidden',attack||!runningPlay||runningPlay.resolved);
   updateThrowDiamond();
-  document.getElementById('runControls').hidden=!attack||!runningPlay||runningPlay.resolved;
-  document.getElementById('returnBtn').disabled=!attack||!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra<=0;
-  aimSlider.disabled=speedSlider.disabled=attack||ballState.active||!!runningPlay||match.over||halfEnding;
-  spinButtons.forEach(b=>b.disabled=aimSlider.disabled);
-  document.querySelectorAll('[data-throw]').forEach(b=>{b.disabled=attack||!possession||!!relay;b.classList.toggle('target',!b.disabled&&!!forcedRunner(+b.dataset.throw));});
-  document.getElementById('throwRunner').disabled=!possession||!!relay||!runners.some(runnerMoving);
+  setFlag(document.getElementById('runControls'),'hidden',!attack||!runningPlay||runningPlay.resolved);
+  setFlag(document.getElementById('returnBtn'),'disabled',!attack||!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra<=0);
+  setFlag(speedSlider,"disabled",attack||ballState.active||!!runningPlay||match.over||halfEnding);
+  setFlag(aimSlider,"disabled",speedSlider.disabled);
+  spinButtons.forEach(b=>setFlag(b,"disabled",aimSlider.disabled));
+  document.querySelectorAll('[data-throw]').forEach(b=>{setFlag(b,'disabled',attack||!possession||!!relay);b.classList.toggle('target',!b.disabled&&!!forcedRunner(+b.dataset.throw));});
+  setFlag(document.getElementById('throwRunner'),'disabled',!possession||!!relay||!runners.some(runnerMoving));
   
-  document.getElementById('runs').textContent=runs;
-  document.getElementById('bases').textContent=runners.map(r=>(r.base===0?'走者':r.base===4?'HOME':r.base+'B')+(runnerMoving(r)?(r.target>r.base?' → '+r.target+'B':' ← '+r.target+'B'):'')).join(' / ')||'—';
+  setLabel(document.getElementById('runs'),runs);
+  setLabel(document.getElementById('bases'),runners.map(r=>(r.base===0?'走者':r.base===4?'HOME':r.base+'B')+(runnerMoving(r)?(r.target>r.base?' → '+r.target+'B':' ← '+r.target+'B'):'')).join(' / ')||'—');
   const pause=waitingForPitch(),pitchBtn=document.getElementById('pitchBtn');
-  pitchBtn.disabled=match.over||!!runningPlay||ballState.active||halfEnding||pause;
-  pitchBtn.textContent=pitching?'投球中…':pause&&!runningPlay&&!ballState.active?'投球まであと '+Math.max(1,Math.ceil((nextPitchAt-gameTime())/1000))+' 秒':'投球';
-  document.getElementById('advanceBtn').disabled=!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra>=2;
-  document.getElementById('call').textContent=ballState.result;
-  document.getElementById('reason').textContent=ballState.reason;
-  document.getElementById('strikeCount').textContent=count.strikes;
-  document.getElementById('ballCount').textContent=count.balls;
-  document.getElementById('outCount').textContent=count.outs;
-  for(const [key,value] of [['ball',count.balls],['strike',count.strikes],['out',count.outs]]){const row=document.getElementById(key+'Lamps');row.setAttribute('aria-label',key+' '+value);row.querySelectorAll('i').forEach((lamp,i)=>lamp.classList.toggle('on',i<value));}
+  setFlag(pitchBtn,'disabled',match.over||!!runningPlay||ballState.active||halfEnding||pause);
+  setLabel(pitchBtn,pitching?'投球中…':pause&&!runningPlay&&!ballState.active?'投球まであと '+Math.max(1,Math.ceil((nextPitchAt-gameTime())/1000))+' 秒':'投球');
+  setFlag(document.getElementById('advanceBtn'),'disabled',!runningPlay||runningPlay.resolved||!ballState.passedMinimum||runningPlay.extra>=2);
+  setLabel(document.getElementById('call'),ballState.result);
+  setLabel(document.getElementById('reason'),ballState.reason);
+  setLabel(document.getElementById('strikeCount'),count.strikes);
+  setLabel(document.getElementById('ballCount'),count.balls);
+  setLabel(document.getElementById('outCount'),count.outs);
+  for(const [key,value] of [['ball',count.balls],['strike',count.strikes],['out',count.outs]]){const row=document.getElementById(key+'Lamps');setAttributeIfChanged(row,'aria-label',key+' '+value);row.querySelectorAll('i').forEach((lamp,i)=>lamp.classList.toggle('on',i<value));}
   document.querySelectorAll('#baseBoard [data-base]').forEach(lamp=>lamp.classList.toggle('on',runners.some(r=>r.base===Number(lamp.dataset.base))));
-  document.getElementById('bounceCount').textContent=ballState.phase==='hit'?ballState.hitBounces:ballState.bounces;
-  document.getElementById('maxZReadout').textContent=ballState.lastWasHit?ballState.maxZ.toFixed(1):'—';
+  setLabel(document.getElementById('bounceCount'),ballState.phase==='hit'?ballState.hitBounces:ballState.bounces);
+  setLabel(document.getElementById('maxZReadout'),ballState.lastWasHit?ballState.maxZ.toFixed(1):'—');
 
   updateTimingHud();
 
   const cp=camera.position,t=orbit.target;
-  document.getElementById('camReadout').textContent=
-    `CAM ${cp.x.toFixed(2)},${cp.y.toFixed(2)},${cp.z.toFixed(2)} → ${t.x.toFixed(2)},${t.y.toFixed(2)},${t.z.toFixed(2)} / FOV ${camera.fov}`;
+  setLabel(document.getElementById('camReadout'),
+    `CAM ${cp.x.toFixed(2)},${cp.y.toFixed(2)},${cp.z.toFixed(2)} → ${t.x.toFixed(2)},${t.y.toFixed(2)},${t.z.toFixed(2)} / FOV ${camera.fov}`);
 }
 function updateTimingHud(){
   const pause=waitingForPitch(),visualZ=netMode==="guest"?ball.position.z:ballState.pos.z;
@@ -1355,20 +1383,20 @@ function updateTimingHud(){
 
   const label=document.getElementById('timingLabel'),hint=document.getElementById('timingHint'),marker=document.getElementById('marker');
   if(ballState.phase==='windup'){
-    label.textContent='PITCHER';hint.textContent='投球モーション中…';marker.style.left='0%';
+    setLabel(label,'PITCHER');setLabel(hint,'投球モーション中…');marker.style.left='0%';
   }else if(ballState.phase==='pitch'||ballState.phase==='through'){
     marker.style.left=pct(visualZ)+'%';
     const ready=visualZ>=3&&visualZ<=10.5&&(netMode==='guest'?ball.position.y:ballState.pos.y)<=3.2;
-    label.textContent=timingFrozen?'SWING':(ready?'KICK OK':'ボール接近中');
-    hint.textContent=timingFrozen?'接触タイミングを追跡中':(ready?'緑は接触の目安・手前でスイング':'左右位置を合わせる');
+    setLabel(label,timingFrozen?'SWING':(ready?'KICK OK':'ボール接近中'));
+    setLabel(hint,timingFrozen?'接触タイミングを追跡中':(ready?'緑は接触の目安・手前でスイング':'左右位置を合わせる'));
   }else if(ballState.phase==='hit'){
     marker.style.left=(timingFrozen?displayTimingPct(frozenTimingPct):100)+'%';
-    label.textContent='KICKED';
-    hint.textContent=timingFrozen?'黄：実際の接触位置 / 明緑：良好な接触の目安':'打球を追跡中';
+    setLabel(label,'KICKED');
+    setLabel(hint,timingFrozen?'黄：実際の接触位置 / 明緑：良好な接触の目安':'打球を追跡中');
   }else{
     marker.style.left=(timingFrozen?displayTimingPct(frozenTimingPct):0)+'%';
-    label.textContent=pause&&!runningPlay?'次の投球まで '+Math.max(1,Math.ceil((nextPitchAt-gameTime())/1000))+'秒':timingFrozen?'RESULT':'投球待ち';
-    hint.textContent=timingFrozen?(diag.contact?'黄：接触位置 / 明緑：良好な接触の目安':'空振り等：操作位置'):'PITCH → パッドを離してスイング';
+    setLabel(label,pause&&!runningPlay?'次の投球まで '+Math.max(1,Math.ceil((nextPitchAt-gameTime())/1000))+'秒':timingFrozen?'RESULT':'投球待ち');
+    setLabel(hint,timingFrozen?(diag.contact?'黄：接触位置 / 明緑：良好な接触の目安':'空振り等：操作位置'):'PITCH → パッドを離してスイング');
   }
 
 }
@@ -2631,7 +2659,7 @@ function animate(now){
   if(online?.debug)Object.assign(online.link.stats,{render:performance.now()-renderAt,frame:performance.now()-last});
 }
 function resetMatch(){
- book=emptyBook();batKey=scoreKey='';settings.innings=7;inningsSelect.value='7';
+ book=emptyBook();lastBoard=batKey=scoreKey='';settings.innings=7;inningsSelect.value='7';
  teams=makeTeams();
  clearRunners();resetBall();
  Object.assign(match,{inning:1,side:0,score:[0,0],lines:[[0],[]],order:[0,0],over:false});
@@ -2707,6 +2735,7 @@ function restoreState(d){
     !validScore(d.match)||!validSetup(d)||!d.players?.every(validPose)||d.players.length!==6||
     !Array.isArray(d.runners)||d.runners.length>10||!d.runners.every(r=>validPose(r.pose)))throw Error('試合状態が不正です');
  settings.innings=d.innings;
+ if(d.match.lines.some((a,t)=>a.some((v,i)=>v!==match.lines[t][i]))){lastBoard=scoreKey='';}
  if(d.book.some((a,t)=>a.some((v,i)=>v!==book[t][i]))){book=d.book.map(a=>a.slice());batKey=scoreKey='';}
  const s=online.link.stats;
  s.equal=JSON.stringify([match,count,runs,ballState.result,runners.map(r=>[r.netId,r.base,r.target])])===
