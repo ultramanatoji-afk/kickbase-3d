@@ -8,14 +8,18 @@ def tap(id):
  p.tap('#'+id)
 def shot(id):
  p.wait_for_timeout(500)
- p.screenshot(path='/tmp/three-review-'+str(id)+'.png')
+ p.screenshot(path='/tmp/guide-review-'+str(id)+'.png')
  print(id,p.inner_text('#lessonName'),p.inner_text('#instruction')[:25])
 tap('titleLearn')
-for i in range(13):
+for i in range(16):
  shot(i)
+ if i==10:
+  for n in ['pillar','ceiling']:
+   p.wait_for_selector(f'#fieldGuide[data-focus="{n}"]');shot(n)
  if i==1:tap('lessonBack');tap('lessonAction')
  tap('lessonAction')
 shot(19)
+for _ in range(3):tap('lessonAction')
 for slider in ['aimSlider','speedSlider']:
  r=p.locator('#'+slider).bounding_box()
  p.touchscreen.tap(r['x']+.6*r['width'],r['y']+r['height']/2)
@@ -23,12 +27,12 @@ for spin in ['0','-1','1']:p.tap('[data-spin="'+spin+'"]')
 shot('pitch')
 tap('pitchBtn')
 p.wait_for_selector('[data-throw="1"].guideTarget',timeout=55000)
-shot(25);p.tap('[data-throw="1"]')
+p.tap('[data-throw="1"]')
 p.wait_for_function("document.getElementById('controls').inert")
 shot(26)
 assert 'アウト！' in p.inner_text('#instruction')
 tap('lessonAction')
-shot(20);tap('oneHandPad');tap('lessonAction');shot(21);tap('lessonAction')
+shot(20);tap('lessonAction');shot(21);tap('lessonAction')
 r=p.locator('#oneHandPad').bounding_box()
 p.mouse.move(r['x']+r['width']/2,r['y']+40);p.mouse.down()
 p.wait_for_function("parseFloat(document.querySelector('#marker').style.left)>45",timeout=20000)

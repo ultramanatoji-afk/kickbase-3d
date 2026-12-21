@@ -14,6 +14,8 @@ for w,h in [(390,844),(1024,768),(844,390)]:
  p.locator("#lessonSkip").tap()
  p.wait_for_selector('#aimSlider')
  p.locator("#lessonSkip").tap()
+ p.locator("#lessonAction").tap()
+ p.locator("#lessonAction").tap()
  p.locator("#oneHandPad").tap()
  p.locator("#lessonEnd").tap()
  p.locator('#titleCpu').tap()

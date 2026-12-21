@@ -1,7 +1,10 @@
 # 開発記録
 
 ## 現在地
-最新は[3部版](tutorial-three.md)。正式公開は実機承認待ち。
+[説明と操作の統一](tutorial-guide.md)を参照。復元タグは backup-guide-f5f726e。
+
+## 以前の3部版
+前回は[3部版](tutorial-three.md)。正式公開は実機承認待ち。
 
 ## 以前の4項目版
 前回は [4項目版](tutorial-four.md)。旧版の文言抽出と比較は docs/results/four を参照。実機承認まで正式公開しない。

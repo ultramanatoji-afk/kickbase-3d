@@ -41,28 +41,50 @@ for w,h in [(667,320),(844,390)]:
  p.set_viewport_size({'width':w,'height':h})
  click('titleLearn')
  for step in range(1,4):
-  check(step);click('lessonRetry');check(step)
+  check(step);assert done() and p.is_disabled('#lessonRetry')
+  assert p.inner_text('#lessonAction')=='次へ'
   if step!=3:skip(1)
  click('lessonEnd')
  assert p.locator('#titleScreen').is_visible()
 click('titleLearn')
 captions=[]
-for i in range(13):
+focus='base1 base2 base3 base0 zone zone fair faces grass hr wall red run run run all'.split()
+def layout():
+ return run(p,"""(()=>{
+ const a=document.querySelector('#lessonAction').getBoundingClientRect(),el=document.querySelector('#instruction');
+ if(el.scrollHeight>el.clientHeight+1||document.querySelector('#lessonEnd').getBoundingClientRect().right>innerWidth)throw Error('overflow')
+ return [a.x,a.y,a.width,a.height,stage.offsetTop]})()""")
+anchor=layout()
+for i in range(16):
  check(1)
  captions.append(play(30))
+ assert layout()==anchor and p.get_attribute('#fieldGuide','data-focus')==focus[i]
+ assert p.inner_text('#lessonAction')=='次へ'
+ if i==8:assert run(p,'hrLeaves.every(m=>m.material[2].color.getHex()===0x557b42)')
+ if i==10:assert run(p,'hrLeaves.every(m=>m.material[2].color.getHex()===0x557b42)&&resultGrass.material.color.getHex()===0x66894f')
+ assert done() and p.inner_text('#lessonPage')==f'{i+1} / 16'
+ if i==10:
+  play(140);assert run(p,'!roofGroup.visible')
+  play(160);assert run(p,'roofGroup.visible')
+ if i==11:assert run(p,'!roofGroup.visible')
+
  assert captions[-1].count('。')<=2
- if i==11:assert run(p,'resultGrass.material.color.getHex()===0x53daef')
- if i==12:assert run(p,"""!hrMarker.visible&&hrLeaves.length===hrPlantBoxes.length&&hrLeaves.length>0&&hrLeaves.every((m,i)=>{
+ if i==8:assert run(p,'resultGrass.material.color.getHex()===0x53daef')
+ if i==9:assert run(p,"""!hrMarker.visible&&hrLeaves.length===hrPlantBoxes.length&&hrLeaves.length>0&&hrLeaves.every((m,i)=>{
  const a=new THREE.Box3().setFromObject(m),q=hrPlantBoxes[i];
  return a.min.distanceTo(q.min)<1e-5&&a.max.distanceTo(q.max)<1e-5&&m.material[2].color.getHex()===0xb9ff78})""")
  assert run(p,"!ballState.active&&!runningPlay&&document.querySelector('#fieldGuide').width>0")
  nextpage()
 assert run(p,'hrMarker.visible')
-assert len(set(captions))==13
+assert len(set(captions))==16
 for term in ['リード','盗塁','フォースアウト','タッチアウト','クロックス','ゾーン内','ファール','フライアウト','二塁打','ホームラン']:
  assert sum(term in line for line in captions)==1,term
 check(2);click('lessonBack');check(1);nextpage();check(2)
 assert run(p,"document.getElementById('pitchBtn').getBoundingClientRect().bottom<=innerHeight")
+for target in ['aimSlider','speedSlider','pitchType']:
+ assert layout()==anchor and done() and p.locator('#'+target+'.guideTarget').count()==1
+ nextpage()
+assert layout()==anchor and not done() and p.is_disabled('#lessonAction')
 for slider in ['aimSlider','speedSlider']:
  p.locator('#'+slider).press('ArrowRight')
 for spin in [0,-1,1,0]:
@@ -97,10 +119,12 @@ assert done()
 nextpage();check(3)
 r=p.locator('#oneHandPad').bounding_box()
 x=r['x']+r['width']/2;y=r['y']+r['height']*.7
-p.mouse.click(x+50,y)
-assert run(p,'!ballState.active&&KICKER.x!==BATTER_CENTER')
+assert done()
 nextpage();assert p.locator('#timing.guideTarget').is_visible()
 nextpage()
+p.mouse.move(x+50,y);p.mouse.down();p.mouse.move(x+65,y)
+assert run(p,'KICKER.x!==BATTER_CENTER')
+p.mouse.up();click('lessonRetry')
 for i in range(4):
  p.mouse.click(x+120,y);play(700)
  assert p.locator('#advanceBtn.guideTarget').is_enabled() and run(p,'runningPlay.batter.base===1')
