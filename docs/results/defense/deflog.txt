@@ -1,0 +1,30 @@
+ground 0 57 ['P'] [] 2 0
+ground 6 57 ['P'] [] 2 0
+fly 0 25 ['P'] [] 2 0
+fly 6 25 ['P'] [] 2 0
+weak 0 181 ['P'] [] 2 0
+weak 6 181 ['P'] [] 2 0
+short 0 1 [] [] 2 0
+short 6 1 [] [] 2 0
+carry 0 7 [] ['carry'] 3 0
+carry 6 7 [] ['carry'] 3 0
+wall 0 7 [] ['carry'] 3 0
+wall 6 7 [] ['carry'] 3 0
+tag 0 6 [] ['tag'] 3 0
+tag 6 6 [] ['tag'] 3 0
+lead 0 32 [] ['flight'] 2 0
+lead 6 32 [] ['flight'] 2 0
+double 0 86 [] ['carry', 'flight'] 5 0
+double 6 86 [] ['carry', 'flight'] 5 0
+loaded 0 30 ['P'] [] 1 0
+loaded 6 30 ['P'] [] 1 0
+miss 0 37 [] ['flight', 'recover'] 3 0
+miss 6 37 [] ['flight', 'recover'] 3 0
+direct 0 18 [] ['runner', 'recover'] 2 0
+direct 6 18 [] ['runner', 'recover'] 2 0
+late 0 12 [] [] 2 0
+late 6 12 [] [] 2 0
+pitcherCover 0 28 [] ['flight'] 2 0
+pitcherCover 6 28 [] ['flight'] 2 0
+offAxis 0 30 ['1B'] [] 1 0
+offAxis 6 30 ['1B'] [] 1 0

@@ -1,4 +1,4 @@
-(mode,name,events)=>{
+(mode,name,events,delay=0)=>{
  online=null;netMode=mode;localSide=mode==='guest'?1:0;
  netSession={room:'defense',subscriptions:[]};
  openLineup();
@@ -53,7 +53,7 @@
   if(mode==='cpu'){window.cpuTime=now+i*1000/60;simulate(dt,window.cpuTime);}
   else{
    fixedStep();
-   if(mode==='guest')for(const e of events)if(e.tick===i)incoming(e);
+   if(mode==='guest')for(const e of events)if(e.tick+delay===i)incoming(e);
   }
   if(fieldChaser&&fieldChaser!==previous){roles.push(fieldChaser.name);previous=fieldChaser;}
   if(!b.passedMinimum&&b.active){
@@ -67,7 +67,7 @@
   }
   if(relay&&stage!==relay.stage){stage=relay.stage;steps.push(stage);}
   if(name==='loaded'&&i===3)ok(coverAssignments.size===4&&new Set(coverAssignments.values()).size===4&&![...coverAssignments.values()].includes(fieldChaser),'role conflict');
-  trace.push([fieldKey(),...fielders.flatMap(f=>[f.model.position.x,f.model.position.z]),...b.pos.toArray()]);
+  trace.push([fieldKey(),...runners.flatMap(r=>[r.model.position.x,r.model.position.z]),...fielders.flatMap(f=>[f.model.position.x,f.model.position.z]),...b.pos.toArray()]);
   if((name==='loaded'||name==='offAxis')&&i===30)break;
   if(name==='short'&&!b.active)break;
   if(['fly','ground','weak'].includes(name)&&possession)break;
