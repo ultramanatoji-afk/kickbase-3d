@@ -1,0 +1,16 @@
+アウト！ 次は攻撃です。
+defense 32 True アウト！ 次は攻撃です。
+defense 32 False アウト！ 次は攻撃です。
+defense 60 True アウト！ 次は攻撃です。
+defense 60 False アウト！ 次は攻撃です。
+defense 120 True アウト！ 次は攻撃です。
+defense 120 False アウト！ 次は攻撃です。
+-8 70 -1 アウト！ 次は攻撃です。
+8 70 1 アウト！ 次は攻撃です。
+-8 180 1 アウト！ 次は攻撃です。
+0 100 0 アウト！ 次は攻撃です。
+8 70 -1 アウト！ 次は攻撃です。
+-8 70 1 アウト！ 次は攻撃です。
+SINGLE。一塁から「進塁」を試そう。
+帰塁成功！ 練習完了です。
+three chapters, failure recovery, repeat, skip, back, exit and CPU reset passed

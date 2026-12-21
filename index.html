@@ -142,7 +142,7 @@ body[data-role="attack"] #pitchSettings,body[data-live="yes"] #pitchSettings{dis
  #controls{height:138px;flex-basis:138px;padding:3px;gap:3px}
  #timing{transform:translate(-50%,-50%) scale(.65)}
 }
-body[data-lesson] :is(header,#scoreboard,#gameHud),body[data-lesson="1"] :is(#controls,#timing),body[data-lesson="4"] :is(#pitchSettings,#pitchType){display:none!important}
+body[data-lesson] :is(header,#scoreboard,#gameHud),body[data-lesson="1"] :is(#controls,#timing){display:none!important}
 #coach{background:#101820;color:#fff;flex:none;padding:5px 10px 7px;background-image:linear-gradient(#ffcb57,#ffcb57);background-position:bottom left;background-size:var(--progress) 3px;background-repeat:no-repeat}
 #coach>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #lessonName{color:#ffd166;font-size:14px;letter-spacing:.04em}
@@ -151,10 +151,9 @@ body[data-lesson] :is(header,#scoreboard,#gameHud),body[data-lesson="1"] :is(#co
 #instruction{display:block;margin:5px 0;font-size:clamp(14px,2vw,16px);line-height:1.35}
 #coach #lessonAction{background:#ffd166;color:#15191d;font-weight:700;min-width:68px}
 #fieldGuide{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:none}
-body[data-lesson="3"][data-live="yes"] #controls,body[data-lesson="4"][data-live="no"] #controls{flex-basis:76px;height:76px}
+body[data-lesson="3"][data-live="yes"] #controls{flex-basis:76px;height:76px}
 body[data-lesson="3"][data-live="no"] #controls{flex-basis:125px;height:125px}
-body[data-lesson="4"] #pitchBtn{max-width:350px}
-body[data-lesson="4"] #throwControls button:not([data-throw="1"]){opacity:.45;pointer-events:none}
+body[data-lesson="2"] #throwControls button:not([data-throw="1"]){opacity:.45;pointer-events:none}
 @media(max-width:600px){#coach>div{gap:4px}#coach button{padding:3px 6px}#lessonPage{min-width:calc(100% - 165px)}}
 @media(max-height:400px){#titleScreen img{max-height:34vh}#coach{padding:2px 6px 4px}#coach button{padding:2px 6px}}
 .guideTarget{outline:3px solid #ffd166!important;outline-offset:1px}
@@ -442,7 +441,7 @@ const grassX0=leftWallX+highT/2;
 const grassX1=poly[5].x-.25;
 const grassZ0=bottomLowBack+.04;
 const grassZ1=poly[5].z-lowT/2;
-horizontalShape([
+const resultGrass=horizontalShape([
   {x:grassX0,z:grassZ0},{x:grassX1,z:grassZ0},
   {x:grassX1,z:grassZ1},{x:grassX0,z:grassZ1}
 ],.028,0x66894f,1);
@@ -451,8 +450,8 @@ for(let z=grassZ0+.6;z<grassZ1;z+=1.2){
 }
 
 const HR_ZONE_Z=53.2+(grassZ1-53.2)/3;
-addWorldLine([{x:grassX0,y:.045,z:HR_ZONE_Z},{x:grassX1,y:.045,z:HR_ZONE_Z}],0xffd166,.9,1);
-const hrPlantBoxes=[];
+const hrMarker=addWorldLine([{x:grassX0,y:.045,z:HR_ZONE_Z},{x:grassX1,y:.045,z:HR_ZONE_Z}],0xffd166,.9,1);
+const hrPlantBoxes=[],hrLeaves=[];
 function plantCluster(cx,cz,s=1,isHR=false){
   boxStyled(cx,.20,cz,2.20*s,.30,1.80*s,0x40522f,0x304226);
   const foliage=[
@@ -464,7 +463,8 @@ function plantCluster(cx,cz,s=1,isHR=false){
     [.22,2.75,.08,1.45,1.80,1.20]
   ];
   for(const [ox,oy,oz,w,h,d] of foliage){
-    boxStyled(cx+ox*s,oy*s,cz+oz*s,w*s,h*s,d*s,0x557b42,0x3d6232);
+    const leaf=boxStyled(cx+ox*s,oy*s,cz+oz*s,w*s,h*s,d*s,0x557b42,0x3d6232);
+    if(isHR)hrLeaves.push(leaf);
     if(isHR)hrPlantBoxes.push(new THREE.Box3(new THREE.Vector3(cx+(ox-w/2)*s,(oy-h/2)*s,cz+(oz-d/2)*s),new THREE.Vector3(cx+(ox+w/2)*s,(oy+h/2)*s,cz+(oz+d/2)*s)));
   }
 }
@@ -2911,37 +2911,35 @@ document.getElementById('titleLearn').onclick=()=>{
  const on=(el,event,fn)=>el.addEventListener(event,fn,{signal:scope.signal});
  const saved={simulate,updateOpponent,updatePlayCamera,detectPlayerContact,randomPlay,
   aim:aimSlider.value,speed:speedSlider.value,spin:selectedSpin};
- const chapters=['フィールド・ルール','投球操作','キック・走塁','守備の流れ'];
- const FIELD=0,PITCH=1,ATTACK=2,DEFENSE=3;
+ const chapters=['フィールド・ルール','投球・守備','キック・走塁'];
+ const FIELD=0,PITCH=1,ATTACK=2;
  const base=(i,name,text)=>[name,text,basePoints[i].x,basePoints[i].z,44,'base'];
  const mid=(strikeLeft+strikeRight)/2,grassMid=(RESULT_X0+RESULT_X1)/2;
  const pages=[[
-  base(0,'ホーム','床の丸い排水口がホーム。三塁から戻ると1点です。'),
-  base(1,'一塁','壁際の丸い排水口へ自動で走ります。リード・盗塁はありません。'),
-  base(2,'二塁','奥のくぼみの壁にタッチ。進塁義務のある走者より先に守備がボールを持って塁に触れるとフォースアウト。'),
-  base(3,'三塁','赤線と柱の交点で壁にタッチ。進塁義務がなければ、守備が塁を押さえるだけではアウトになりません。'),
-  ['走者へのプレー','走塁中にボールを持つ守備にタッチされるとタッチアウト。送球が体に当たってもアウトです。',basePoints[1].x,basePoints[1].z,48,'run'],
+  base(0,'ホーム','三塁から床の丸い排水口に戻ると1点。'),
+  base(1,'一塁','キック後は壁際の排水口へ自動で走ります。リード・盗塁はできません。'),
+  base(2,'二塁','奥の壁にタッチ。進塁義務のある走者より先にボールを持って塁に触れるとフォースアウト。'),
+  base(3,'三塁','赤線と柱が交わる壁にタッチ。進塁義務のない走者は塁を押さえるだけではアウトになりません。'),
+  ['走者へのプレー','走塁中の選手にボールを持って触れるとタッチアウト。送球が当たってもアウトです。',basePoints[1].x,basePoints[1].z,48,'run'],
   ['ストライクゾーン','見送りは3バウンド以上で幅10タイルのゾーン内ならストライク。2回以下かゾーン外ならボール。',mid,strikeZ,32,'zone'],
-  ['クロックス','低い投球が左右のクロックスに触れると、コースを問わずボールです。',mid,strikeZ,24,'crocs'],
-  ['フェア・ファール','線の内側はフェア。確定前に球全体が線の外で接地するとファール。ストライクは2つまで加算されます。',mid,16,48,'foul'],
-  ['赤線','打球が届かず止まるとアウト。守備は先に動けますが、通過前の捕球は禁止です。',mid,MIN_HIT_Z,54,'red'],
-  ['壁・柱・天井','フェア側の反射はプレー続行。床に落ちる前に捕ればフライアウト。走者は元の塁へ戻ります。',pillarDefs[1].x,pillarDefs[1].z,48,'pillar'],
-  ['帰塁','フライ捕球後、走者が戻るより先に守備がボールを持って元の塁を押さえるとアウトです。',basePoints[2].x,basePoints[2].z,58,'retouch'],
-  ['2BH ゾーン','低い壁の奥の芝に達し、そこで弾むと二塁打。手前で弾んでから越えても二塁打です。',grassMid,TWO_BH_Z+3,55,'grass'],
-  ['HR ゾーン','床に一度も触れず、奥の植栽に当たるかその先に抜ければホームランです。',grassMid,HR_ZONE_Z+3,52,'hr']
+  ['クロックス','低い投球がクロックスに当たるとボール。',mid,strikeZ,24,'crocs'],
+  ['フェア・ファール','線の内側はフェア、確定前に球全体が線の外で接地するとファール。ストライクは2つまで加算。',mid,16,48,'foul'],
+  ['赤線','届かず止まるとアウト。守備は通過前も移動できますが、捕球はできません。',mid,MIN_HIT_Z,54,'red'],
+  ['壁・柱・天井','フェア側で跳ね返っても続行。床に落ちる前に捕ればフライアウト。',pillarDefs[1].x,pillarDefs[1].z,48,'pillar'],
+  ['帰塁','フライを捕られたら元の塁へ。守備が先にボールを持って塁に触れるとアウト。',basePoints[2].x,basePoints[2].z,58,'retouch'],
+  ['2BH ゾーン','低い壁の手前か奥で弾み、水色の芝に達した打球は二塁打。',grassMid,TWO_BH_Z+3,55,'grass'],
+  ['HR ゾーン','ノーバウンドで奥の光る葉に当たるか、その奥へ抜けるとホームラン。',grassMid,HR_ZONE_Z+3,44,'hr']
  ],[
-  ['#aimSlider','投球位置を左右にスライドしてコースを決めます。'],
-  ['#speedSlider','速度のつまみを右へ動かすと速く、左へ動かすと遅くなります。'],
-  ['#pitchType','球種を選びます。ストレートは直進、スライダーとシュートは逆方向に曲がります。'],
-  ['#pitchBtn','「投球」を押して投げよう。']
+  ['#aimSlider','左右に動かして投球コースを決めよう。'],
+  ['#speedSlider','右へ動かすと速く、左へ動かすと遅くなります。'],
+  ['#pitchType','球種を選ぼう。ストレートは直進、スライダーとシュートは逆方向に曲がります。'],
+  ['#pitchBtn','「投球」を押そう。守備は自動で打球を追います。']
  ],[
-  ['#oneHandPad','パッドを左右に滑らせてキッカーを移動。中央に合わせてみよう。'],
-  ['#timing','緑が良い接触の目安。離すタイミングで打球の向きと強さが変わります。'],
-  ['#oneHandPad','パッドを押すと投球開始。緑の少し手前で離してキック。上フリックで浮かせます。'],
+  ['#oneHandPad','パッドを左右に滑らせて位置を合わせよう。'],
+  ['#timing','緑が良い接触の目安。タイミングで打球の向きと強さが変わります。'],
+  ['#oneHandPad','パッドを押すと投球開始。緑の少し手前で離してキック、上フリックで浮かせます。'],
   ['#advanceBtn','「進塁」で二塁を狙おう。'],
-  ['#returnBtn','「帰塁」で引き返そう。']
- ],[
-  ['#pitchBtn','「投球」を押すと、守備の実演が始まります。']
+  ['#returnBtn','「帰塁」で一塁に戻ろう。']
  ]];
  let chapter=0,page=0,state='read',target,elapsed=0,wait=0,view=null,dirty=true;
  const layer=$('fieldGuide'),ctx=layer.getContext('2d');
@@ -2953,16 +2951,31 @@ document.getElementById('titleLearn').onclick=()=>{
   target?.classList.add('guideTarget');
   $('instruction').textContent=text;
  }
+ // Only the foliage paired with an HR collision box gets a temporary tint.
+ const originalColors=new Map(),markerVisible=hrMarker.visible;
+ function highlight(kind){
+  for(const [material,color] of originalColors)material.color.copy(color);
+  originalColors.clear();
+  hrMarker.visible=markerVisible&&kind!=='hr'&&kind!=='grass';
+  function tint(material,color){
+   originalColors.set(material,material.color.clone());material.color.setHex(color);
+  }
+  if(kind==='grass')tint(resultGrass.material,0x53daef);
+  if(kind==='hr')for(const leaf of hrLeaves){
+   tint(leaf.material[2],0xb9ff78);tint(leaf.material[0],0x27d475);
+  }
+ }
  function heading(){
   $('lessonName').textContent='STEP '+(chapter+1)+'/'+chapters.length+'　'+chapters[chapter];
   $('lessonPage').textContent=pages[chapter].length>1?(page+1)+' / '+pages[chapter].length:'';
   $('lessonBack').disabled=!chapter&&!page;
-  $('lessonAction').textContent=chapter===DEFENSE?'スキップ':'次へ';
-  $('lessonSkip').hidden=chapter===DEFENSE;
+  const last=chapter===ATTACK&&page===pages[ATTACK].length-1;
+  $('lessonAction').textContent=last?'完了':'次へ';
+  $('lessonSkip').hidden=last;
   $('coach').style.setProperty('--progress',100*(chapter+(page+1)/pages[chapter].length)/chapters.length+'%');
  }
  function exit(){
-  scope.abort();observer.disconnect();
+  scope.abort();observer.disconnect();highlight(null);
   simulate=saved.simulate;updateOpponent=saved.updateOpponent;updatePlayCamera=saved.updatePlayCamera;
   randomPlay=saved.randomPlay;detectPlayerContact=saved.detectPlayerContact;
   cue('');delete document.body.dataset.lesson;
@@ -2983,20 +2996,15 @@ document.getElementById('titleLearn').onclick=()=>{
    return [(q.x+1)*w/2,(1-q.y)*h/2];
   };
   const gold='#ffdb57';
-  function line(a,b,color=gold,width=4){
+  function line(a,b,color=gold,width=2){
    ctx.lineCap='round';ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);
-   ctx.lineWidth=width+2;ctx.strokeStyle='#121c26';ctx.stroke();
+   ctx.lineWidth=width+1;ctx.strokeStyle='#121c26';ctx.stroke();
    ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
   }
   function ring(X,Z,r=10){
    ctx.beginPath();ctx.arc(...point(X,Z),r,0,Math.PI*2);
    ctx.strokeStyle='#112030';ctx.lineWidth=6;ctx.stroke();
    ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.stroke();
-  }
-  function area(x0,z0,x1,z1,color){
-   ctx.beginPath();ctx.moveTo(...point(x0,z0));ctx.lineTo(...point(x1,z0));
-   ctx.lineTo(...point(x1,z1));ctx.lineTo(...point(x0,z1));ctx.closePath();
-   ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.stroke();
   }
   if(kind==='retouch'){line(point(basePoints[3].x,basePoints[3].z),point(x,z));ring(x,z)}
   if(kind==='base'||kind==='pillar')ring(x,z);
@@ -3007,14 +3015,6 @@ document.getElementById('titleLearn').onclick=()=>{
    line(point(strikeRight,strikeZ),point(pillarDefs[1].x-pillarDefs[1].w/2,basePoints[3].z));
   }
   if(kind==='red')line(point(-1.2,MIN_HIT_Z),point(33.5,MIN_HIT_Z),'#ff4242');
-  if(kind==='grass')area(RESULT_X0,TWO_BH_Z,RESULT_X1,grassZ1,'#ffcf324d');
-  if(kind==='hr'){
-   for(const box of hrPlantBoxes){
-    const a=point(box.min.x,box.min.z),b=point(box.max.x,box.max.z);
-    ctx.fillStyle='#ffe75077';ctx.fillRect(...a,b[0]-a[0],b[1]-a[1]);
-   }
-   line(point(RESULT_X0,HR_BEYOND_Z),point(RESULT_X1,HR_BEYOND_Z));
-  }
   if(kind==='run'){
    const a=basePoints[2];
    line(point(x,z),point(a.x,a.z));
@@ -3025,7 +3025,7 @@ document.getElementById('titleLearn').onclick=()=>{
   const width=ctx.measureText(title).width+24;
   const left=Math.max(6,Math.min(w-width-6,u>w/2?u-width-34:u+34));
   const top=Math.max(6,Math.min(h-36,v>h/2?v-62:v+30));
-  line([left+width/2,top+15],[u,v],gold,2);
+  if(kind!=='hr'&&kind!=='grass')line([left+width/2,top+15],[u,v],gold,1);
   ctx.fillStyle='#101c29';ctx.fillRect(left,top,width,30);
   ctx.fillStyle=gold;ctx.fillText(title,left+12,top+16);
  }
@@ -3041,7 +3041,7 @@ document.getElementById('titleLearn').onclick=()=>{
  updatePlayCamera=dt=>{
   if(chapter!==FIELD){
    saved.updatePlayCamera(dt);
-   if(chapter===DEFENSE&&cameraTransition&&currentView==='defense'){
+   if(chapter===PITCH&&cameraTransition&&currentView==='defense'){
     // Keep the pitcher, first base and the runner in frame during the throw.
     const q=cameraTransition;
     q.to.set(10,Math.max(43,25/camera.aspect),10);q.end.set(10,0,21);
@@ -3056,17 +3056,17 @@ document.getElementById('titleLearn').onclick=()=>{
   camera.lookAt(orbit.target);drawMap();
  };
  function done(text){
-  state='done';if(chapter===DEFENSE)$('lessonAction').textContent='完了';cue(text);$('controls').inert=true;
+  state='done';cue(text);$('controls').inert=true;
  }
  function show(n,i=0){
   if(n===chapters.length){exit();return}
   const keepMap=view&&chapter===FIELD&&n===FIELD;
   const keepSetup=chapter===n&&(n===PITCH||n===ATTACK&&i<3&&page<3)&&state==='read'&&page!==i;
-  chapter=n;page=i;elapsed=wait=0;state='read';heading();
+  chapter=n;page=i;elapsed=wait=0;state='read';heading();highlight(pages[n][i][5]);
   document.body.dataset.lesson=n+1;
   layer.hidden=n!==FIELD;$('controls').inert=false;
   if(!keepMap&&!keepSetup){
-   localSide=n===PITCH||n===DEFENSE?1:0;resetMatch();choosingLineup=false;
+   localSide=n===PITCH?1:0;resetMatch();choosingLineup=false;
    aimSlider.value=0;speedSlider.value=100;selectSpin(0);updateReadouts();
    lastRole=localSide?'pitcher':'kicker';cameraTransition=null;
    setView(n===FIELD?'defense':lastRole);cpuAt=Infinity;
@@ -3075,14 +3075,15 @@ document.getElementById('titleLearn').onclick=()=>{
    cue(pages[n][i][1]);resize();showMap();return;
   }
   const [selector,text]=pages[n][i];cue(text,selector);
-  if(n===ATTACK||n===DEFENSE){
+  if(n===ATTACK){
    // Stable local practice roster. The ordinary pitch and ball integrator
    // still determine the speed, bounces and contact window.
    Object.assign(fieldAbility(fielders[0]),{pitch:80,control:100});
    speedSlider.value=85;updateReadouts();
   }
-  if(n===DEFENSE){
+  if(n===PITCH){
    for(const f of fielders)Object.assign(fieldAbility(f),{catch:100,run:90,arm:90,accuracy:100});
+   Object.assign(fieldAbility(fielders[0]),{pitch:80,control:100,slider:72,shoot:72});
    batterAbility().run=70;
   }
   if(n===ATTACK&&i>=3){
@@ -3111,14 +3112,10 @@ document.getElementById('titleLearn').onclick=()=>{
  for(const spin of [0,-1,1])on(document.querySelector('[data-spin="'+spin+'"]'),'click',()=>focusPitch(2));
  on($('pitchBtn'),'click',()=>{
   if(!b.active||state!=='read')return;
-  state='pitch';elapsed=0;
-  if(chapter===DEFENSE){
-   aimSlider.value=0;speedSlider.value=85;b.pitchSpin=0;autoTarget=7;
-   cue('CPUがキックします。');
-  }else{
-   page=3;heading();KICKER.x=BATTER_CENTER+(+aimSlider.value>0?-5:5);kicker.position.x=KICKER.x;
-   cue('投球中…');
-  }
+  state='pitch';elapsed=0;page=3;heading();
+  // Keep the chosen course, spin and speed. Only the tutorial kicker is scripted.
+  autoTarget=4.6+pitchSpeed(fieldAbility(fielders[0]),+speedSlider.value)*.16;
+  cue('CPUがキックします。');
  });
  on(pad,'pointerdown',()=>{
   if(chapter!==ATTACK||page!==2||state!=='read')return;
@@ -3130,7 +3127,7 @@ document.getElementById('titleLearn').onclick=()=>{
   const btn=e.target.closest('button');
   if(!btn)return;
   if(chapter===ATTACK&&btn.id==='advanceBtn'&&(page!==3||state!=='read')||
-     chapter===DEFENSE&&btn.id!=='pitchBtn'&&btn.dataset.throw!=='1')e.stopImmediatePropagation();
+     chapter===PITCH&&btn.dataset.throw!==undefined&&btn.dataset.throw!=='1')e.stopImmediatePropagation();
  },{capture:true,signal:scope.signal});
  on($('advanceBtn'),'click',()=>{
   if(chapter!==ATTACK||page<3||!runningPlay?.extra)return;
@@ -3143,26 +3140,33 @@ document.getElementById('titleLearn').onclick=()=>{
  function send(){
   if(state!=='caught')return;
   if(!relay)netAction('throw',1);
-  state='throw';cue('一塁に送球。守備と走者のどちらが先に着くか見てみよう。');
+  state='throw';cue('一塁へ送球！');
  }
  on($('throwControls'),'click',e=>{if(e.target.closest('button'))send()});
  // Script the contact, never the outcome. After this single launch the
  // standard collision, fielding, relay and force-out routines own the play.
  function grounder(){
   b.phase='hit';b.active=true;b.lastWasHit=true;b.pendingCall=null;
-  b.pos.set(BATTER_CENTER,.42,4.6);b.vel.set(0,0,23);
-  b.contactZ=b.pos.z;b.hitStartAge=b.age;b.groundTouched=true;b.passedMinimum=false;
+  if(b.pos.z>strikeZ)b.pos.set(BATTER_CENTER,.42,4.6);
+  // Lift wide pitches just long enough to land inside the fair lines.
+  const lateral=pitcherPos.x-b.pos.x;
+  b.vel.set(lateral*23/(24-b.pos.z),Math.abs(lateral)>3?5.6:0,23);
+  b.contactZ=b.pos.z;b.hitStartAge=b.age;b.groundTouched=b.pos.y<=.42&&b.vel.y===0;b.passedMinimum=false;
   b.result='LIVE';b.reason='投手正面のゴロ';contactDone=true;beginRunning();
   state='hit';cue('投手がゴロを追います。');
  }
  detectPlayerContact=now=>{
-  if(chapter===DEFENSE){
+  if(chapter===PITCH){
+   if(b.pos.z<16){
+    KICKER.x=THREE.MathUtils.lerp(BATTER_CENTER,b.pos.x,Math.min(1,(16-b.pos.z)/10));
+    kicker.position.x=KICKER.x;
+   }
    if(b.pos.z<=4.6){grounder();return true}
    return false;
   }
-  return chapter===PITCH?false:saved.detectPlayerContact(now);
+  return saved.detectPlayerContact(now);
  };
- randomPlay=()=>(chapter===DEFENSE||chapter===ATTACK) ? .5 : saved.randomPlay();
+ randomPlay=()=>(chapter===PITCH||chapter===ATTACK) ? .5 : saved.randomPlay();
  updateOpponent=()=>{};
  simulate=(dt,now)=>{
   if(state==='read'||state==='done')return;
@@ -3177,7 +3181,8 @@ document.getElementById('titleLearn').onclick=()=>{
    if(state==='first'){
     if(b.active)updateBall(dt,now);
     if(!runningPlay||runningPlay.resolved||!runners.includes(runningPlay.batter)){
-     show(ATTACK,3);return;
+     const result=count.outs?'アウト':b.result;
+     show(ATTACK,3);cue(result+'。一塁から「進塁」を試そう。','#advanceBtn');return;
     }
     updateRunning(dt,now);
     const r=runningPlay?.batter;
@@ -3193,25 +3198,25 @@ document.getElementById('titleLearn').onclick=()=>{
    const r=runningPlay?.batter;
    if(state==='advance'&&navDistance(r.model.position,basePoints[1])>=3){
     page=4;state='read';heading();cue(pages[ATTACK][4][1],'#returnBtn');
-   }else if(state==='return'&&r&&!runnerMoving(r))done('一塁に戻りました。');
-   else if(elapsed>7)done('走塁はここまで。やり直すか、次へ進めます。');
+   }else if(state==='return'&&r&&!runnerMoving(r))done('帰塁成功！ 練習完了です。');
+   else if(elapsed>7)done('走塁練習を終了します。');
    return;
   }
   saved.simulate(dt,now);
-  if(chapter===DEFENSE){
+  if(chapter===PITCH){
    if(state==='pitch'&&(!b.active||elapsed>5))grounder();
-   if(count.outs){done('アウト！ 練習完了です。');return}
+   if(count.outs){done('アウト！ 次は攻撃です。');return}
    if(state==='hit'&&possession&&!relay){
     state='caught';wait=now;updateHud();cue('捕球！ 「1塁へ」で送球。操作しないと3秒後に実演します。','[data-throw="1"]');
    }else if((state==='throw'&&!relay)||elapsed>12||(state==='hit'&&!runningPlay))
-    done('守備練習はここまで。「やり直す」で再挑戦、「完了」でタイトルへ。');
-  }else if(chapter===PITCH&&!b.active)done(b.result+'　別の投球は「やり直す」で試せます。');
+    done('「次へ」で攻撃に進めます。');
+  }
   else if(chapter===ATTACK&&(b.passedMinimum||!b.active||elapsed>9)){
    if(b.passedMinimum&&runningPlay&&!runningPlay.resolved&&runners.includes(runningPlay.batter)){
     state='first';page=3;elapsed=0;heading();$('controls').inert=true;
-    cue('一塁へ走っています。');
+    cue('フェア！ 一塁へ走っています。');
    }else{
-    const label=b.result==='FOUL'?'ファール':b.swingAttempted?'キック終了':'見送り';
+    const label=b.result==='FOUL'?'ファール':b.lastWasHit?b.result:b.swingAttempted?'空振り':'見送り';
     show(ATTACK,3);cue(label+'。一塁から「進塁」を試そう。','#advanceBtn');
    }
   }else if(elapsed>9)done('再挑戦するか次へ進もう。');

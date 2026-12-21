@@ -1,4 +1,4 @@
-"""Run the four chapters against the actual controls with a reproducible game clock."""
+"""Run the three chapters against the actual controls with a reproducible game clock."""
 from harness import page,run,browser,pw
 p=page()
 p.set_default_timeout(5000)
@@ -40,9 +40,9 @@ assert run(p,"""(()=>{
 for w,h in [(667,320),(844,390)]:
  p.set_viewport_size({'width':w,'height':h})
  click('titleLearn')
- for step in range(1,5):
+ for step in range(1,4):
   check(step);click('lessonRetry');check(step)
-  if step!=4:skip(1)
+  if step!=3:skip(1)
  click('lessonEnd')
  assert p.locator('#titleScreen').is_visible()
 click('titleLearn')
@@ -50,8 +50,14 @@ captions=[]
 for i in range(13):
  check(1)
  captions.append(play(30))
+ assert captions[-1].count('。')<=2
+ if i==11:assert run(p,'resultGrass.material.color.getHex()===0x53daef')
+ if i==12:assert run(p,"""!hrMarker.visible&&hrLeaves.length===hrPlantBoxes.length&&hrLeaves.length>0&&hrLeaves.every((m,i)=>{
+ const a=new THREE.Box3().setFromObject(m),q=hrPlantBoxes[i];
+ return a.min.distanceTo(q.min)<1e-5&&a.max.distanceTo(q.max)<1e-5&&m.material[2].color.getHex()===0xb9ff78})""")
  assert run(p,"!ballState.active&&!runningPlay&&document.querySelector('#fieldGuide').width>0")
  nextpage()
+assert run(p,'hrMarker.visible')
 assert len(set(captions))==13
 for term in ['リード','盗塁','フォースアウト','タッチアウト','クロックス','ゾーン内','ファール','フライアウト','二塁打','ホームラン']:
  assert sum(term in line for line in captions)==1,term
@@ -64,6 +70,30 @@ for spin in [0,-1,1,0]:
 assert p.locator('#pitchBtn.guideTarget').count()==1
 click('pitchBtn')
 print(play(600));assert done()
+for hz in [32,60,120]:
+ for manual in [True,False]:
+  click('lessonRetry')
+  run(p,"aimSlider.value=8;speedSlider.value=180;selectSpin(1);Math.random=()=>.99999")
+  click('pitchBtn')
+  play(hz*6,'!!possession',hz)
+  assert run(p,"ballState.lastWasHit&&ballState.passedMinimum&&possession===fielders[0]")
+  if manual:p.locator('[data-throw="1"]').click()
+  result=play(hz*10,'count.outs===1',hz)
+  assert done() and run(p,"count.outs===1&&ballState.reason.includes('フォース')"),(hz,manual,result)
+  print('defense',hz,manual,result)
+for aim,speed,spin in [(-8,70,-1),(8,70,1),(-8,180,1),(0,100,0),(8,70,-1),(-8,70,1)]:
+ click('lessonRetry')
+ run(p,f'aimSlider.value={aim};speedSlider.value={speed};selectSpin({spin})')
+ click('pitchBtn')
+ result=play(900)
+ print(aim,speed,spin,result)
+ assert done() and run(p,'count.outs===1&&ballState.passedMinimum')
+click('lessonRetry');click('pitchBtn')
+run(p,'ballState.active=false')
+play(2);assert run(p,"ballState.phase==='hit'")
+run(p,'ballState.active=false')
+play(900)
+assert done()
 nextpage();check(3)
 r=p.locator('#oneHandPad').bounding_box()
 x=r['x']+r['width']/2;y=r['y']+r['height']*.7
@@ -87,29 +117,10 @@ click('advanceBtn');play(60)
 assert run(p,'runningPlay.extra===1&&runnerMoving(runningPlay.batter)')
 click('returnBtn');print(play(100));assert done()
 assert run(p,'!runnerMoving(runningPlay.batter)&&runningPlay.batter.base===1')
-nextpage();check(4)
-for hz in [32,60,120]:
- for manual in [True,False]:
-  click('lessonRetry')
-  run(p,"aimSlider.value=8;speedSlider.value=180;selectSpin(1);Math.random=()=>.99999")
-  click('pitchBtn')
-  play(hz*6,'!!possession',hz)
-  assert run(p,"ballState.lastWasHit&&ballState.passedMinimum&&possession===fielders[0]")
-  if manual:p.locator('[data-throw="1"]').click()
-  result=play(hz*10,'count.outs===1',hz)
-  assert done() and run(p,"count.outs===1&&ballState.reason.includes('フォース')"),(hz,manual,result)
-  print('defense',hz,manual,result)
-click('lessonRetry');click('pitchBtn')
-run(p,'ballState.active=false')
-play(2);assert run(p,"ballState.phase==='hit'")
-run(p,'ballState.active=false')
-play(900)
-assert done()
-click('lessonBack');check(3);nextpage();check(4)
 nextpage()
 assert p.locator('#titleScreen').is_visible()
 click('titleCpu');click('lineupStart')
 assert run(p,'[simulate,updateOpponent,detectPlayerContact,randomPlay,updatePlayCamera].every((f,i)=>f===normal[i])&&!online&&!runningPlay&&!hits.some(Boolean)&&!count.outs&&!match.score.some(Boolean)&&!document.body.dataset.lesson')
-print('four chapters, failure recovery, repeat, skip, back, exit and CPU reset passed')
+print('three chapters, failure recovery, repeat, skip, back, exit and CPU reset passed')
 browser.close()
 pw.stop()
