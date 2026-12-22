@@ -21,6 +21,18 @@ def exchange(route,label,action,drop=False):
  assert run(h,'online.link.stats.route')==route,label
  assert run(g,'window.applied.length===new Set(window.applied).size')
  print(label,route,goal-before,drop)
+def suspend(label):
+ # Real transport and normal channel handlers, synthetic mobile lifecycle.
+ run(g,"dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
+ h.wait_for_function("game('!!online.pause')",timeout=8000)
+ for x in (h,g):
+  assert run(x,"(()=>{const n=online.tick;pump(performance.now(),50);return n===online.tick})()")
+ run(g,"dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))")
+ for _ in range(240):
+  if all([run(x,"pump(performance.now(),0);!online.pause") for x in (h,g)]):break
+  h.wait_for_timeout(40)
+ else:raise TimeoutError(label)
+ print('resumed',label)
 try:
  run(h,'openNetwork()')
  assert run(h,'!!netSession?.created')
@@ -44,22 +56,27 @@ try:
   h.wait_for_timeout(25)
  assert not run(h,'online.awaitStart')
  exchange('firebase','release',"for(let i=0;i<30;i++)fixedStep()")
+ suspend('release')
  for x in (h,g):
   run(x,"""online.preRoll=0;while(online.tick<31)fixedStep();
    for(let k=1;k<=3;k++)spawnRunner(basePoints[k].x,basePoints[k].z,k);
    ballState.phase='hit';ballState.pos.set(15,4,20);ballState.vel.set(0,3,8);
    ballState.passedMinimum=true;beginRunning();true""")
  exchange('rtc','flight',"updateEvents('pitch')")
+ suspend('flight')
  for x in (h,g):run(x,"for(let i=0;i<20;i++)updateRunning(1/60,gameTime());true")
  exchange('firebase','advance',"emit('input',{kind:'run',side:0,value:1});changeRun(1)",True)
+ suspend('advance')
  exchange('rtc','return',"emit('input',{kind:'run',side:0,value:-1});changeRun(-1)")
  exchange('firebase','catch',"holdBall(fielders[0]);updateEvents('hit')",True)
+ suspend('catch')
  exchange('rtc','cover',"startRelay(2);updateEvents('field')",True)
  exchange('firebase','throw',"""relay.receiver.model.position.set(relay.p.x,0,relay.p.z);
  updateRelay(1/60,gameTime());if(relay.stage!=='flight')throw Error('throw');updateEvents('field')""")
  exchange('rtc','double play',"""holdBall(fielders[1]);checkBase(2,fielders[1]);checkBase(1,fielders[1]);
  if(count.outs!==2)throw Error('double play');updateEvents('field')""",True)
  exchange('firebase','third out',"count.outs=3;updateMatch(gameTime());updateEvents('field')",True)
+ suspend('third out')
  exchange('rtc','change',"online.time=nextPitchAt+1;updateMatch(gameTime());updateEvents('idle')")
  assert run(h,'[match,count,runs]')==run(g,'[match,count,runs]')
  assert run(g,'window.verified>=3&&applied.length===online.link.rx')

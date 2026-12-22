@@ -1310,7 +1310,7 @@ function setAttributeIfChanged(el,key,value){
 }
 function updateHud(){
   const versionEl=document.querySelector('header .sub');
-  const versionText='v4.2.0'+(netMode==='cpu'?'':directHealthy(netSession)?' · 直接通信':' · 中継通信');
+  const versionText='v4.2.0';
   if(versionEl&&versionEl.textContent!==versionText)versionEl.textContent=versionText;
   const attack=match.side===localSide;setAttributeIfChanged(document.body,'data-role',attack?'attack':'defense');setAttributeIfChanged(document.body,'data-live',runningPlay?'yes':'no');setLabel(document.getElementById('roleLabel'),'TEAM '+['A','B'][localSide]+(attack?' · 攻撃':' · 守備'));
   renderMatch();
@@ -3455,7 +3455,7 @@ function randomPlay(){
 function initEngine(){
  prepareRunners();
  const link=new Link(netSession.room,performance.now());
- online={link,clock:new Clock(),time:10000,play:0,tick:0,seed:1,history:[],scheduled:[],debug:new URLSearchParams(location.search).has('metrics')};
+ online={link,fresh:link.lastRx,confirmed:link.lastRx,clock:new Clock(),time:10000,play:0,tick:0,seed:1,history:[],scheduled:[],debug:new URLSearchParams(location.search).has('metrics')};
  nextNetRunnerId=1;
  lastHudAt=-Infinity;lastHudKey='';
  if(online.debug)window.kickbaseMetrics=link.stats;
@@ -3565,7 +3565,7 @@ function hostInput(kind,value,side,tick){
 }
 function netAction(kind,value){
  if(netMode==='cpu')return applyAction(kind,value,localSide);
- if(!online||match.over)return;
+ if(!online||online.pause||match.over)return;
  if(kind==='move'){online.move=value;return}
  if(netMode==='guest'){
   if(kind==='swing'){online.move=null;applyAction(kind,value,localSide);}
@@ -3821,9 +3821,97 @@ function fixedStep(){
   for(const e of batch)incoming(e);
  }
 }
+// Keep the live play, ordered Link and clock together. Only fault packets
+// carry extra metadata. A fresh echo proves both directions have recovered.
+function showConnection(state){
+ const o=online;
+ if(o.status===state)return;
+ o.status=state;
+ let panel=document.getElementById('connectionState');
+ if(!panel){
+  panel=document.createElement('div');panel.id='connectionState';
+  panel.innerHTML='<span role="status"></span><button>再試行</button><button>試合終了</button>';
+  panel.children[1].onclick=()=>retryConnection(performance.now());
+  panel.children[2].onclick=returnHome;
+  document.body.append(panel);
+ }
+ const ok=state==='接続済み';
+ panel.style.cssText='position:fixed;z-index:9999;display:flex;align-items:center;gap:8px;color:white;'+
+  (ok?'top:max(5px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));pointer-events:none;color:#39ed96;text-shadow:0 1px 3px black;font-size:13px':
+  'left:50%;top:50%;transform:translate(-50%,-50%);padding:12px;background:#101923f5;border-radius:10px;white-space:nowrap;font-size:14px');
+ panel.firstChild.textContent=ok?'●':state;
+ panel.firstChild.setAttribute('aria-label',state);
+ for(const b of panel.querySelectorAll('button'))b.style.cssText='width:auto;padding:8px;font-size:14px;display:'+(state==='接続切断'?'block':'none');
+ document.getElementById('app').inert=!!o.pause;
+}
+function pauseConnection(now){
+ const o=online;
+ if(o.pause||match.over)return;
+ o.pause={since:now,probe:now};
+ o.link.dirty=true;
+ showConnection('再接続中…');
+}
+function retryConnection(now){
+ if(!online?.pause)return;
+ online.pause.since=online.pause.probe=now;
+ online.link.dirty=true;
+ showConnection('再接続中…');
+}
+function transmit(o,now){
+ const packet=o.link.packet(now);
+ if(!packet)return;
+ if(o.pause){
+  packet.recovery=o.away||o.offline?'hold':'probe';
+  packet.epoch=o.pause.probe;
+ }
+ sendNet(packet);
+}
+function presence(key,value){
+ const o=online;
+ if(!o||match.over||!!o[key]===value)return;
+ o[key]=value;
+ const now=performance.now();
+ pauseConnection(now);
+ if(!value)retryConnection(now);
+ o.link.dirty=true;
+ transmit(o,now);
+}
+function receiveGame(d,now){
+ const o=online,l=o.link,prev=l.remote;
+ l.receive(d,now);
+ if(prev===l.remote||match.over)return;
+ o.fresh=now;
+ const echo=d.echo?.[0];
+ if(Number.isFinite(echo)&&echo<=now)o.confirmed=Math.max(o.confirmed,echo);
+ if(d.recovery==='hold'){
+  pauseConnection(now);
+  o.pause.probe=now;
+ }else if(d.recovery==='probe'&&Number.isFinite(d.epoch)&&d.epoch!==o.peerProbe){
+  o.peerProbe=d.epoch;
+  // Reply immediately even if our own heartbeat never timed out.
+  l.dirty=true;
+ }
+ o.peerAway=d.recovery==='hold';
+ if(o.status==='接続中…'&&!o.pause)showConnection('接続済み');
+}
+function connectionPaused(o,now){
+ if(match.over)return false;
+ // The idle link sends one heartbeat per second. Allow several missed beats.
+ if(!o.pause&&(now-o.fresh>3200||now-o.confirmed>4500))pauseConnection(now);
+ const p=o.pause;
+ if(!p)return false;
+ if(!o.away&&!o.offline&&!o.peerAway&&o.confirmed>=p.probe&&now-o.fresh<2200&&
+    !o.link.pending.size&&!o.link.queue.length){
+  o.pause=null;
+  showConnection('接続済み');
+  return true; // discard the elapsed frame, including time spent suspended
+ }
+ if(now-p.since>=15000&&o.status!=='接続切断')showConnection('接続切断');
+ return true;
+}
 function pump(now,ms){
  const o=online,l=o.link,s=l.stats;
- if(now-l.lastRx>30000&&!match.over)throw Error('対戦相手の応答がありません');
+ if(netSession?.established&&connectionPaused(o,now)){transmit(o,now);return}
  if(l.inbox.length)for(const e of l.inbox.splice(0))incoming(e);
  if(o.move!=null&&now-(o.movedAt||0)>50&&l.queue.length<8){
   const value=o.move;o.move=null;o.movedAt=now;
@@ -3847,8 +3935,7 @@ function pump(now,ms){
   s.physics=performance.now()-start;s.fps=1000/Math.max(ms,.01);s.play=o.play;s.tick=o.tick;s.queue=l.queue.length;
  }
  const networkAt=o.debug?performance.now():0;
- const packet=l.packet(now);
- if(packet)sendNet(packet);
+ transmit(o,now);
  if(o.debug){
   s.sendMs=performance.now()-networkAt;
   s.received=l.rx;s.sent=l.id;s.pending=l.pending.size;
@@ -3889,7 +3976,7 @@ function setPose(m,p){
 }
 function readyOnline(){if(!netSession?.established||netReady[localSide])return;netReady[localSide]=true;document.querySelectorAll('#lineupScreen select').forEach(el=>el.disabled=true);document.getElementById('lineupStart').disabled=true;document.getElementById('lineupStart').textContent='相手の編成を待っています…';if(netMode==='guest')sendNet({type:'ready',bat:battingOrders[localSide],field:fieldOrders[localSide]});else tryStartOnline();}
 function tryStartOnline(){if(netMode!=='host'||!netReady.every(Boolean))return;if(sendNet({type:'start',innings:settings.innings,bat:battingOrders,field:fieldOrders}))beginOnline();}
-function beginOnline(){scoreKey='';initEngine();document.getElementById('lineupScreen').hidden=true;document.getElementById('inviteBox')?.remove();document.getElementById('networkCancel')?.remove();document.getElementById('app').inert=false;choosingLineup=false;lastRole='';updateHud();}
+function beginOnline(){scoreKey='';initEngine();showConnection('接続中…');document.getElementById('lineupScreen').hidden=true;document.getElementById('inviteBox')?.remove();document.getElementById('networkCancel')?.remove();document.getElementById('app').inert=false;choosingLineup=false;lastRole='';updateHud();}
 function onlineLineup(){choosingLineup=true;renderLineup();showLineupPage(false);document.getElementById('titleScreen').hidden=true;document.getElementById('app').inert=true;document.getElementById('lineupScreen').hidden=false;}
 
 // Firebase Realtime Database carries authenticated game packets.
@@ -3932,6 +4019,7 @@ async function loadFirebase(){
 function path(s,child=''){return s.fb.dbSdk.ref(s.fb.db,ROOM_ROOT+'/'+s.room+(child?'/'+child:''));}
 function stopSignaling(s){for(const unsubscribe of s.subscriptions.splice(0)){try{unsubscribe();}catch{}}}
 function cleanNet(s){
+ document.getElementById('connectionState')?.remove();
  if(!s||s.closed)return;
  s.closed=true;clearNetTimer(s);clearTimeout(s.disconnectTimer);
  stopSignaling(s);
@@ -3973,10 +4061,21 @@ function showInvite(s){
  box.style.cssText='width:min(100%,500px);display:flex;flex-direction:column;gap:8px;align-items:center';
  const input=document.createElement('input');input.value=url.href;input.readOnly=true;input.setAttribute('aria-label','招待URL');
  input.style.cssText='width:100%;color:white;background:#222;padding:10px;border:1px solid #686868;border-radius:8px';
- const copy=document.createElement('button');copy.textContent='招待URLをコピー';box.append(input,copy);
- copy.onclick=async()=>{try{await navigator.clipboard.writeText(input.value);copy.textContent='コピーしました';}catch{input.focus();input.select();try{document.execCommand('copy');}catch{}copy.textContent='URLを長押ししてコピー';}};
+ const copy=document.createElement('button');copy.textContent='招待リンクを共有';box.append(input,copy);
+ copy.onclick=async()=>{
+  const data={title:'KICKBASE',url:input.value};
+  try{
+   if(navigator.share&&(!navigator.canShare||navigator.canShare(data))){
+    await navigator.share(data);return;
+   }
+  }catch(e){if(e.name==='AbortError')return;}
+  let copied=false;
+  try{await navigator.clipboard.writeText(data.url);copied=true;}
+  catch{input.focus();input.select();try{copied=document.execCommand('copy');}catch{}}
+  if(alive(s)&&box.isConnected)netStatus('対戦相手の参加待ち · '+(copied?'リンクをコピーしました':'URLを選択してコピーしてください'));
+ };
  document.getElementById('titleStatus').after(box);
- netStatus('招待URLを友人に送ってください（有効30分）');
+ netStatus('対戦相手の参加待ち（招待は30分有効）');
 }
 function signalError(s,e,stage=s.stage){
  if(!alive(s)||s.established)return;
@@ -4122,7 +4221,7 @@ function sendNet(data){
   if(stats.route&&stats.route!==route)stats.switches++;
   stats.route=route;
   if(online.debug)stats.tx+=new TextEncoder().encode(raw).length;
-  if(route==='firebase'||data.events.some(e=>e.id<=s.lastPacketId)){
+  if(route==='firebase'||(data.recovery&&performance.now()-online.fresh>3200)||data.events.some(e=>e.id<=s.lastPacketId)){
    const key=s.role==='host'?'state':'move';
    s.latest[key]=raw;flushLatest(s,key);
   }
@@ -4143,7 +4242,7 @@ function configureDatabase(s){
  s.subscriptions.push(db.onValue(db.ref(s.fb.db,'.info/connected'),snap=>{
   if(!alive(s))return;
   clearTimeout(s.disconnectTimer);
-  if(!snap.val())s.disconnectTimer=setTimeout(()=>{if(alive(s)&&!directHealthy(s))networkFailure('通信が切断されました。');},30000);
+  if(!snap.val())s.disconnectTimer=setTimeout(()=>{if(alive(s)&&!online&&!directHealthy(s))networkFailure('通信が切断されました。');},30000);
  },fail));
  channel.onopen();
 }
@@ -4179,7 +4278,7 @@ function bindChannel(s,channel){
    if(d.type==='leave'&&s.established){if(!match.over)restoreTitle('相手が退出しました。');else {online=null;cleanNet(s)}return;}
    if(d.type==='v4'&&online){
     if(online.debug)online.link.stats.rx+=new TextEncoder().encode(e.data).length;
-    online.link.receive(d,performance.now());return;
+    receiveGame(d,performance.now());return;
    }
    if(d.type==='rtc-offer'||d.type==='rtc-answer'||d.type==='rtc-ice'){handleDirectSignal(s,d);return;}
    if(s.role==='host'){
@@ -4260,7 +4359,11 @@ if('serviceWorker' in navigator){
  });
 }
 
-window.addEventListener('pagehide',()=>{if(netSession){const s=netSession;netSession=null;conn=null;cleanNet(s);}});
+document.addEventListener('visibilitychange',()=>presence('away',document.hidden));
+window.addEventListener('offline',()=>presence('offline',true));
+window.addEventListener('online',()=>presence('offline',false));
+window.addEventListener('pageshow',e=>{if(e.persisted)presence('away',document.hidden)});
+window.addEventListener('pagehide',e=>{if(e.persisted){presence('away',true);return}if(netSession){const s=netSession;netSession=null;conn=null;cleanNet(s);}});
 window.addEventListener('pageshow',e=>{if(e.persisted&&netMode!=='cpu'&&!netSession)restoreTitle('通信は終了しました。新しい招待を作成してください。');});
 const roomQuery=new URLSearchParams(location.search);
 const roomParam=roomQuery.get('room');

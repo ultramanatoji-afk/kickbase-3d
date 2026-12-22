@@ -79,6 +79,18 @@ def play(w):
         assert side in ('defense', 'attack')
         p.wait_for_function("document.querySelector('#scoreTable tr').cells.length===8")
         assert p.locator('#scoreTable tr').first.locator('th').all_text_contents()[-2:]==['R','H']
+        if target=='checkout':
+            stage='resume'
+            p.wait_for_selector('#connectionState [aria-label="接続済み"]')
+            if not host:
+                p.wait_for_timeout(1500)
+                p.evaluate("dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
+            p.wait_for_selector('#connectionState [aria-label="再接続中…"]')
+            if not host:
+                p.wait_for_timeout(2500)
+                p.evaluate("dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))")
+            p.wait_for_selector('#connectionState [aria-label="接続済み"]')
+            print(role,'resumed')
         stage = 'pitch'
         if side == 'defense':
             # A central pitch can hit a stationary batter and start a play.
