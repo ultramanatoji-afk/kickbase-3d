@@ -2942,7 +2942,7 @@ document.getElementById('titleLearn').onclick=()=>{
   ['フェア・ファール','緑はフェア、赤はファール（ストライク加算は2つまで）。確定前の球全体の線外接地、線外の壁への接触、直接後方へ抜けた打球が対象です。',21,20,61,'fair'],
   ['2BH','水色の芝に入れば二塁打の候補。手前か芝で弾むか、HRにならず芝を出ると二塁打です。',grassMid,TWO_BH_Z+6,50,'grass'],
   ['HR','ノーバウンドで黄緑の葉に直撃するか、芝の幅内で植栽の奥へ抜けるとホームラン。',grassMid,HR_ZONE_Z+3,45,'hr'],
-  ['壁・柱・天井','フェア側で跳ね返ってもプレー続行。床に落ちる前に捕ればフライアウト。',20,23,58,'surfaces'],
+  ['壁・柱・天井','フェアの反射は続行、接地前に捕ればフライアウト。確定前は一塁側手前の柱と三塁柱の正面が線外扱い、三塁柱の内側とフェア側の奥面はフェア確定。',20,23,58,'surfaces'],
   ['赤線','赤線はフェア判定とは別で、手前で止まるとアウト、到達してもヒットは未確定。守備は先に動けますが、捕球は到達後です。',16.15,12,32,'red'],
   lane('投球前','リード・盗塁はできません。蹴るまで塁で待ちます。','wait'),
   lane('進塁','打球が転がる間に、次の塁へ進みます。','advance'),
@@ -3102,10 +3102,6 @@ document.getElementById('titleLearn').onclick=()=>{
   if(!kind)return;
   if(lanes.has(kind))startLane(kind);
   const mint=0x51f3c0;
-  function patch(x,y,z,w,h,d,color=mint){
-   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color}));
-   marks.add(m);m.position.set(x,y,z);
-  }
   if(kind.startsWith('base')){
    const i=+kind.at(-1),{x,z}=basePoints[i];
    if(i<2){
@@ -3143,17 +3139,10 @@ document.getElementById('titleLearn').onclick=()=>{
    const m=new THREE.Mesh(new THREE.PlaneGeometry(50,50),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
    m.rotation.x=-Math.PI/2;m.position.set(23,.052,22);marks.add(m);
   }
-  if(kind==='surfaces'&&surface===1){
-   light(pillars[0],0xff5262);
-   const p=pillarDefs[1];
-   patch(p.x,ceilingH/2,p.z-p.d/2-.02,p.w,ceilingH,.04,0xff5262);
-   patch(p.x-p.w/2-.02,ceilingH/2,p.z,.04,ceilingH,p.d);
-   patch(p.x,ceilingH/2,p.z+p.d/2+.02,p.w,ceilingH,.04);
-  }
   if(kind==='surfaces'){
-   if(surface===2){roofGroup.visible=true;light(roofGroup.children[0],0x82e7dc)}
-   else if(surface===0)for(const m of walls)light(m);
-   cue(surface===1?'確定前は一塁側手前の柱と三塁柱のキッカー側（赤）でファール。三塁柱の内側とフェア側の奥面（緑）でフェア確定。':pages[FIELD][page][1]);
+   roofGroup.visible=surface===2;
+   const targets=[walls,pillars,[roofGroup]][surface];
+   for(const mesh of targets)light(mesh,0x43d6ff);
   }
   if(kind==='red'){
    demo={dashes:[],paths:[sampleRoll(3.45),sampleRoll(14)],start:null};
@@ -3256,7 +3245,7 @@ document.getElementById('titleLearn').onclick=()=>{
   if(kind==='red')eye.set(x,Math.max(32,55/camera.aspect),z);
   if(kind==='base0'||kind==='base1')eye.z=z-.6;
   if(sceneRun)eye.set(20,Math.max(30,53/camera.aspect),22);
-  if(kind==='surfaces'&&surface===1){dest.set(15,0,17);eye.set(14,18,-10)}
+  if(kind==='surfaces'&&surface===1){dest.set(20,3,30);eye.set(20,Math.max(34,57/camera.aspect),8)}
   if(kind==='surfaces'&&surface===2){eye.set(16,2,8);dest.set(16,8,21)}
   view={from:camera.position.clone(),look:orbit.target.clone(),dest,eye,t:0};
   dirty=true;
@@ -3272,11 +3261,13 @@ document.getElementById('titleLearn').onclick=()=>{
    return;
   }
   if(dirty){resize();showMap();dirty=false}
-  if(pages[FIELD][page][5]==='surfaces'&&performance.now()-cycle>=(surface===1?5400:2600)){
-   cycle=performance.now();surface=(surface+1)%3;highlight('surfaces');showMap();
+  const bouncePage=pages[FIELD][page][5]==='surfaces';
+  if(bouncePage&&performance.now()-cycle>=1000){
+   cycle=performance.now();surface=(surface+1)%3;highlight('surfaces');showMap();dirty=false;
   }
   if(view.t>=1){if(demo||sceneRun)drawMap();return}
-  view.t=Math.min(1,view.t+dt*3.5);
+  // Cut between these three views so the camera never passes through the roof.
+  view.t=bouncePage?1:Math.min(1,view.t+dt*3.5);
   const u=view.t*view.t*(3-2*view.t);
   camera.position.lerpVectors(view.from,view.eye,u);orbit.target.lerpVectors(view.look,view.dest,u);
   if(demo&&view.t===1)camera.up.set(0,0,1);

@@ -64,9 +64,15 @@ for i in range(19):
  if i==10:assert run(p,'hrLeaves.every(m=>m.material[2].color.getHex()===0x557b42)&&resultGrass.material.color.getHex()===0x66894f')
  assert done() and p.inner_text('#lessonPage')==f'{i+1} / 19'
  if i==10:
-  play(140);assert run(p,'!roofGroup.visible')
   assert '三塁柱' in p.inner_text('#instruction')
-  play(330);assert run(p,'roofGroup.visible')
+  for phase in ['pillar','ceiling','wall']*2:
+   play(60)
+   assert p.get_attribute('#fieldGuide','data-focus')==phase
+   assert run(p,'roofGroup.visible')==(phase=='ceiling')
+   assert run(p,"""pillarDefs.every(d=>{
+    const m=world.children.find(o=>o.position.x===d.x&&o.position.z===d.z&&o.position.y===ceilingH/2);
+    return m.material.every(mat=>(mat.color.getHex()===0x43d6ff)==="""+str(phase=='pillar').lower()+""")})""")
+   assert done() and p.inner_text('#lessonPage')=='11 / 19'
  if i in [2,3,4]:
   assert run(p,"""(()=>{
    const selected="""+str({2:4,3:1,4:-1}[i])+""";

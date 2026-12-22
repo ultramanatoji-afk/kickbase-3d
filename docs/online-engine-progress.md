@@ -1,6 +1,7 @@
 # 開発記録
 
 ## 現在地
+壁・柱・天井の11ページ目だけを変更。元版 7a853f2。[撮影画像](results/bounce/views.jpg)・[2周の表示間隔（ms）](results/bounce/timing.txt)。
 [全体図と走塁の実演](tutorial-guide.md) に更新。第1部は19画面。復元元 3867ee8。共有サイトへの配信は認証経路の確認待ち。
 二塁・三塁の全面表示と赤線の俯瞰実演は [追補](tutorial-guide.md) を参照。直前版 ed9d5d2。
 [説明と操作の統一](tutorial-guide.md)を参照。復元タグは backup-guide-f5f726e。

@@ -1,0 +1,3 @@
+[['wall', 0], ['pillar', 1052], ['ceiling', 1035], ['wall', 1005], ['pillar', 1056], ['ceiling', 1036], ['wall', 1030]]
+11 / 19
+next OK
