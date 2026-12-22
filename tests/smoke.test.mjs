@@ -45,6 +45,27 @@ test('Engine import and service worker cache match the app build',()=>{
  const path='./engine.mjs?v='+version;
  assert.ok(html.includes("from '"+path+"'"));
  assert.ok(sw.includes("'"+path+"'"));
- assert.ok(sw.includes("'kickbase-shell-"+version+"'"));
+ assert.ok(sw.includes("'kickbase-shell-"+version+"-icon7'"));
  assert.ok(html.includes('VERSION '+version));
+});
+
+test('KICKBASE installation metadata uses the new opaque PNGs and offline URLs',()=>{
+  const manifest=JSON.parse(read('manifest.webmanifest'));
+  const sw=read('sw.js').toString();
+  assert.equal(manifest.name,'KICKBASE');
+  assert.equal(manifest.short_name,'KICKBASE');
+  assert.ok(html.includes('name="apple-mobile-web-app-title" content="KICKBASE"'));
+  assert.ok(html.includes('rel="apple-touch-icon" sizes="180x180" href="./icon-180.png?v=7"'));
+  assert.ok(html.includes('rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=7"'));
+  assert.ok(html.includes('href="./manifest.webmanifest?v=7"'));
+  assert.ok(sw.includes("'./manifest.webmanifest?v=7'"));
+  for(const size of [180,192,512,1024]){
+    const path='./icon-'+size+'.png';
+    const png=read(path);
+    assert.equal(png.readUInt32BE(16),size);
+    assert.equal(png.readUInt32BE(20),size);
+    assert.equal(png[25],2,'opaque truecolor');
+    if(size!==1024)assert.ok(sw.includes("'"+path+"?v=7'"));
+    if(size===192||size===512)assert.ok(manifest.icons.some(i=>i.src===path+'?v=7'&&i.type==='image/png'&&i.purpose==='any maskable'));
+  }
 });

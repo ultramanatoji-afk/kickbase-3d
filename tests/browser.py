@@ -155,6 +155,7 @@ p.evaluate("caches.open('kickbase-shell-4.0.0-rc')")
 p.evaluate("caches.open('kickbase-shell-4.0.0')")
 p.evaluate("caches.open('kickbase-shell-4.1.0')")
 p.evaluate("caches.open('kickbase-shell-4.1.1')")
+p.evaluate("caches.open('kickbase-shell-4.2.0')")
 p.evaluate("caches.open('kickbase-shell-4.1.1-dev')")
 p.goto(url+'index.html')
 p.evaluate('navigator.serviceWorker.ready')
@@ -165,7 +166,10 @@ assert "kickbase-shell-4.0.0" not in keys
 assert "kickbase-shell-4.1.0" not in keys
 assert "kickbase-shell-4.1.1" not in keys
 assert "kickbase-shell-4.0.0-rc" not in keys
-assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.2.0' in keys,keys
+assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.2.0-icon7' in keys,keys
+assert "kickbase-shell-4.2.0" not in keys
+for asset in ["manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"]:
+ assert p.evaluate("path=>caches.match('./'+path+'?v=7').then(Boolean)",asset)
 assert p.evaluate("caches.match('./engine.mjs?v=4.2.0').then(Boolean)")
 p.context.set_offline(True)
 p.reload()
