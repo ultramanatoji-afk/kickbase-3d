@@ -19,7 +19,7 @@ elif target=='stable':
 role = sys.argv[1]
 host = role == 'host'
 ticket = hashlib.sha256(os.environ['PAIR'].encode()).digest()[:14]
-invite = site + ('?v=4.0.0&room=4a40' if target=='stable' else '?v=4.2.0-dev&room=4d42') + ticket.hex() + '&openExternalBrowser=1'
+invite = site + ('?v=4.2.0&room=4a42' if target!='lab' else '?v=4.2.0-dev&room=4d42') + ticket.hex() + '&openExternalBrowser=1'
 stage = 'launch'
 
 
@@ -61,9 +61,7 @@ def play(w):
                 p.tap('#titleOnline')
         stage = 'lineup'
         p.wait_for_selector('#lineupStart')
-        if target=='stable':
-            pass
-        elif host:
+        if host:
             p.select_option('#innings','5')
         else:
             p.wait_for_function("document.getElementById('innings').value==='5'")
@@ -79,9 +77,8 @@ def play(w):
         side = p.get_attribute('body', 'data-role')
         print(role, 'ready', side)
         assert side in ('defense', 'attack')
-        if target!='stable':
-            p.wait_for_function("document.querySelector('#scoreTable tr').cells.length===8")
-            assert p.locator('#scoreTable tr').first.locator('th').all_text_contents()[-2:]==['R','H']
+        p.wait_for_function("document.querySelector('#scoreTable tr').cells.length===8")
+        assert p.locator('#scoreTable tr').first.locator('th').all_text_contents()[-2:]==['R','H']
         stage = 'pitch'
         if side == 'defense':
             p.tap('#pitchBtn')

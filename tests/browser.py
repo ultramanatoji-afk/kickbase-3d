@@ -165,11 +165,11 @@ assert "kickbase-shell-4.0.0" not in keys
 assert "kickbase-shell-4.1.0" not in keys
 assert "kickbase-shell-4.1.1" not in keys
 assert "kickbase-shell-4.0.0-rc" not in keys
-assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.2.0-dev' in keys,keys
-assert p.evaluate("caches.match('./engine.mjs?v=4.2.0-dev').then(Boolean)")
+assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.2.0' in keys,keys
+assert p.evaluate("caches.match('./engine.mjs?v=4.2.0').then(Boolean)")
 p.context.set_offline(True)
 p.reload()
-assert '4.2.0-dev' in p.title()
+assert '4.2.0' in p.title()
 assert "kickbase-shell-4.1.1-dev" not in keys
 p.click("#titleLearn")
 p.wait_for_selector("#coach")
