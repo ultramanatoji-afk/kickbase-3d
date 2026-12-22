@@ -82,7 +82,7 @@ export function mountProfile(auth){
  }
  function edit(rename,readOnly=false){
   clear(rename?'名前の変更':'プレイヤー登録');
-  const input=el('input','');input.placeholder='プレイヤー名（1〜16文字）';input.value=me.name||'';
+  const input=el('input','');input.placeholder='プレイヤー名（1〜16文字）';input.value=rename?me.name:'';
   input.setAttribute('aria-label','プレイヤー名');input.maxLength=32;
   content.append(input);
   const tower=el('select',''),floor=el('select',''),room=el('select',''),preview=el('p','');
