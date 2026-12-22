@@ -1,0 +1,8 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "recordsV1": {".read":false,".write":false},
+    "recordLimits": {".read":false,".write":false}
+  }
+}

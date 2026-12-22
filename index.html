@@ -173,6 +173,25 @@ body[data-lesson="2"] #throwControls button:not([data-throw="1"]){opacity:.45;po
 }
 .guideTarget{outline:3px solid #ffd166!important;outline-offset:1px}
 
+#titleScreen #playerProfile{position:fixed;z-index:2;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:auto;max-width:36vw;min-height:34px;height:34px;padding:0 11px;display:flex;align-items:center;gap:6px;border-radius:18px;background:#181c22ed;font-size:13px}
+#playerProfile span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#records{box-sizing:border-box;position:fixed;width:min(460px,94vw);max-height:92dvh;margin:auto;padding:0 18px 14px;color:#f4f5f7;background:#15191e;border:1px solid #495462;border-radius:18px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:left;font:15px/1.5 sans-serif;color-scheme:dark}
+#records::backdrop{background:#000b}
+#records header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;height:auto;background:#15191e;padding:12px 0;z-index:1}
+#records strong,#records h3{color:#f5c662;overflow-wrap:anywhere;margin:8px 0}
+#records button,#records input,#records select{display:block;box-sizing:border-box;width:100%;height:40px;padding:6px 10px;margin:6px 0;border-radius:9px;background:#273443;color:white;border:1px solid #475c74;font:16px sans-serif;touch-action:manipulation}
+#records header button{width:auto;height:34px;margin:0;font-size:14px}
+#records [hidden]{display:none!important}
+#records p{font-size:13px;line-height:1.6;color:#cbd5df;overflow-wrap:anywhere}
+#records code{user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;color:#7fe8cb}
+#records table{width:100%;font-size:14px;table-layout:auto}
+#records td{padding:6px 3px;overflow-wrap:anywhere;white-space:normal}
+#records .housing{display:flex;gap:6px}
+#records .housing select{flex:1;min-width:0}
+@media(max-height:450px){#records p{margin:4px 0}#records header{padding:4px 0}#records input,#records select,#records button{margin:3px 0;height:36px}}
+#records .recordsGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#records .recordsGrid span{background:#202831;border-radius:8px;padding:7px;color:#bccbd9;font-size:13px}
+#records b{display:block;color:white;font-size:17px}
 </style>
 </head>
 <body data-role="attack" data-live="no" data-camera="kicker">
@@ -960,7 +979,21 @@ function creditHit(){
  hits[match.side]++;
  scoreKey='';
 }
-function nextBatter(hit=false){
+// Only the host records completed plate appearances. One row per half inning.
+function recordLine(){
+ return online.book[match.side][match.inning-1]??=[0,0,0,0,0,0,0,0];
+}
+function nextBatter(hit=false,kind=''){
+ if(netMode==='host'&&online?.book){
+  const line=recordLine();
+  line[1]++;
+  if(hit)line[2]++;
+  if(hit&&kind==='2BH')line[3]++;
+  if(hit&&kind==='HOME RUN')line[4]++;
+  if(kind==='BB')line[5]++;
+  if(kind==='K')line[6]++;
+  if(runningPlay?.error)line[7]+=Math.max(0,match.score[match.side]-(runningPlay.startScore??match.score[match.side]));
+ }
  if(hit){
   if(runningPlay?.resolved)runningPlay.pendingHit=true;
   else creditHit();
@@ -970,6 +1003,7 @@ function nextBatter(hit=false){
 function homeAhead(){return match.side===1&&match.inning>=settings.innings&&match.score[1]>match.score[0]}
 function addRun(){
  if(homeAhead()&&!runningPlay?.homeRun)return;
+ if(netMode==='host'&&online?.book&&runningPlay?.resolved&&runningPlay.error)recordLine()[7]++;
  runs++;match.score[match.side]++;match.lines[match.side][match.inning-1]=(match.lines[match.side][match.inning-1]||0)+1;}
 function clearRunners(){for(const r of [...runners])removeRunner(r);runningPlay=null;kicker.visible=true;}
 function inningCell(t,i){
@@ -985,7 +1019,15 @@ function scoreTableHTML(highlight=false){
 function gameSet(confirmed=false){
  if(netMode==="guest"&&!confirmed)return;
  if(match.over)return;
- match.over=true;halfEnding=false;clearRunners();resetBall();
+ match.over=true;
+ document.getElementById('recordNote')?.remove();
+ if(online?.book&&netSession?.entry){
+  const rows=match.lines.map((line,i)=>line.map((n,j)=>n==='X'?n:[n,...(online.book[i]?.[j]||[]).slice(1)]));
+  const note=document.createElement('small');note.id='recordNote';
+  document.querySelector('.summaryCard').append(note);
+  profiles.finish(netSession,{over:true,rows,score:[...match.score],innings:settings.innings,hits:[...hits]});
+ }
+ halfEnding=false;clearRunners();resetBall();
  ballState.result='GAME SET';ballState.reason=(match.score[0]>match.score[1]?'TEAM A':'TEAM B')+' WIN';
  const win=match.score[localSide]>match.score[1-localSide],el=document.getElementById('matchSummary');
  document.getElementById('summaryLabelA').textContent=localSide===0?'YOU · A':netMode==='cpu'?'CPU · A':'相手 · A';document.getElementById('summaryLabelB').textContent=localSide===1?'YOU · B':netMode==='cpu'?'CPU · B':'相手 · B';
@@ -1434,10 +1476,10 @@ function finalizeCall(kind,reason){
   ballState.result=kind;ballState.reason=reason;flash(kind,true);
   if(kind==='STRIKE'){
     count.strikes++;
-    if(count.strikes>=3){count.strikes=0;count.balls=0;count.outs++;nextBatter();ballState.result='OUT';flash('OUT',true);ballState.reason='三振アウト'}
+    if(count.strikes>=3){count.strikes=0;count.balls=0;count.outs++;nextBatter(false,'K');ballState.result='OUT';flash('OUT',true);ballState.reason='三振アウト'}
   }else if(kind==='BALL'){
     count.balls++;
-    if(count.balls>=4){count.strikes=0;count.balls=0;ballState.reason='フォアボール';ballState.result='WALK';flash('WALK',true);walkBatter();nextBatter()}
+    if(count.balls>=4){count.strikes=0;count.balls=0;ballState.reason='フォアボール';ballState.result='WALK';flash('WALK',true);walkBatter();nextBatter(false,'BB')}
   }
 }
 function registerFoul(reason){
@@ -1459,7 +1501,7 @@ function finishHitResult(kind,reason,{out=false,hideBall=false}={}){
   if(!ballState.active||ballState.phase!=='hit')return;
   if(out && !ballState.entered2BH && !ballState.fairLocked && foulOutside(ballState.pos)){registerFoul('ファールライン外側');return;}
   resolveRunning(kind,out);
-  nextBatter(!out&&(kind==='HOME RUN'||kind==='2BH'||!runningPlay?.error));flash(({'HOME RUN':'HOME RUN!','2BH':'2 BASE!','IN PLAY':'HIT!','SINGLE':'HIT!'})[kind]||kind,true);
+  nextBatter(!out&&(kind==='HOME RUN'||kind==='2BH'||!runningPlay?.error),kind);flash(({'HOME RUN':'HOME RUN!','2BH':'2 BASE!','IN PLAY':'HIT!','SINGLE':'HIT!'})[kind]||kind,true);
   ballState.result=kind;
   ballState.reason=reason;
   ballState.active=false;
@@ -3466,7 +3508,7 @@ function emit(kind,data){
 }
 function checkpoint(){
  const b=ballState,el=document.getElementById('resultFlash');
- return {innings:settings.innings,hits,match,count,runs,teams,bat:battingOrders,field:fieldOrders,seed:online.seed,nextNetRunnerId,
+ return {...(match.over&&online.book?{book:online.book}:{}),innings:settings.innings,hits,match,count,runs,teams,bat:battingOrders,field:fieldOrders,seed:online.seed,nextNetRunnerId,
   players:[kicker,...fielders.map(f=>f.model)].map(pose),x:KICKER.x,
   runners:runners.map(r=>({id:r.netId,base:r.base,target:r.target,ability:r.ability,pose:pose(r.model)})),
   result:b.result,reason:b.reason,pos:b.pos.toArray(),vel:b.vel.toArray(),halfEnding,
@@ -3508,7 +3550,10 @@ function restoreState(d){
  if(d.flash)flash(d.flash);
  else document.getElementById('resultFlash').classList.remove('show');
  nextPitchAt=gameTime()+d.wait;flashUntil=nextPitchAt;
- if(match.over){match.over=false;gameSet(true)}
+ if(match.over){
+  if(Array.isArray(d.book)&&d.book.length===2&&d.book.every(a=>Array.isArray(a)&&a.every(row=>Array.isArray(row)&&row.length===8&&row.every(Number.isSafeInteger))))online.book=d.book;
+  match.over=false;gameSet(true)
+ }
  updateHud();
 }
 function launch(value){
@@ -3976,7 +4021,7 @@ function setPose(m,p){
 }
 function readyOnline(){if(!netSession?.established||netReady[localSide])return;netReady[localSide]=true;document.querySelectorAll('#lineupScreen select').forEach(el=>el.disabled=true);document.getElementById('lineupStart').disabled=true;document.getElementById('lineupStart').textContent='相手の編成を待っています…';if(netMode==='guest')sendNet({type:'ready',bat:battingOrders[localSide],field:fieldOrders[localSide]});else tryStartOnline();}
 function tryStartOnline(){if(netMode!=='host'||!netReady.every(Boolean))return;if(sendNet({type:'start',innings:settings.innings,bat:battingOrders,field:fieldOrders}))beginOnline();}
-function beginOnline(){scoreKey='';initEngine();showConnection('接続中…');document.getElementById('lineupScreen').hidden=true;document.getElementById('inviteBox')?.remove();document.getElementById('networkCancel')?.remove();document.getElementById('app').inert=false;choosingLineup=false;lastRole='';updateHud();}
+function beginOnline(){scoreKey='';initEngine();if(netMode==='host'&&netSession.entry)online.book=[[],[]];showConnection('接続中…');document.getElementById('lineupScreen').hidden=true;document.getElementById('inviteBox')?.remove();document.getElementById('networkCancel')?.remove();document.getElementById('app').inert=false;choosingLineup=false;lastRole='';updateHud();}
 function onlineLineup(){choosingLineup=true;renderLineup();showLineupPage(false);document.getElementById('titleScreen').hidden=true;document.getElementById('app').inert=true;document.getElementById('lineupScreen').hidden=false;}
 
 // Firebase Realtime Database carries authenticated game packets.
@@ -4008,11 +4053,15 @@ async function loadFirebase(){
    import('https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js')
   ]);
   const app=appSdk.initializeApp(FIREBASE_CONFIG);
-  const auth=authSdk.initializeAuth(app,{persistence:authSdk.inMemoryPersistence});
+  const auth=authSdk.initializeAuth(app,{persistence:[authSdk.indexedDBLocalPersistence,authSdk.browserLocalPersistence,authSdk.inMemoryPersistence]});
   return {app,auth,authSdk,dbSdk};
  })().catch(e=>{firebaseInit=null;throw e;});
  const fb=await firebaseInit;
- if(!fb.auth.currentUser)await fb.authSdk.signInAnonymously(fb.auth);
+ await fb.auth.authStateReady();
+ if(!fb.auth.currentUser){
+  fb.signing??=fb.authSdk.signInAnonymously(fb.auth).finally(()=>{fb.signing=null});
+  await fb.signing;
+ }
  await fb.auth.currentUser.getIdToken();
  return {...fb,db:fb.dbSdk.getDatabase(fb.app),uid:fb.auth.currentUser.uid};
 }
@@ -4287,7 +4336,7 @@ function bindChannel(s,channel){
      s.established=true;clearNetTimer(s);signalingComplete(s);netReady=[false,false];
      localSide=crypto.getRandomValues(new Uint8Array(1))[0]%2;openLineup();resetLineupButton();document.getElementById('titleScreen').hidden=true;
      sendNet({type:'setup',version:NET_VERSION,guestSide:1-localSide,teams,bat:battingOrders,field:fieldOrders});
-     startDirectHost(s);
+     profiles.join(s,localSide);startDirectHost(s);
     }else if(s.established){
      if(d.type==='ready'&&choosingLineup&&!netReady[1-localSide]&&orderValid(d.bat)&&orderValid(d.field)&&legalOrders(teams[1-localSide]).some(a=>JSON.stringify(a)===JSON.stringify(d.field))){battingOrders[1-localSide]=d.bat;fieldOrders[1-localSide]=d.field;netReady[1-localSide]=true;tryStartOnline();}
 
@@ -4295,7 +4344,7 @@ function bindChannel(s,channel){
    }else{
     if(d.type==='setup'&&!s.established){
      if(d.version!==NET_VERSION||![0,1].includes(d.guestSide)||!validSetup(d)){networkFailure('対戦データが不正です。最新版で再試行してください。');return;}
-     s.established=true;clearNetTimer(s);signalingComplete(s);netReady=[false,false];localSide=d.guestSide;resetMatch();teams=d.teams;battingOrders=d.bat;fieldOrders=d.field;onlineLineup();resetLineupButton();
+     s.established=true;clearNetTimer(s);signalingComplete(s);netReady=[false,false];localSide=d.guestSide;resetMatch();teams=d.teams;battingOrders=d.bat;fieldOrders=d.field;onlineLineup();resetLineupButton();profiles.join(s,localSide);
     }else if(s.established){
      if((d.type==='innings'||d.type==='start')&&choosingLineup&&validInnings(d.innings)){
       settings.innings=d.innings;inningsSelect.value=String(d.innings);scoreKey='';
@@ -4365,6 +4414,8 @@ window.addEventListener('online',()=>presence('offline',false));
 window.addEventListener('pageshow',e=>{if(e.persisted)presence('away',document.hidden)});
 window.addEventListener('pagehide',e=>{if(e.persisted){presence('away',true);return}if(netSession){const s=netSession;netSession=null;conn=null;cleanNet(s);}});
 window.addEventListener('pageshow',e=>{if(e.persisted&&netMode!=='cpu'&&!netSession)restoreTitle('通信は終了しました。新しい招待を作成してください。');});
+import {mountProfile} from './profile.mjs';
+const profiles=mountProfile(loadFirebase);
 const roomQuery=new URLSearchParams(location.search);
 const roomParam=roomQuery.get('room');
 if(roomParam){if(roomQuery.get('v')&&roomQuery.get('v')!==NET_VERSION)restoreTitle('旧バージョンの招待URLです。最新版から新しく招待してください。');else openNetwork(roomParam);}

@@ -1,5 +1,5 @@
 const CACHE='kickbase-shell-4.2.0-icon7';
-const SHELL=['./vendor/three.module.js','./vendor/three.core.js','./engine.mjs?v=4.2.0','./index.html','./manifest.webmanifest?v=7','./icon-180.png?v=7','./icon-192.png?v=7','./icon-512.png?v=7'];
+const SHELL=['./profile.mjs','./vendor/three.module.js','./vendor/three.core.js','./engine.mjs?v=4.2.0','./index.html','./manifest.webmanifest?v=7','./icon-180.png?v=7','./icon-192.png?v=7','./icon-512.png?v=7'];
 
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
