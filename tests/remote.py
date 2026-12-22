@@ -81,6 +81,10 @@ def play(w):
         assert p.locator('#scoreTable tr').first.locator('th').all_text_contents()[-2:]==['R','H']
         stage = 'pitch'
         if side == 'defense':
+            # A central pitch can hit a stationary batter and start a play.
+            # Use the outside edge of the slider for this called-pitch test.
+            p.locator('#aimSlider').press('End')
+            assert p.input_value('#aimSlider')=='8'
             p.tap('#pitchBtn')
         p.wait_for_function("+strikeCount.textContent + +ballCount.textContent === 1")
         strikes, balls, route = p.evaluate('[strikeCount.textContent,ballCount.textContent,kickbaseMetrics.route]')
@@ -92,7 +96,7 @@ def play(w):
         p.wait_for_timeout(12000 if host else 8000)
     except Exception:
         if stage=='pitch':
-            print('pitch counters',p.evaluate('[kickbaseMetrics.play,kickbaseMetrics.tick,kickbaseMetrics.queue,kickbaseMetrics.received]'))
+            print('pitch counters',p.evaluate('[kickbaseMetrics.play,kickbaseMetrics.tick,kickbaseMetrics.queue,kickbaseMetrics.received,strikeCount.textContent,ballCount.textContent,document.querySelector('#call').textContent]'))
         status = p.text_content('#titleStatus', timeout=2000) or ''
         for word in ['Firebase', 'タイムアウト', '参加', '接続', '権限', '通信', 'バージョン']:
             if word in status:
