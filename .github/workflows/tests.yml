@@ -1,7 +1,7 @@
 name: Development checks
 on:
   push:
-    branches: [develop/spark-records, develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1, develop/team-tutorial]
+    branches: [config/spark-rules, develop/spark-records, develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1, develop/team-tutorial]
 permissions:
   contents: read
 jobs:
@@ -91,7 +91,7 @@ jobs:
           test -n "$HOST" && test -n "$GUEST" || exit 1
           test "${HOST#*-}" = "${GUEST#*-}"
   records:
-    if: github.ref_name == 'develop/spark-records'
+    if: github.ref_name == 'develop/spark-records' || github.ref_name == 'config/spark-rules'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -107,4 +107,4 @@ jobs:
           npm install -g firebase-tools@14.27.0
           python -m pip install playwright
           export CHROME="$(which google-chrome)"
-          firebase emulators:exec --project demo-kickbase --config firebase.local.json --only auth,database 'python -u tests/records_browser.py'
+          firebase emulators:exec --project demo-kickbase --config ${{ github.ref_name == 'config/spark-rules' && 'firebase.verify.json' || 'firebase.local.json' }} --only auth,database 'python -u tests/records_browser.py'
