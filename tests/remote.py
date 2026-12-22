@@ -96,7 +96,7 @@ def play(w):
         p.wait_for_timeout(12000 if host else 8000)
     except Exception:
         if stage=='pitch':
-            print('pitch counters',p.evaluate('[kickbaseMetrics.play,kickbaseMetrics.tick,kickbaseMetrics.queue,kickbaseMetrics.received,strikeCount.textContent,ballCount.textContent,document.querySelector('#call').textContent]'))
+            print('pitch counters',p.evaluate('[kickbaseMetrics.play,kickbaseMetrics.tick,kickbaseMetrics.queue,kickbaseMetrics.received,strikeCount.textContent,ballCount.textContent,document.querySelector("#call").textContent]'))
         status = p.text_content('#titleStatus', timeout=2000) or ''
         for word in ['Firebase', 'タイムアウト', '参加', '接続', '権限', '通信', 'バージョン']:
             if word in status:
