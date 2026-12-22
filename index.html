@@ -1004,7 +1004,7 @@ function gameSet(confirmed=false){
  if(match.over)return;
  match.over=true;
  document.getElementById('recordNote')?.remove();
- if(online?.book&&netSession?.entry){
+ if(online?.book&&netSession?.entry&&profiles){
   const rows=match.lines.map((line,i)=>line.map((n,j)=>n==='X'?n:[n,...(online.book[i]?.[j]||[]).slice(1)]));
   const note=document.createElement('small');note.id='recordNote';
   document.querySelector('.summaryCard').append(note);
