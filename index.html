@@ -2929,23 +2929,28 @@ document.getElementById('titleLearn').onclick=()=>{
  const FIELD=0,PITCH=1,ATTACK=2;
  const base=(i,name,text)=>[name,text,basePoints[i].x,basePoints[i].z,16,'base'+i];
  const mid=(strikeLeft+strikeRight)/2,grassMid=(RESULT_X0+RESULT_X1)/2;
+ const lanes=new Set(['wait','advance','return','force','retouch','tag','throw']);
+ const lane=(name,text,key)=>[name,text,20,37,30,key];
  const pages=[[
+  ['フィールド全体','ホームから一塁、二塁、三塁を回ってホームへ戻ります。',22,29,85,'all'],
   base(1,'一塁','キック後は壁際の丸い排水溝へ自動で走ります。'),
   base(2,'二塁','この柱の面全体が二塁です。'),
   base(3,'三塁','この柱の面全体が三塁です。'),
   base(0,'ホーム','手前の丸い排水溝に戻ると1点。'),
-  ['ストライクゾーン','左右のクロックスの間がゾーンです（幅10タイル）。',mid,strikeZ,17,'zone'],
-  ['ストライク・ボール','見送りは3バウンド以上でゾーン内ならストライク、それ以外はボール。低い球が靴に当たってもボールです。',mid,strikeZ,18,'zone'],
+  ['ストライクゾーン','緑の帯がストライクゾーンです（幅10タイル）。',mid,strikeZ,17,'zone'],
+  ['ストライク・ボール','見送りは3バウンド以上でゾーン内ならストライク、それ以外はボール。低い投球が水色のクロックスに当たってもボールです。',mid,strikeZ,18,'shoes'],
   ['フェア・ファール','緑はフェア、赤はファール（ストライク加算は2つまで）。確定前の球全体の線外接地、線外の壁への接触、直接後方へ抜けた打球が対象です。',21,20,61,'fair'],
-  ['柱の判定','確定前の一塁側手前の柱と三塁柱のキッカー側は赤。三塁柱の内側とフェア側の奥面はフェア確定。',15,17,35,'faces'],
   ['2BH','水色の芝に入れば二塁打の候補。手前か芝で弾むか、HRにならず芝を出ると二塁打です。',grassMid,TWO_BH_Z+6,50,'grass'],
   ['HR','ノーバウンドで黄緑の葉に直撃するか、芝の幅内で植栽の奥へ抜けるとホームラン。',grassMid,HR_ZONE_Z+3,45,'hr'],
   ['壁・柱・天井','フェア側で跳ね返ってもプレー続行。床に落ちる前に捕ればフライアウト。',20,23,58,'surfaces'],
   ['赤線','赤線はフェア判定とは別で、手前で止まるとアウト、到達してもヒットは未確定。守備は先に動けますが、捕球は到達後です。',16.15,12,32,'red'],
-  ['走塁','リード・盗塁はできません。フライを捕られたら元の塁へ戻ります。',20,23,60,'run'],
-  ['塁でのアウト','進塁義務がある走者より先に守備がボールを持って進塁先に触れるとフォースアウト。帰塁も先に元の塁を押さえられるとアウト。',20,23,60,'run'],
-  ['タッチアウト','進塁義務がなければ塁を押さえるだけでは不十分。走者にボールを持って触れるとタッチアウト、送球が当たってもアウトです。',20,23,60,'run'],
-  ['フィールド全体','次は投球と守備を体験します。',22,29,85,'all']
+  lane('投球前','リード・盗塁はできません。蹴るまで塁で待ちます。','wait'),
+  lane('進塁','打球が転がる間に、次の塁へ進みます。','advance'),
+  lane('帰塁','フライを捕られたら元の塁へ戻ります。','return'),
+  lane('フォースアウト','進塁義務のある走者より先に、守備がボールを持って進塁先に触れるとフォースアウト。','force'),
+  lane('帰塁中のアウト','フライ捕球後、走者が戻る前に守備がボールを持って元の塁に触れるとアウト。','retouch'),
+  lane('タッチアウト','進塁義務がなければ進塁先を押さえるだけでは不十分。ボールを持って走者に触れるとタッチアウト。','tag'),
+  lane('走者への送球','走塁中の選手に送球が当たってもアウトです。','throw')
  ],[
   ['#aimSlider','投球位置はスライダーで左右に調整します。'],
   ['#speedSlider','速度は右へ動かすほど速くなります。'],
@@ -2996,8 +3001,96 @@ document.getElementById('titleLearn').onclick=()=>{
  function light(obj,color=0x51f3c0){
   obj.traverse(m=>{if(m.material)for(const mat of [].concat(m.material))tint(mat,color)});
  }
+ // Tutorial actors have no entry in runners, fielders or the network state.
+ let actors=null,sceneRun=null;
+ function startLane(kind){
+  if(!actors){
+   const runner=makePlayer3D('runner'),guard=makePlayer3D('fielder');
+   const prop=new THREE.Mesh(ball.geometry,new THREE.MeshBasicMaterial({color:0xffe85a}));
+   world.add(prop);
+   runner.scale.setScalar(1.25);guard.scale.setScalar(1.25);
+   actors={runner,guard,prop};
+  }
+  const hidden=[...fielders.map(f=>f.model),ball].filter(m=>m.visible&&!(kind==='wait'&&m===pitcher));
+  for(const m of hidden)m.visible=false;
+  const {runner,guard,prop}=actors;
+  runner.visible=true;guard.visible=prop.visible=!['wait','advance','return'].includes(kind);
+  sceneRun={kind,hidden,start:null};
+  poseLane(0);
+ }
+ function stopLane(){
+  if(!sceneRun)return;
+  for(const m of sceneRun.hidden)m.visible=true;
+  for(const m of Object.values(actors))m.visible=false;
+  sceneRun=null;
+ }
+ function disposeLane(){
+  if(!actors)return;
+  const resources=new Set();
+  for(const model of Object.values(actors)){
+   world.remove(model);
+   model.traverse(m=>{
+    if(m.geometry&&m.geometry!==ball.geometry)resources.add(m.geometry);
+    if(m.material&&m.material!==OUTLINE_MAT)resources.add(m.material);
+   });
+  }
+  for(const item of resources)item.dispose();
+ }
+ const first=basePoints[1],second=basePoints[2];
+ function poseLane(t){
+  const {runner,guard,prop}=actors,{kind}=sceneRun;
+  const back=kind==='return'||kind==='retouch',out=guard.visible;
+  const u=THREE.MathUtils.clamp((t-.8)/2.8,0,1);
+  const n=kind==='wait'?0:back ? .65*(1-u*(out ? .74:1)):u*(out ? .63:1);
+  const at=(v)=>[first.x+(second.x-first.x)*v,first.z+(second.z-first.z)*v];
+  function move(m,x,z,yaw,walking){
+   m.position.set(x,0,z);m.rotation.y=yaw;
+   const rig=m.userData.rig,a=walking?Math.sin(15*t)*.65:0;
+   rig.lLeg.hip.rotation.x=rig.rArm.shoulder.rotation.x=a;
+   rig.rLeg.hip.rotation.x=rig.lArm.shoulder.rotation.x=-a;
+  }
+  const heading=Math.atan2(second.x-first.x,second.z-first.z);
+  move(runner,...at(n),back?heading+Math.PI:heading,kind!=='wait'&&u>0&&u<1);
+  if(!out)return;
+  const target=kind==='force'?1:back?0:.63;
+  const [x,z]=at(target),throwing=kind==='throw';
+  const gap=throwing?12:kind==='tag'?1.1+8*(1-u):8*(1-u);
+  move(guard,x,z-gap,0,!throwing&&u>0&&u<1);
+  const flight=throwing?Math.max(0,4*u-3):0;
+  prop.position.set(x,1.15,z-gap*(1-flight)+(throwing?0:.45));
+ }
+ function drawLane(point,label){
+  const {runner,guard,prop}=actors,{kind}=sceneRun;
+  sceneRun.start??=performance.now();
+  const t=((performance.now()-sceneRun.start)%5200)/1000;
+  poseLane(t);
+  const back=kind==='return'||kind==='retouch',out=guard.visible&&t>=3.6;
+  const start=point(first.x,first.z),end=point(second.x,second.z);
+  const [x,y]=point(runner.position.x,runner.position.z,2.8);
+  if(kind!=='wait'){
+   const [a,b]=back?end:start,[c,d]=back?start:end;
+   const angle=Math.atan2(d-b,c-a),length=Math.hypot(d-b,c-a)-26;
+   ctx.save();ctx.translate(a,b);ctx.rotate(angle);ctx.translate(0,back?-10:10);
+   ctx.fillStyle='#ffdd64';ctx.strokeStyle='#302616';ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.moveTo(16,-2);ctx.lineTo(length-12,-2);ctx.lineTo(length-12,-7);
+   ctx.lineTo(length,0);ctx.lineTo(length-12,7);ctx.lineTo(length-12,2);ctx.lineTo(16,2);
+   ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  }
+  label('一塁',start[0]+57,start[1]-12);label('二塁',end[0]-57,end[1]-12);
+  label('走者',x,y-41);
+  if(guard.visible){
+   const g=guard.position;
+   label('守備',point(g.x,g.z)[0],point(g.x,g.z)[1]+12);
+   const q=prop.position;
+   ctx.beginPath();ctx.arc(...point(q.x,q.z,q.y),5,0,Math.PI*2);
+   ctx.fillStyle='#ffea54';ctx.fill();ctx.strokeStyle='#312500';ctx.lineWidth=1.5;ctx.stroke();
+  }
+  const phase=out?'アウト':kind==='wait'?'一塁で待機':t<.8?(back?'フライ捕球':'キック'):t<3.6?(back?'帰塁中':'進塁中'):(back?'一塁に帰塁':'二塁に到達');
+  if(layer.dataset.example!==phase)layer.dataset.example=phase;
+  label(phase,stage.clientWidth/2,8);
+ }
  function highlight(kind){
-  restoreFace?.();restoreFace=null;demo=null;camera.up.copy(originalUp);
+  stopLane();restoreFace?.();restoreFace=null;demo=null;camera.up.copy(originalUp);
   if(restoreFov!==null){camera.fov=restoreFov;restoreFov=null;camera.updateProjectionMatrix()}
   delete layer.dataset.example;
   for(const [material,color] of originalColors)material.color.copy(color);
@@ -3007,6 +3100,7 @@ document.getElementById('titleLearn').onclick=()=>{
   hrMarker.visible=markerVisible&&kind!=='hr'&&kind!=='grass';
   if(chapter===FIELD)roofGroup.visible=false;
   if(!kind)return;
+  if(lanes.has(kind))startLane(kind);
   const mint=0x51f3c0;
   function patch(x,y,z,w,h,d,color=mint){
    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color}));
@@ -3029,8 +3123,11 @@ document.getElementById('titleLearn').onclick=()=>{
    }
   }
   if(kind==='zone'){
-   for(const m of world.children)if(m.isGroup&&m.position.z===strikeZ&&Math.abs(m.position.x-mid)>5)light(m);
-   patch(mid,.07,strikeZ,strikeRight-strikeLeft,.02,.26,0xb9ff78);
+   const edge=(x,z)=>({x,z:strikeZ+z});
+   horizontalShape([edge(strikeLeft,-.52),edge(strikeRight,-.52),edge(strikeRight,.52),edge(strikeLeft,.52)],.07,0x14ff79,.62,marks);
+  }
+  if(kind==='shoes')for(const m of world.children){
+   if(m.isGroup&&m.position.z===strikeZ&&[strikeLeft-.48,strikeRight+.48].includes(m.position.x))light(m,0x39edff);
   }
   if(kind==='fair'){
    // Sample ball-centre calls, including the radius allowance and first-base cutoff.
@@ -3046,7 +3143,7 @@ document.getElementById('titleLearn').onclick=()=>{
    const m=new THREE.Mesh(new THREE.PlaneGeometry(50,50),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
    m.rotation.x=-Math.PI/2;m.position.set(23,.052,22);marks.add(m);
   }
-  if(kind==='faces'){
+  if(kind==='surfaces'&&surface===1){
    light(pillars[0],0xff5262);
    const p=pillarDefs[1];
    patch(p.x,ceilingH/2,p.z-p.d/2-.02,p.w,ceilingH,.04,0xff5262);
@@ -3055,7 +3152,8 @@ document.getElementById('titleLearn').onclick=()=>{
   }
   if(kind==='surfaces'){
    if(surface===2){roofGroup.visible=true;light(roofGroup.children[0],0x82e7dc)}
-   else for(const m of surface?pillars:walls)light(m);
+   else if(surface===0)for(const m of walls)light(m);
+   cue(surface===1?'確定前は一塁側手前の柱と三塁柱のキッカー側（赤）でファール。三塁柱の内側とフェア側の奥面（緑）でフェア確定。':pages[FIELD][page][1]);
   }
   if(kind==='red'){
    demo={dashes:[],paths:[sampleRoll(3.45),sampleRoll(14)],start:null};
@@ -3085,7 +3183,7 @@ document.getElementById('titleLearn').onclick=()=>{
   $('coach').style.setProperty('--progress',100*(chapter+(page+1)/pages[chapter].length)/chapters.length+'%');
  }
  function exit(){
-  scope.abort();observer.disconnect();highlight(null);world.remove(marks);
+  scope.abort();observer.disconnect();highlight(null);disposeLane();world.remove(marks);
   simulate=saved.simulate;updateOpponent=saved.updateOpponent;updatePlayCamera=saved.updatePlayCamera;
   randomPlay=saved.randomPlay;detectPlayerContact=saved.detectPlayerContact;
   cue('');delete document.body.dataset.lesson;
@@ -3113,8 +3211,10 @@ document.getElementById('titleLearn').onclick=()=>{
    a=Math.max(2,Math.min(a-size/2,w-size-2));b=Math.max(2,Math.min(b,h-26));
    ctx.fillStyle='#101c29';ctx.fillRect(a,b,size,24);ctx.fillStyle='#fff';ctx.fillText(name,a+8,b+12);
   }
-  layer.dataset.focus=kind==='surfaces'?['wall','pillar','ceiling'][surface]:kind;
+  const focus=kind==='surfaces'?['wall','pillar','ceiling'][surface]:kind;
+  if(layer.dataset.focus!==focus)layer.dataset.focus=focus;
   label(kind==='surfaces'?['壁','柱','天井'][surface]:title,65,8);
+  if(sceneRun&&view.t===1)drawLane(point,label);
   if(kind==='red'&&view.t===1){
    // Preserve the real dash endpoints across the pillars in plan view.
    ctx.strokeStyle='#ff152e';ctx.lineWidth=2;ctx.beginPath();
@@ -3137,7 +3237,8 @@ document.getElementById('titleLearn').onclick=()=>{
    label(passed?'到達・プレー続行':u===1?'手前で停止・アウト':second?'② 奥まで転がる球':'① 弱いゴロ',w/2,7);
   }
   if(kind==='all')for(const [i,name] of ['ホーム','一塁','二塁','三塁'].entries()){
-   const p=basePoints[i];label(name,...point(p.x,p.z));
+   const p=basePoints[i],[a,b]=point(p.x,p.z);
+   label(name,a+(i<2?39:-39),b-12);
   }
  }
  function showMap(){
@@ -3154,7 +3255,8 @@ document.getElementById('titleLearn').onclick=()=>{
   }
   if(kind==='red')eye.set(x,Math.max(32,55/camera.aspect),z);
   if(kind==='base0'||kind==='base1')eye.z=z-.6;
-  if(kind==='faces')eye.set(14,18,-10);
+  if(sceneRun)eye.set(20,Math.max(30,53/camera.aspect),22);
+  if(kind==='surfaces'&&surface===1){dest.set(15,0,17);eye.set(14,18,-10)}
   if(kind==='surfaces'&&surface===2){eye.set(16,2,8);dest.set(16,8,21)}
   view={from:camera.position.clone(),look:orbit.target.clone(),dest,eye,t:0};
   dirty=true;
@@ -3170,10 +3272,10 @@ document.getElementById('titleLearn').onclick=()=>{
    return;
   }
   if(dirty){resize();showMap();dirty=false}
-  if(pages[FIELD][page][5]==='surfaces'&&performance.now()-cycle>=2600){
+  if(pages[FIELD][page][5]==='surfaces'&&performance.now()-cycle>=(surface===1?5400:2600)){
    cycle=performance.now();surface=(surface+1)%3;highlight('surfaces');showMap();
   }
-  if(view.t>=1){if(demo)drawMap();return}
+  if(view.t>=1){if(demo||sceneRun)drawMap();return}
   view.t=Math.min(1,view.t+dt*3.5);
   const u=view.t*view.t*(3-2*view.t);
   camera.position.lerpVectors(view.from,view.eye,u);orbit.target.lerpVectors(view.look,view.dest,u);

@@ -48,27 +48,28 @@ for w,h in [(667,320),(844,390)]:
  assert p.locator('#titleScreen').is_visible()
 click('titleLearn')
 captions=[]
-focus='base1 base2 base3 base0 zone zone fair faces grass hr wall red run run run all'.split()
+focus='all base1 base2 base3 base0 zone shoes fair grass hr wall red wait advance return force retouch tag throw'.split()
 def layout():
  return run(p,"""(()=>{
  const a=document.querySelector('#lessonAction').getBoundingClientRect(),el=document.querySelector('#instruction');
  if(el.scrollHeight>el.clientHeight+1||document.querySelector('#lessonEnd').getBoundingClientRect().right>innerWidth)throw Error('overflow')
  return [a.x,a.y,a.width,a.height,stage.offsetTop]})()""")
 anchor=layout()
-for i in range(16):
+for i in range(19):
  check(1)
  captions.append(play(30))
  assert layout()==anchor and p.get_attribute('#fieldGuide','data-focus')==focus[i]
  assert p.inner_text('#lessonAction')=='次へ'
  if i==8:assert run(p,'hrLeaves.every(m=>m.material[2].color.getHex()===0x557b42)')
  if i==10:assert run(p,'hrLeaves.every(m=>m.material[2].color.getHex()===0x557b42)&&resultGrass.material.color.getHex()===0x66894f')
- assert done() and p.inner_text('#lessonPage')==f'{i+1} / 16'
+ assert done() and p.inner_text('#lessonPage')==f'{i+1} / 19'
  if i==10:
   play(140);assert run(p,'!roofGroup.visible')
-  play(160);assert run(p,'roofGroup.visible')
- if i in [1,2,3]:
+  assert '三塁柱' in p.inner_text('#instruction')
+  play(330);assert run(p,'roofGroup.visible')
+ if i in [2,3,4]:
   assert run(p,"""(()=>{
-   const selected="""+str({1:4,2:1,3:-1}[i])+""";
+   const selected="""+str({2:4,3:1,4:-1}[i])+""";
    return pillarDefs.every((d,j)=>{
     const m=world.children.find(o=>o.position.x===d.x&&o.position.z===d.z&&o.position.y===ceilingH/2);
     if(j!==selected)return m.material[1]===m.material[0];
@@ -87,7 +88,20 @@ for i in range(16):
   for outcome in ['short','passed']:
    play(126 if outcome=='short' else 180)
    assert p.get_attribute('#fieldGuide','data-example')==outcome and not run(p,'ballState.active')
- if i==12:assert not p.get_attribute('#fieldGuide','data-example') and run(p,'camera.up.y===1')
+ if i==12:assert p.get_attribute('#fieldGuide','data-example')=='一塁で待機' and run(p,'camera.up.y===1')
+ if i in [5,6,7]:
+  assert run(p,"""(()=>{
+   const shoes=world.children.filter(m=>m.isGroup&&m.position.z===strikeZ&&[strikeLeft-.48,strikeRight+.48].includes(m.position.x));
+   if(shoes.length!==2||!shoes.every(m=>m.children[0].material[0].color.getHex()===("""+str(i)+"""===6?0x39edff:0x171a1b)))return false;
+   if("""+str(i)+"""!==5)return true;
+   const zone=world.children.flatMap(g=>g.children).find(m=>m.material?.color?.getHex()===0x14ff79);
+   const box=new THREE.Box3().setFromObject(zone);
+   return zone.material.transparent&&zone.material.opacity<1&&Math.abs(box.min.x-strikeLeft)<1e-5&&Math.abs(box.max.x-strikeRight)<1e-5;
+  })()""")
+ if i>=12:
+  play(218)
+  assert p.get_attribute('#fieldGuide','data-example')==['一塁で待機','二塁に到達','一塁に帰塁','アウト','アウト','アウト','アウト'][i-12]
+  assert run(p,'runners.length===0&&!count.outs')
 
  assert captions[-1].count('。')<=2
  if i==8:assert run(p,'resultGrass.material.color.getHex()===0x53daef')
@@ -97,7 +111,7 @@ for i in range(16):
  assert run(p,"!ballState.active&&!runningPlay&&document.querySelector('#fieldGuide').width>0")
  nextpage()
 assert run(p,'hrMarker.visible')
-assert len(set(captions))==16
+assert len(set(captions))==19
 for term in ['リード','盗塁','フォースアウト','タッチアウト','クロックス','ゾーン内','ファール','フライアウト','二塁打','ホームラン']:
  assert sum(term in line for line in captions)==1,term
 check(2);click('lessonBack');check(1);nextpage();check(2)

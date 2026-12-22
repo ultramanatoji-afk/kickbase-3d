@@ -11,8 +11,15 @@ def shot(id):
  p.screenshot(path='/tmp/guide-review-'+str(id)+'.png')
  print(id,p.inner_text('#lessonName'),p.inner_text('#instruction')[:25])
 tap('titleLearn')
-for i in range(16):
+for i in range(19):
+ if i>=12:
+  p.wait_for_selector('#fieldGuide[data-example]')
+  if i>12:p.wait_for_timeout(1180)
  shot(i)
+ if i>12:
+  expected='アウト' if i>=15 else '二塁に到達' if i==13 else '一塁に帰塁'
+  p.wait_for_selector(f'#fieldGuide[data-example="{expected}"]')
+  shot('end'+str(i))
  if i==10:
   for n in ['pillar','ceiling']:
    p.wait_for_selector(f'#fieldGuide[data-focus="{n}"]');shot(n)
