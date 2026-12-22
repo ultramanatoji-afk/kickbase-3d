@@ -1,5 +1,1 @@
-{
- "functions":{"source":"functions","runtime":"nodejs22"},
- "database":{"rules":"tests/database.local.json"},
- "emulators":{"auth":{"port":9099},"database":{"port":9015},"functions":{"port":5001},"ui":{"enabled":false}}
-}
+{"database":{"rules":"tests/database.local.json"},"emulators":{"auth":{"port":9099},"database":{"port":9015},"ui":{"enabled":false}}}

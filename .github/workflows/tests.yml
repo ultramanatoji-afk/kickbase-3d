@@ -1,7 +1,7 @@
 name: Development checks
 on:
   push:
-    branches: [develop/player-records, develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1, develop/team-tutorial]
+    branches: [develop/spark-records, develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1, develop/team-tutorial]
 permissions:
   contents: read
 jobs:
@@ -91,7 +91,7 @@ jobs:
           test -n "$HOST" && test -n "$GUEST" || exit 1
           test "${HOST#*-}" = "${GUEST#*-}"
   records:
-    if: github.ref_name == 'develop/player-records'
+    if: github.ref_name == 'develop/spark-records'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -104,8 +104,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: |
-          npm ci --prefix functions
           npm install -g firebase-tools@14.27.0
           python -m pip install playwright
           export CHROME="$(which google-chrome)"
-          firebase emulators:exec --project demo-kickbase --config firebase.local.json --only auth,database,functions 'python -u tests/records_browser.py'
+          firebase emulators:exec --project demo-kickbase --config firebase.local.json --only auth,database 'python -u tests/records_browser.py'
