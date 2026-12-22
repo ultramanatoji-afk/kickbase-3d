@@ -6,6 +6,13 @@ p.goto(url)
 p.wait_for_function("!!navigator.serviceWorker.controller")
 assert p.evaluate("caches.match('./index.html').then(r=>r.redirected)")
 p.context.set_offline(True)
+p.tap('#playerProfile')
+p.get_by_role('button',name='登録画面の見本').tap()
+p.locator('#records select').first.select_option('A')
+assert p.locator('#records select').nth(1).locator('option').count()==31
+assert p.locator('#records input:not([type=checkbox])').is_disabled()
+assert p.get_by_role('button',name='保存').count()==0
+p.locator('#records header button').tap()
 for target in ('','index.html'):
  p.goto(url+target)
  p.tap('#titleLearn')

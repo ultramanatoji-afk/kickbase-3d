@@ -1,0 +1,1 @@
+{"database":{"rules":"tests/database.local.json"},"emulators":{"auth":{"port":9099},"database":{"port":9015},"ui":{"enabled":false}}}

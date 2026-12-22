@@ -1,12 +1,14 @@
 """Alternate versions, rendering a live grounder on a guest over 48 ticks."""
 from harness import page,run,browser,pw
 import subprocess
-for version in ['3cbbe26','current','current','3cbbe26','3cbbe26','current']:
+import os
+baseline=os.environ.get('BASELINE','3cbbe26')
+for version in [baseline,'current','current',baseline,baseline,'current']*int(os.environ.get('REPEATS','1')):
  source=None if version=='current' else subprocess.check_output(['git','show',version+':index.html']).decode()
  p=page(source=source)
  data=run(p,"""(async()=>{
   netMode='guest';netSession={room:'bench',subscriptions:[],established:true};localSide=1;
-  openLineup();beginOnline();resize();
+  document.getElementById('titleScreen').hidden=true;openLineup();beginOnline();resize();
   for(const player of teams.flat())Object.assign(player,{catch:96,arm:90,accuracy:96,run:82});
   online.link.lastRx=performance.now();online.live=true;online.seed=1;online.observed=new Map();
   beginRunning();const b=ballState;
