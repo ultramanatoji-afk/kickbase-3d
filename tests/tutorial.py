@@ -66,7 +66,28 @@ for i in range(16):
  if i==10:
   play(140);assert run(p,'!roofGroup.visible')
   play(160);assert run(p,'roofGroup.visible')
- if i==11:assert run(p,'!roofGroup.visible')
+ if i in [1,2,3]:
+  assert run(p,"""(()=>{
+   const selected="""+str({1:4,2:1,3:-1}[i])+""";
+   return pillarDefs.every((d,j)=>{
+    const m=world.children.find(o=>o.position.x===d.x&&o.position.z===d.z&&o.position.y===ceilingH/2);
+    if(j!==selected)return m.material[1]===m.material[0];
+    if(!m.material.every((mat,k)=>(mat.color.getHex()===0x51f3c0)===(k===1)))return false;
+    for(const y of [0,ceilingH])for(const z of [d.z-d.d/2,d.z+d.d/2]){
+     const v=new THREE.Vector3(d.x-d.w/2,y,z).project(camera);
+     if(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))>=1)return false;
+    }
+    return true;
+   })
+  })()""")
+ if i==11:
+  assert run(p,"""!roofGroup.visible&&camera.getWorldDirection(new THREE.Vector3()).y<-.99999&&
+   [basePoints[0],KICKER,{x:-1.2,z:MIN_HIT_Z},{x:33.5,z:MIN_HIT_Z}].every(q=>{
+    const v=new THREE.Vector3(q.x,0,q.z).project(camera);return Math.max(Math.abs(v.x),Math.abs(v.y))<1})""")
+  for outcome in ['short','passed']:
+   play(126 if outcome=='short' else 180)
+   assert p.get_attribute('#fieldGuide','data-example')==outcome and not run(p,'ballState.active')
+ if i==12:assert not p.get_attribute('#fieldGuide','data-example') and run(p,'camera.up.y===1')
 
  assert captions[-1].count('。')<=2
  if i==8:assert run(p,'resultGrass.material.color.getHex()===0x53daef')

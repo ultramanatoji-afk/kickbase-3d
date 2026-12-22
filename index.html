@@ -2931,8 +2931,8 @@ document.getElementById('titleLearn').onclick=()=>{
  const mid=(strikeLeft+strikeRight)/2,grassMid=(RESULT_X0+RESULT_X1)/2;
  const pages=[[
   base(1,'一塁','キック後は壁際の丸い排水溝へ自動で走ります。'),
-  base(2,'二塁','奥の柱の光る壁面にタッチ。'),
-  base(3,'三塁','赤線と柱が交わる壁面にタッチ。'),
+  base(2,'二塁','この柱の面全体が二塁です。'),
+  base(3,'三塁','この柱の面全体が三塁です。'),
   base(0,'ホーム','手前の丸い排水溝に戻ると1点。'),
   ['ストライクゾーン','左右のクロックスの間がゾーンです（幅10タイル）。',mid,strikeZ,17,'zone'],
   ['ストライク・ボール','見送りは3バウンド以上でゾーン内ならストライク、それ以外はボール。低い球が靴に当たってもボールです。',mid,strikeZ,18,'zone'],
@@ -2941,7 +2941,7 @@ document.getElementById('titleLearn').onclick=()=>{
   ['2BH','水色の芝に入れば二塁打の候補。手前か芝で弾むか、HRにならず芝を出ると二塁打です。',grassMid,TWO_BH_Z+6,50,'grass'],
   ['HR','ノーバウンドで黄緑の葉に直撃するか、芝の幅内で植栽の奥へ抜けるとホームラン。',grassMid,HR_ZONE_Z+3,45,'hr'],
   ['壁・柱・天井','フェア側で跳ね返ってもプレー続行。床に落ちる前に捕ればフライアウト。',20,23,58,'surfaces'],
-  ['赤線','打球が赤線に届かず止まるとアウト。守備は線を越える前から動けますが、捕球はできません。',16,MIN_HIT_Z,41,'red'],
+  ['赤線','赤線はフェア判定とは別で、手前で止まるとアウト、到達してもヒットは未確定。守備は先に動けますが、捕球は到達後です。',16.15,12,32,'red'],
   ['走塁','リード・盗塁はできません。フライを捕られたら元の塁へ戻ります。',20,23,60,'run'],
   ['塁でのアウト','進塁義務がある走者より先に守備がボールを持って進塁先に触れるとフォースアウト。帰塁も先に元の塁を押さえられるとアウト。',20,23,60,'run'],
   ['タッチアウト','進塁義務がなければ塁を押さえるだけでは不十分。走者にボールを持って触れるとタッチアウト、送球が当たってもアウトです。',20,23,60,'run'],
@@ -2975,7 +2975,20 @@ document.getElementById('titleLearn').onclick=()=>{
  const pillars=pillarDefs.map(p=>world.children.find(m=>m.position.x===p.x&&m.position.z===p.z&&m.position.y===ceilingH/2));
  const marks=new THREE.Group();world.add(marks);
  const originalColors=new Map(),markerVisible=hrMarker.visible;
- let surface=0,cycle=0;
+ let surface=0,cycle=0,restoreFace=null,restoreFov=null,demo=null;
+ const originalUp=camera.up.clone();
+ // Sample two straight grounders on private vectors. Only playback is condensed.
+ function sampleRoll(speed){
+  const q={phase:'hit',pos:new THREE.Vector3(KICKER.x,.42,KICKER.z+1),vel:new THREE.Vector3(0,0,speed)};
+  const path=[q.pos.z];
+  while(path.length<1200&&q.pos.z<MIN_HIT_Z+5){
+   integrateBallFlight(q,1/120);path.push(q.pos.z);
+   if(q.vel.length()<.55&&q.pos.y<=.44)break;
+  }
+  return path;
+ }
+ function basePillar(kind){return pillars[kind==='base2'?4:1]}
+
  function tint(material,color){
   if(!originalColors.has(material))originalColors.set(material,material.color.clone());
   material.color.setHex(color);
@@ -2984,6 +2997,9 @@ document.getElementById('titleLearn').onclick=()=>{
   obj.traverse(m=>{if(m.material)for(const mat of [].concat(m.material))tint(mat,color)});
  }
  function highlight(kind){
+  restoreFace?.();restoreFace=null;demo=null;camera.up.copy(originalUp);
+  if(restoreFov!==null){camera.fov=restoreFov;restoreFov=null;camera.updateProjectionMatrix()}
+  delete layer.dataset.example;
   for(const [material,color] of originalColors)material.color.copy(color);
   originalColors.clear();
   for(const m of marks.children){m.material.map?.dispose();m.material.dispose();m.geometry.dispose()}
@@ -3002,8 +3018,14 @@ document.getElementById('titleLearn').onclick=()=>{
     const g=world.children.find(o=>o.isGroup&&o.position.x===x&&o.position.z===z);
     light(g.children[0]);light(g.children[1],0xb9ff78);
    }else{
-    const p=pillarDefs[i===2?4:1];
-    patch(p.x-p.w/2-.025,1.45,z,.05,2.3,1.24);
+    // BoxGeometry slot 1 is the entire -X face. Other faces share its
+    // ordinary material, so replace only this slot until the page changes.
+    const column=basePillar(kind),side=column.material[1],lit=side.clone();
+    // Paint through the narrow skirting and the adjoining low wall without
+    // changing either mesh. Only this face goes into the transparent pass.
+    lit.color.setHex(mint);lit.transparent=true;lit.depthTest=false;lit.depthWrite=false;
+    column.material[1]=lit;
+    restoreFace=()=>{column.material[1]=side;lit.dispose()};
    }
   }
   if(kind==='zone'){
@@ -3035,12 +3057,18 @@ document.getElementById('titleLearn').onclick=()=>{
    if(surface===2){roofGroup.visible=true;light(roofGroup.children[0],0x82e7dc)}
    else for(const m of surface?pillars:walls)light(m);
   }
+  if(kind==='red'){
+   demo={dashes:[],paths:[sampleRoll(3.45),sampleRoll(14)],start:null};
+   // Split the playable floor, not the foul lines. Keep the real dashes visible.
+   const x=poly[1].x,edge={x,z:MIN_HIT_Z},left={x:leftWallX,z:MIN_HIT_Z};
+   horizontalShape([courtOutline[0],courtOutline[1],edge,left],.043,0xffa12b,.40,marks);
+   horizontalShape([left,edge,...courtOutline.slice(2)],.043,0x31c8ff,.45,marks);
+  }
   if(kind==='red')for(const m of world.children){
    if(!m.isLine)continue;
    const a=m.geometry.attributes.position;
    if(Math.abs(a.getZ(0)-MIN_HIT_Z)>.001||Math.abs(a.getZ(1)-MIN_HIT_Z)>.001)continue;
-   tint(m.material,0xff152e);
-   patch((a.getX(0)+a.getX(1))/2,.06,MIN_HIT_Z,Math.abs(a.getX(1)-a.getX(0)),.01,.23,0xff152e);
+   demo.dashes.push([a.getX(0),a.getX(1)]);
   }
   if(kind==='grass')tint(resultGrass.material,0x53daef);
   if(kind==='hr')for(const leaf of hrLeaves){
@@ -3071,7 +3099,9 @@ document.getElementById('titleLearn').onclick=()=>{
   const [title,,,,,kind]=pages[chapter][page],w=stage.clientWidth,h=stage.clientHeight;
   if(!w||!h)return;
   const scale=Math.min(devicePixelRatio||1,2);
-  layer.width=w*scale;layer.height=h*scale;ctx.scale(scale,scale);
+  const W=Math.round(w*scale),H=Math.round(h*scale);
+  if(layer.width!==W||layer.height!==H){layer.width=W;layer.height=H}
+  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);
   camera.updateMatrixWorld();
   const point=(X,Z,Y=.08)=>{
    const q=new THREE.Vector3(X,Y,Z).project(camera);
@@ -3085,6 +3115,27 @@ document.getElementById('titleLearn').onclick=()=>{
   }
   layer.dataset.focus=kind==='surfaces'?['wall','pillar','ceiling'][surface]:kind;
   label(kind==='surfaces'?['壁','柱','天井'][surface]:title,65,8);
+  if(kind==='red'&&view.t===1){
+   // Preserve the real dash endpoints across the pillars in plan view.
+   ctx.strokeStyle='#ff152e';ctx.lineWidth=2;ctx.beginPath();
+   for(const [x0,x1] of demo.dashes){
+    ctx.moveTo(...point(x0,MIN_HIT_Z,.05));ctx.lineTo(...point(x1,MIN_HIT_Z,.05));
+   }
+   ctx.stroke();
+   const now=performance.now();demo.start??=now;
+   const elapsed=(now-demo.start)%6000,second=elapsed>=3000;
+   const path=demo.paths[+second],u=Math.min(1,(elapsed%3000)/1650);
+   const Z=path[Math.floor(u*(path.length-1))],passed=Z>=MIN_HIT_Z;
+   layer.dataset.example=passed?'passed':u===1?'short':'rolling';
+   const [a,b]=point(KICKER.x,Z,.42);
+   ctx.beginPath();ctx.arc(a,b,6,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill();
+   ctx.strokeStyle='#132232';ctx.lineWidth=2;ctx.stroke();
+   const [hx,hy]=point(basePoints[0].x,basePoints[0].z);
+   const [kx,ky]=point(KICKER.x,KICKER.z);
+   label('ホーム',hx+46,hy-15);label('キッカー',kx-54,ky-14);
+   label('最低到達線',point(33.5,MIN_HIT_Z)[0]+28,point(16,MIN_HIT_Z)[1]-31);
+   label(passed?'到達・プレー続行':u===1?'手前で停止・アウト':second?'② 奥まで転がる球':'① 弱いゴロ',w/2,7);
+  }
   if(kind==='all')for(const [i,name] of ['ホーム','一塁','二塁','三塁'].entries()){
    const p=basePoints[i];label(name,...point(p.x,p.z));
   }
@@ -3094,7 +3145,14 @@ document.getElementById('titleLearn').onclick=()=>{
   const dest=new THREE.Vector3(x,0,z);
   const height=Math.max(span,span*.78/camera.aspect);
   const eye=new THREE.Vector3(x,height,z-height*.16);
-  if(kind==='base2'||kind==='base3'){dest.y=1.5;eye.set(x-10,7,z-5)}
+  if(kind==='base2'||kind==='base3'){
+   const column=basePillar(kind);
+   dest.copy(column.position);dest.x-=column.geometry.parameters.width/2;
+   // Stay inside the gap between the two back pillars.
+   restoreFov??=camera.fov;camera.fov=76;camera.updateProjectionMatrix();
+   eye.set(dest.x-8,dest.y+.8,dest.z-1.6);
+  }
+  if(kind==='red')eye.set(x,Math.max(32,55/camera.aspect),z);
   if(kind==='base0'||kind==='base1')eye.z=z-.6;
   if(kind==='faces')eye.set(14,18,-10);
   if(kind==='surfaces'&&surface===2){eye.set(16,2,8);dest.set(16,8,21)}
@@ -3115,10 +3173,11 @@ document.getElementById('titleLearn').onclick=()=>{
   if(pages[FIELD][page][5]==='surfaces'&&performance.now()-cycle>=2600){
    cycle=performance.now();surface=(surface+1)%3;highlight('surfaces');showMap();
   }
-  if(view.t>=1)return;
+  if(view.t>=1){if(demo)drawMap();return}
   view.t=Math.min(1,view.t+dt*3.5);
   const u=view.t*view.t*(3-2*view.t);
   camera.position.lerpVectors(view.from,view.eye,u);orbit.target.lerpVectors(view.look,view.dest,u);
+  if(demo&&view.t===1)camera.up.set(0,0,1);
   camera.lookAt(orbit.target);drawMap();
  };
  function done(text){
