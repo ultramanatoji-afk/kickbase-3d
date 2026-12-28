@@ -943,11 +943,11 @@ function kickPowerVelocity(v,power){
 let flashUntil=0,scoreKey='',nextPitchAt=0,halfEnding=false;
 let quietSince=0, heldSince=0, cpuRunAt=0;
 let cpuAt=0,cpuSwing=false,lastRole="",cpuPlan=null;
-const RESULT_DELAY={'STRIKE':1500,'BALL':1500,'FOUL':2000,'OUT':3000,'SAFE':3000,'HIT!':3000,'2 BASE!':3000,'HOME RUN!':4000,'WALK':3000,'CHANGE':5000};
+const RESULT_DELAY={'STRIKE':1500,'BALL':1500,'FOUL':2000,'OUT':3000,'SAFE':3000,'HIT!':3000,'2BH!':3000,'HR!':4000,'WALK':3000,'CHANGE':5000};
 function waitingForPitch(now=gameTime()){return now<nextPitchAt;}
 function flash(label,completed=false){
  const el=document.getElementById('resultFlash');
- el.textContent=label;el.style.color=({'HOME RUN!':'#ffd166','OUT':'#ff6464','FOUL':'#ffad55','2 BASE!':'#63dfff','STRIKE':'#ffdf65','BALL':'#75bfff'})[label]||'#8cf29a';
+ el.textContent=label;el.style.color=({'HR!':'#ffd166','OUT':'#ff6464','FOUL':'#ffad55','2BH!':'#63dfff','STRIKE':'#ffdf65','BALL':'#75bfff'})[label]||'#8cf29a';
  el.classList.add('show');
  const now=gameTime(),duration=completed?(RESULT_DELAY[label]||3000):1500;
  flashUntil=now+duration;
@@ -956,7 +956,22 @@ function flash(label,completed=false){
 // Only CPU and host award hits. Guests restore the two totals at checkpoints.
 const hits=[0,0];
 function teamHits(side){return hits[side]}
-function fieldHit(play){return !play.error&&play.retired.size===0}
+function fieldResult(p){
+ if(p.tagup||p.retired.has(p.batter)&&!p.batter.base)return 'OUT';
+ if(p.forceOut||p.choice)return 'FC';
+ return p.error?'ERROR':'HIT';
+}
+function scoreField(p){
+ if(p.scoredPlate)return;
+ const kind=p.scoredPlate=fieldResult(p);
+ ballState.result=kind;
+ nextBatter(kind==='HIT',kind);
+ flash(kind==='OUT'?kind:kind+'!',true);
+}
+function noteChoice(target){
+ const p=runningPlay;
+ if(p&&target&&target!==p.batter&&!p.batter.base&&!p.error&&!p.choice&&possession&&defensiveChoice(possession,1)?.target===p.batter)p.choice=true;
+}
 function creditHit(){
  if(netMode==='guest')return;
  hits[match.side]++;
@@ -977,10 +992,7 @@ function nextBatter(hit=false,kind=''){
   if(kind==='K')line[6]++;
   if(runningPlay?.error)line[7]+=Math.max(0,match.score[match.side]-(runningPlay.startScore??match.score[match.side]));
  }
- if(hit){
-  if(runningPlay?.resolved)runningPlay.pendingHit=true;
-  else creditHit();
- }
+ if(hit)creditHit();
  match.order[match.side]=(match.order[match.side]+1)%5;
 }
 function homeAhead(){return match.side===1&&match.inning>=settings.innings&&match.score[1]>match.score[0]}
@@ -1030,7 +1042,7 @@ function updateMatch(now=gameTime()){
  }
  // End a live third out immediately, but keep OUT visible before the next half.
  if(!halfEnding){
-  if(runningPlay&&!runningPlay.resolved){nextBatter(fieldHit(runningPlay));flash('OUT',true);}
+  if(runningPlay&&!runningPlay.resolved){scoreField(runningPlay);}
   clearRunners();resetBall();halfEnding=true;
   ballState.result='OUT';
  }
@@ -1128,12 +1140,11 @@ function updateRunning(dt,now){
     for(const r of runners)if(r.base===4&&!runningPlay.scored.has(r)){runningPlay.scored.add(r);addRun();}
     // With two outs a force third out can still nullify the winning run.
     if(homeAhead()&&netMode!=='guest'&&(count.outs<2||runningPlay.batter.base>0&&!runners.some(r=>r.base<r.target&&forcedRunner(r.base+1)===r))){
-      nextBatter(fieldHit(runningPlay));gameSet();return;
+      scoreField(runningPlay);gameSet();return;
     }
   }
   if(runningPlay.resolved&&runners.every(r=>!runnerMoving(r))){
     for(const r of [...runners])if(r.base===4){if(!runningPlay.scored?.has(r))addRun();removeRunner(r);}
-    if(runningPlay.pendingHit)creditHit();
     runningPlay=null;kicker.visible=true;
     if(homeAhead()){gameSet();return;}
     nextPitchAt=Math.max(nextPitchAt,now+1500);
@@ -1459,10 +1470,10 @@ function finalizeCall(kind,reason){
   ballState.result=kind;ballState.reason=reason;flash(kind,true);
   if(kind==='STRIKE'){
     count.strikes++;
-    if(count.strikes>=3){count.strikes=0;count.balls=0;count.outs++;nextBatter(false,'K');ballState.result='OUT';flash('OUT',true);ballState.reason='三振アウト'}
+    if(count.strikes>=3){count.strikes=0;count.balls=0;count.outs++;nextBatter(false,'K');ballState.result='OUT';flash('K',true);ballState.reason='三振アウト'}
   }else if(kind==='BALL'){
     count.balls++;
-    if(count.balls>=4){count.strikes=0;count.balls=0;ballState.reason='フォアボール';ballState.result='WALK';flash('WALK',true);walkBatter();nextBatter(false,'BB')}
+    if(count.balls>=4){count.strikes=0;count.balls=0;ballState.reason='フォアボール';ballState.result='WALK';flash('BB',true);walkBatter();nextBatter(false,'BB')}
   }
 }
 function registerFoul(reason){
@@ -1484,8 +1495,10 @@ function finishHitResult(kind,reason,{out=false,hideBall=false}={}){
   if(!ballState.active||ballState.phase!=='hit')return;
   if(out && !ballState.entered2BH && !ballState.fairLocked && foulOutside(ballState.pos)){registerFoul('ファールライン外側');return;}
   resolveRunning(kind,out);
-  nextBatter(!out&&(kind==='HOME RUN'||kind==='2BH'||!runningPlay?.error),kind);flash(({'HOME RUN':'HOME RUN!','2BH':'2 BASE!','IN PLAY':'HIT!','SINGLE':'HIT!'})[kind]||kind,true);
-  ballState.result=kind;
+  const result=out?'OUT':kind==='HOME RUN'?'HR':kind==='2BH'?'2BH':runningPlay?fieldResult(runningPlay):'HIT';
+  nextBatter(['HR','2BH','HIT'].includes(result),kind);
+  flash(out?'OUT':result+'!',true);
+  ballState.result=result==='ERROR'||result==='FC'?result:kind;
   ballState.reason=reason;
   ballState.active=false;
   ballState.phase='idle';
@@ -2282,7 +2295,7 @@ function updateFielding(dt,now){
     if(randomPlay()>=catchSuccessChance(a,ballState.groundTouched,distance,p.y)){
       attempts[i]=ballState.age+(ballState.groundTouched?.45:.75);
       v.x*=.62;v.z*=.62;v.y=Math.min(v.y,-1.1);
-      if(runningPlay?.batter.base===0)runningPlay.error=true;
+      if(runningPlay&&!runningPlay.choice&&(!ballState.groundTouched||(!runningPlay.batter.base&&defensiveChoice(other,1)?.target===runningPlay.batter)))runningPlay.error=true;
       fieldChooseAt=0;ballState.reason=other.name+' 捕球ミス';
       continue;
     }
@@ -2427,7 +2440,7 @@ function forcedRunner(b){
 }
 function retireRunner(r,reason){
  if(count.outs>=3||!runningPlay||!runners.includes(r))return;
- const force=[1,2,3,4].some(b=>forcedRunner(b)===r);runningPlay.retired.add(r);removeRunner(r);count.outs++;if(count.outs===3&&(force||r===runningPlay.batter&&r.base===0)){const n=runningPlay.startScore==null?(runningPlay.scored?.size||0):match.score[match.side]-runningPlay.startScore;runs-=n;match.score[match.side]-=n;match.lines[match.side][match.inning-1]-=n;}ballState.result='OUT';flash('OUT');ballState.reason=reason;
+ const force=[1,2,3,4].some(b=>forcedRunner(b)===r);if(force&&r!==runningPlay.batter)runningPlay.forceOut=true;runningPlay.retired.add(r);removeRunner(r);count.outs++;if(count.outs===3&&(force||r===runningPlay.batter&&r.base===0)){const n=runningPlay.startScore==null?(runningPlay.scored?.size||0):match.score[match.side]-runningPlay.startScore;runs-=n;match.score[match.side]-=n;match.lines[match.side][match.inning-1]-=n;}ballState.result='OUT';flash('OUT');ballState.reason=reason;
 }
 function checkBase(b,f,target){
  const r=runners.find(r=>r.mustRetouch===b)||forcedRunner(b);if(r){retireRunner(r,b+'塁 フォースアウト');return null;}
@@ -2484,6 +2497,7 @@ function defensiveChoice(from,requested=0){
  return best;
 }
 function startPursuit(choice){
+ noteChoice(choice.target);
  relay={stage:choice.stage,from:possession,b:choice.b,target:choice.target,p:coverPoint(choice.b),elapsed:0};
  ballState.reason=possession.name+(choice.stage==='carry'?' ベースへ':' タッチへ');
 }
@@ -2539,7 +2553,7 @@ function startRelay(b){
  if(choice&&choice.time<=.6&&choice.stage==='carry'){startPursuit(choice);return;}
  const assigned=coverAssignments.get(b);
  const receiver=assigned&&assigned!==from?assigned:fielders.filter(f=>f!==from).sort((a,c)=>fieldETA(a,p.x,p.z)-fieldETA(c,p.x,p.z))[0];
- relay={b,p,from,receiver,backup:throwBackup(from,receiver,p),target:runners.find(r=>r.mustRetouch===b)||forcedRunner(b)||runners.find(r=>runnerMoving(r)&&runnerGoal(r)===b),stage:'cover',t:0};ballState.reason=receiver.name+' ベースカバー';
+ relay={b,p,from,receiver,backup:throwBackup(from,receiver,p),target:runners.find(r=>r.mustRetouch===b)||forcedRunner(b)||runners.find(r=>runnerMoving(r)&&runnerGoal(r)===b),stage:'cover',t:0};noteChoice(relay.target);ballState.reason=receiver.name+' ベースカバー';
 }
 function startRunnerThrow(selected=null){
  if(!possession||relay||!runningPlay)return;
@@ -2553,7 +2567,8 @@ function startRunnerThrow(selected=null){
   flight=Math.max(.12,start.distanceTo(end)/speed);
  }
  const miss=throwError(from,end);
- if(miss&&r===runningPlay.batter&&r.base===0)runningPlay.error=true;
+ noteChoice(r);
+ if(miss&&r===runningPlay.batter&&r.base===0&&flight<path.deadline)runningPlay.error=true;
  relay={stage:'runner',from,start,end,t:0,duration:Math.max(.12,start.distanceTo(end)/throwSpeed(from)),miss};possession=null;ballState.reason='走者へ送球';
 }
 function hitRunnerOnSegment(a,b){
@@ -2647,7 +2662,7 @@ function updateRelay(dt,now){
    const covered=moveCover(q.receiver,q.p,dt,now);
    const prev=ballState.pos.clone();q.t+=dt;const u=Math.min(1,q.t/q.duration);ballState.pos.copy(q.start).lerp(q.end,u);ballState.pos.y+=Math.sin(Math.PI*u)*1.1;
    if(reflectRelay(prev,q,dt)){}else if(hitRunnerOnSegment(prev,ballState.pos)){recoverThrow();}
-   else if(u>=1&&(q.miss||!covered)){if(runningPlay.batter.base===0&&q.b===1)runningPlay.error=true;recoverThrow();}else if(u>=1){possession=q.receiver;relay=null;heldSince=now;quietSince=0;safeCandidate=checkBase(q.b,possession,q.target);}
+   else if(u>=1&&(q.miss||!covered)){if(runningPlay.batter.base===0&&q.b===1&&q.target===runningPlay.batter)runningPlay.error=true;recoverThrow();}else if(u>=1){possession=q.receiver;relay=null;heldSince=now;quietSince=0;safeCandidate=checkBase(q.b,possession,q.target);}
   }
  }
  if(possession){ballState.pos.copy(handPosition(possession));
@@ -2659,9 +2674,8 @@ function updateRelay(dt,now){
 }
 function closeFieldPlay(){
  if(!runningPlay||!possession||relay||runners.some(runnerMoving))return;
- // A safe batter does not erase an out on a pre-existing runner.
- const anyOut=runningPlay.retired.size>0;
- runningPlay.resolved=true;nextBatter(fieldHit(runningPlay));count.strikes=count.balls=0;possession=null;ballState.phase='idle';if(!anyOut&&ballState.result!=='SAFE'){ballState.result='HIT';flash('HIT!',true);}ballState.reason+=' / プレー終了';
+ if(runningPlay.resolved)return;
+ runningPlay.resolved=true;scoreField(runningPlay);count.strikes=count.balls=0;possession=null;ballState.phase='idle';ballState.reason+=' / プレー終了';
 }
 document.querySelectorAll('[data-throw]').forEach(b=>b.onclick=()=>{if(match.side!==localSide)netAction("throw",+b.dataset.throw);});
 document.getElementById('throwRunner').onclick=()=>{if(match.side!==localSide)netAction("runner",0);};

@@ -48,6 +48,8 @@ for n in (3,5,7):
  start();beginRunning();runningPlay.error=true;holdBall(fielders[0]);
  const r=runningPlay.batter;r.model.position.set(basePoints[1].x,0,basePoints[1].z);r.base=r.target=1;
  closeFieldPlay();settle();ok(!teamHits(1),'error');
+ ok(document.getElementById('resultFlash').textContent==='ERROR!','error label');
+ for(const [flag,label] of [['forceOut','FC!'],['choice','FC!'],['advanced','HIT!']]){start();beginRunning();const p=runningPlay;p.batter.base=1;p[flag]=true;p.retired.add({});scoreField(p);scoreField(p);ok(teamHits(1)===Number(label==='HIT!')&&match.order[1]===1&&document.getElementById('resultFlash').textContent===label,flag)}
  start();match.score[0]=10;hit('SINGLE');settle();
  for(let i=0;i<12;i++)finalizeCall('STRIKE','test');
  hit('HOME RUN');settle();
