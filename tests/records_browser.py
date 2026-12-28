@@ -194,6 +194,29 @@ try:
  click(g,'戻る');click(g,'アカウント削除')
  g.wait_for_selector('#records',state='hidden')
  print('rename, opt-out, deletion OK')
+ n.tap('#titleCpu');n.select_option('#innings','3');n.tap('#lineupStart')
+ assert run(n,"!!cpuSession && !Object.keys(localStorage).some(k=>k.startsWith('kb.completed.'))")
+ n.context.set_offline(True)
+ assert run(n,"""(()=>{
+  for(let i=0;i<5;i++){
+   for(let j=0;j<9;j++)finalizeCall('STRIKE','test');
+   updateMatch(1e10)
+  }
+  ballState.active=true;ballState.phase='hit';beginRunning();finishHitResult('HOME RUN','test');
+  for(let i=0;i<3000&&runningPlay;i++)updateRunning(1/60,i*1000/60);
+  const key=Object.keys(localStorage).find(k=>k.startsWith('kb.completed.'));
+  window.savedCPU=JSON.parse(localStorage.getItem(key));return match.over&&!!savedCPU
+ })()""")
+ n.context.set_offline(False)
+ n.wait_for_function("!Object.keys(localStorage).some(k=>k.startsWith('kb.completed.'))")
+ assert run(n,"""(async()=>{
+  const {store,denied,write,pid}=testDB;
+  await store(savedCPU);
+  const cards=await store({op:'cards'});
+  return cards.cpu3.games===1&&cards.cpuall.games===1&&cards.cpu3.so.v>0&&
+   await denied(()=>write('spark1/cards/'+pid+'/cpu3/games',77))
+ })()""")
+ print('CPU offline completion, resume and dedup OK')
  assert run(n,'''(async()=>{
   const {f,d,denied,write}=testDB;
   await f.authSdk.signOut(f.auth);

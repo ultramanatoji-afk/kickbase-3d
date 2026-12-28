@@ -4,8 +4,8 @@
       "users": {
         "$u": {
           ".read": "auth!=null && auth.uid===$u",
-          ".write": "auth!=null && auth.uid===$u && (newData.exists() || (data.exists() && newData.parent().parent().child('owners').child(data.child('pid').val()).val()===false && !newData.parent().parent().child('totals').child($u).exists() && !newData.parent().parent().child('rivals').child($u).exists() && !newData.parent().parent().child('modes').child($u).exists() && !newData.parent().parent().child('used').child($u).exists() && !newData.parent().parent().child('pending').child($u).exists() && !newData.parent().parent().child('names').child(data.child('pid').val()).exists() && !newData.parent().parent().child('board').child(data.child('pid').val()).exists()))",
-          ".validate": "newData.hasChildren(['pid', 'name', 'listed', 'home']) && (newData.parent().parent().child('owners').child(newData.child('pid').val()).val()===$u && newData.parent().parent().child('names').child(newData.child('pid').val()).val()===newData.child('name').val() && (newData.child('listed').val()===true && newData.parent().parent().child('totals').child(auth.uid).exists() ? newData.parent().parent().child('board').child(newData.child('pid').val()).child('name').val()===newData.child('name').val() : !newData.parent().parent().child('board').child(newData.child('pid').val()).exists()))",
+          ".write": "auth!=null && auth.uid===$u && (newData.exists() || (data.exists() && newData.parent().parent().child('owners').child(data.child('pid').val()).val()===false && !newData.parent().parent().child('totals').child($u).exists() && !newData.parent().parent().child('rivals').child($u).exists() && !newData.parent().parent().child('modes').child($u).exists() && !newData.parent().parent().child('used').child($u).exists() && !newData.parent().parent().child('pending').child($u).exists() && !newData.parent().parent().child('names').child(data.child('pid').val()).exists() && !newData.parent().parent().child('board').child(data.child('pid').val()).exists())) && (newData.exists() || (!newData.parent().parent().child('directory').child(data.child('pid').val()).exists() && !newData.parent().parent().child('cards').child(data.child('pid').val()).exists()))",
+          ".validate": "newData.hasChildren(['pid', 'name', 'listed', 'home']) && (newData.parent().parent().child('owners').child(newData.child('pid').val()).val()===$u && newData.parent().parent().child('names').child(newData.child('pid').val()).val()===newData.child('name').val() && (newData.child('listed').val()===true && newData.parent().parent().child('totals').child(auth.uid).exists() ? newData.parent().parent().child('board').child(newData.child('pid').val()).child('name').val()===newData.child('name').val() : !newData.parent().parent().child('board').child(newData.child('pid').val()).exists())) && (!newData.parent().parent().child('directory').child(newData.parent().parent().child('users').child(auth.uid).child('pid').val()).exists() || (newData.child('listed').val()===true && newData.parent().parent().child('directory').child(newData.parent().parent().child('users').child(auth.uid).child('pid').val()).val()===newData.child('name').val()))",
           "pid": {
             ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/) && (!data.exists() || newData.val()===data.val())"
           },
@@ -189,7 +189,7 @@
         "$u": {
           ".read": "auth!=null && auth.uid===$u",
           ".write": "auth!=null && auth.uid===$u && (newData.exists() || !newData.exists() && !newData.parent().parent().child('users').child(auth.uid).exists())",
-          ".validate": "newData.hasChildren(['last', 'games', 'wins', 'innings', 'runs', 'pa', 'hits', 'doubles', 'hr', 'bb', 'k', 'rbi', 'ab', 'so', 'walks', 'allowed', 'defense', 'against', 'homers', 'streak', 'best', 'at']) && (newData.child('last').val().matches(/^4a42[a-f0-9]{28}$/) && root.child('spark1/users').child(auth.uid).exists() && (root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val() || root.child('spark1/games').child(newData.child('last').val()).child('guest/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()) && root.child('spark1/games').child(newData.child('last').val()).hasChild('agree') && !root.child('spark1/used').child(auth.uid).child(newData.child('last').val()).exists() && newData.parent().parent().child('modes').child(auth.uid).child(root.child('spark1/games').child(newData.child('last').val()).child('result/mode').val()).child('last').val()===newData.child('last').val() && newData.parent().parent().child('rivals').child(auth.uid).child((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('guest/pid').val():root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val())).child('last').val()===newData.child('last').val() && newData.parent().parent().child('used').child(auth.uid).child(newData.child('last').val()).val()===true && newData.child('at').val()===root.child('spark1/games').child(newData.child('last').val()).child('confirmed').val() && (newData.parent().parent().child('users').child(auth.uid).child('listed').val()!==true || newData.parent().parent().child('board').child(root.child('spark1/users').child(auth.uid).child('pid').val()).child('games').val()===newData.child('games').val()) && newData.child('games').val()===(data.hasChild('games')?data.child('games').val():0)+1 && newData.child('wins').val()===(data.hasChild('wins')?data.child('wins').val():0)+((((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val())>(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val())?1:0) && newData.child('innings').val()===(data.hasChild('innings')?data.child('innings').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/innings').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/innings').val()) && newData.child('runs').val()===(data.hasChild('runs')?data.child('runs').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val()) && newData.child('pa').val()===(data.hasChild('pa')?data.child('pa').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/pa').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/pa').val()) && newData.child('hits').val()===(data.hasChild('hits')?data.child('hits').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/hits').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/hits').val()) && newData.child('doubles').val()===(data.hasChild('doubles')?data.child('doubles').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/doubles').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/doubles').val()) && newData.child('hr').val()===(data.hasChild('hr')?data.child('hr').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/hr').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/hr').val()) && newData.child('bb').val()===(data.hasChild('bb')?data.child('bb').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/bb').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/bb').val()) && newData.child('k').val()===(data.hasChild('k')?data.child('k').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/k').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/k').val()) && newData.child('rbi').val()===(data.hasChild('rbi')?data.child('rbi').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/rbi').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/rbi').val()) && newData.child('ab').val()===(data.hasChild('ab')?data.child('ab').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/ab').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/ab').val()) && newData.child('so').val()===(data.hasChild('so')?data.child('so').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/k').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/k').val()) && newData.child('walks').val()===(data.hasChild('walks')?data.child('walks').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/bb').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/bb').val()) && newData.child('allowed').val()===(data.hasChild('allowed')?data.child('allowed').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val()) && newData.child('defense').val()===(data.hasChild('defense')?data.child('defense').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/innings').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/innings').val()) && newData.child('against').val()===(data.hasChild('against')?data.child('against').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/hits').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/hits').val()) && newData.child('homers').val()===(data.hasChild('homers')?data.child('homers').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/hr').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/hr').val()) && newData.child('streak').val()===((((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val())>(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val())?(data.hasChild('streak')?data.child('streak').val():0)+1:0) && newData.child('best').val()===((data.hasChild('best')?data.child('best').val():0)>newData.child('streak').val()?(data.hasChild('best')?data.child('best').val():0):newData.child('streak').val()))",
+          ".validate": "newData.hasChildren(['last', 'games', 'wins', 'streak', 'best', 'at']) && (newData.child('last').val().matches(/^4a42[a-f0-9]{28}$/) && root.child('spark1/users').child(auth.uid).exists() && (root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val() || root.child('spark1/games').child(newData.child('last').val()).child('guest/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()) && root.child('spark1/games').child(newData.child('last').val()).hasChild('agree') && !root.child('spark1/used').child(auth.uid).child(newData.child('last').val()).exists() && newData.parent().parent().child('modes').child(auth.uid).child(root.child('spark1/games').child(newData.child('last').val()).child('result/mode').val()).child('last').val()===newData.child('last').val() && newData.parent().parent().child('rivals').child(auth.uid).child((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('guest/pid').val():root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val())).child('last').val()===newData.child('last').val() && newData.parent().parent().child('used').child(auth.uid).child(newData.child('last').val()).val()===true && newData.child('at').val()===root.child('spark1/games').child(newData.child('last').val()).child('confirmed').val() && (newData.parent().parent().child('users').child(auth.uid).child('listed').val()!==true || newData.parent().parent().child('board').child(root.child('spark1/users').child(auth.uid).child('pid').val()).child('games').val()===newData.child('games').val()) && newData.child('games').val()===(data.hasChild('games')?data.child('games').val():0)+1 && newData.child('wins').val()===(data.hasChild('wins')?data.child('wins').val():0)+((((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val())>(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val())?1:0) && newData.child('streak').val()===((((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val())>(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val())?(data.hasChild('streak')?data.child('streak').val():0)+1:0) && newData.child('best').val()===((data.hasChild('best')?data.child('best').val():0)>newData.child('streak').val()?(data.hasChild('best')?data.child('best').val():0):newData.child('streak').val())) && newData.child('innings').val()===data.child('innings').val() && newData.child('runs').val()===data.child('runs').val() && newData.child('pa').val()===data.child('pa').val() && newData.child('hits').val()===data.child('hits').val() && newData.child('doubles').val()===data.child('doubles').val() && newData.child('hr').val()===data.child('hr').val() && newData.child('bb').val()===data.child('bb').val() && newData.child('k').val()===data.child('k').val() && newData.child('rbi').val()===data.child('rbi').val() && newData.child('ab').val()===data.child('ab').val() && newData.child('so').val()===data.child('so').val() && newData.child('walks').val()===data.child('walks').val() && newData.child('allowed').val()===data.child('allowed').val() && newData.child('defense').val()===data.child('defense').val() && newData.child('against').val()===data.child('against').val() && newData.child('homers').val()===data.child('homers').val() && newData.parent().parent().child('current').child(auth.uid).child('id').val()===newData.child('last').val() && newData.parent().parent().child('current').child(auth.uid).child('type').val()==='net'",
           "last": {
             ".validate": "newData.isString()"
           },
@@ -197,54 +197,6 @@
             ".validate": "newData.isNumber()"
           },
           "wins": {
-            ".validate": "newData.isNumber()"
-          },
-          "innings": {
-            ".validate": "newData.isNumber()"
-          },
-          "runs": {
-            ".validate": "newData.isNumber()"
-          },
-          "pa": {
-            ".validate": "newData.isNumber()"
-          },
-          "hits": {
-            ".validate": "newData.isNumber()"
-          },
-          "doubles": {
-            ".validate": "newData.isNumber()"
-          },
-          "hr": {
-            ".validate": "newData.isNumber()"
-          },
-          "bb": {
-            ".validate": "newData.isNumber()"
-          },
-          "k": {
-            ".validate": "newData.isNumber()"
-          },
-          "rbi": {
-            ".validate": "newData.isNumber()"
-          },
-          "ab": {
-            ".validate": "newData.isNumber()"
-          },
-          "so": {
-            ".validate": "newData.isNumber()"
-          },
-          "walks": {
-            ".validate": "newData.isNumber()"
-          },
-          "allowed": {
-            ".validate": "newData.isNumber()"
-          },
-          "defense": {
-            ".validate": "newData.isNumber()"
-          },
-          "against": {
-            ".validate": "newData.isNumber()"
-          },
-          "homers": {
             ".validate": "newData.isNumber()"
           },
           "streak": {
@@ -258,6 +210,54 @@
           },
           "$other": {
             ".validate": false
+          },
+          "innings": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "runs": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "pa": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "hits": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "doubles": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "hr": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "bb": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "k": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "rbi": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "ab": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "so": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "walks": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "allowed": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "defense": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "against": {
+            ".validate": "newData.val()===data.val()"
+          },
+          "homers": {
+            ".validate": "newData.val()===data.val()"
           }
         }
       },
@@ -276,7 +276,7 @@
           ".write": "auth!=null && auth.uid===$u && !newData.exists() && !newData.parent().parent().child('users').child(auth.uid).exists()",
           "$key": {
             ".write": "auth!=null && auth.uid===$u && newData.exists()",
-            ".validate": "newData.hasChildren(['last', 'games', 'wins', 'innings', 'runs', 'pa', 'hits', 'doubles', 'hr', 'bb', 'k', 'rbi', 'ab', 'so', 'walks', 'allowed', 'defense', 'against', 'homers', 'streak', 'best']) && (newData.child('last').val().matches(/^4a42[a-f0-9]{28}$/) && root.child('spark1/users').child(auth.uid).exists() && (root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val() || root.child('spark1/games').child(newData.child('last').val()).child('guest/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()) && root.child('spark1/games').child(newData.child('last').val()).hasChild('agree') && !root.child('spark1/used').child(auth.uid).child(newData.child('last').val()).exists() && newData.parent().parent().parent().child('totals').child($u).child('last').val()===newData.child('last').val() && $key===root.child('spark1/games').child(newData.child('last').val()).child('result/mode').val() && newData.child('games').val()===(data.hasChild('games')?data.child('games').val():0)+1 && newData.child('wins').val()===(data.hasChild('wins')?data.child('wins').val():0)+((((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val())>(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val())?1:0) && newData.child('innings').val()===(data.hasChild('innings')?data.child('innings').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/innings').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/innings').val()) && newData.child('runs').val()===(data.hasChild('runs')?data.child('runs').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val()) && newData.child('pa').val()===(data.hasChild('pa')?data.child('pa').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/pa').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/pa').val()) && newData.child('hits').val()===(data.hasChild('hits')?data.child('hits').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/hits').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/hits').val()) && newData.child('doubles').val()===(data.hasChild('doubles')?data.child('doubles').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/doubles').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/doubles').val()) && newData.child('hr').val()===(data.hasChild('hr')?data.child('hr').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/hr').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/hr').val()) && newData.child('bb').val()===(data.hasChild('bb')?data.child('bb').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/bb').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/bb').val()) && newData.child('k').val()===(data.hasChild('k')?data.child('k').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/k').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/k').val()) && newData.child('rbi').val()===(data.hasChild('rbi')?data.child('rbi').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/rbi').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/rbi').val()) && newData.child('ab').val()===(data.hasChild('ab')?data.child('ab').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/ab').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/ab').val()) && newData.child('so').val()===(data.hasChild('so')?data.child('so').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/k').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/k').val()) && newData.child('walks').val()===(data.hasChild('walks')?data.child('walks').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/bb').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/bb').val()) && newData.child('allowed').val()===(data.hasChild('allowed')?data.child('allowed').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val()) && newData.child('defense').val()===(data.hasChild('defense')?data.child('defense').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/innings').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/innings').val()) && newData.child('against').val()===(data.hasChild('against')?data.child('against').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/hits').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/hits').val()) && newData.child('homers').val()===(data.hasChild('homers')?data.child('homers').val():0)+(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/hr').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/hr').val()) && newData.child('streak').val()===((((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val())>(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val())?(data.hasChild('streak')?data.child('streak').val():0)+1:0) && newData.child('best').val()===((data.hasChild('best')?data.child('best').val():0)>newData.child('streak').val()?(data.hasChild('best')?data.child('best').val():0):newData.child('streak').val()))",
+            ".validate": "newData.hasChildren(['last', 'games', 'wins', 'streak', 'best']) && (newData.child('last').val().matches(/^4a42[a-f0-9]{28}$/) && root.child('spark1/users').child(auth.uid).exists() && (root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val() || root.child('spark1/games').child(newData.child('last').val()).child('guest/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()) && root.child('spark1/games').child(newData.child('last').val()).hasChild('agree') && !root.child('spark1/used').child(auth.uid).child(newData.child('last').val()).exists() && newData.parent().parent().parent().child('totals').child($u).child('last').val()===newData.child('last').val() && $key===root.child('spark1/games').child(newData.child('last').val()).child('result/mode').val() && newData.child('games').val()===(data.hasChild('games')?data.child('games').val():0)+1 && newData.child('wins').val()===(data.hasChild('wins')?data.child('wins').val():0)+((((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val())>(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val())?1:0) && newData.child('streak').val()===((((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val())>(((root.child('spark1/games').child(newData.child('last').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('last').val()).child('host/side').val():root.child('spark1/games').child(newData.child('last').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('last').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('last').val()).child('result/a/runs').val())?(data.hasChild('streak')?data.child('streak').val():0)+1:0) && newData.child('best').val()===((data.hasChild('best')?data.child('best').val():0)>newData.child('streak').val()?(data.hasChild('best')?data.child('best').val():0):newData.child('streak').val())) && newData.child('innings').val()===data.child('innings').val() && newData.child('runs').val()===data.child('runs').val() && newData.child('pa').val()===data.child('pa').val() && newData.child('hits').val()===data.child('hits').val() && newData.child('doubles').val()===data.child('doubles').val() && newData.child('hr').val()===data.child('hr').val() && newData.child('bb').val()===data.child('bb').val() && newData.child('k').val()===data.child('k').val() && newData.child('rbi').val()===data.child('rbi').val() && newData.child('ab').val()===data.child('ab').val() && newData.child('so').val()===data.child('so').val() && newData.child('walks').val()===data.child('walks').val() && newData.child('allowed').val()===data.child('allowed').val() && newData.child('defense').val()===data.child('defense').val() && newData.child('against').val()===data.child('against').val() && newData.child('homers').val()===data.child('homers').val()",
             "last": {
               ".validate": "newData.isString()"
             },
@@ -284,54 +284,6 @@
               ".validate": "newData.isNumber()"
             },
             "wins": {
-              ".validate": "newData.isNumber()"
-            },
-            "innings": {
-              ".validate": "newData.isNumber()"
-            },
-            "runs": {
-              ".validate": "newData.isNumber()"
-            },
-            "pa": {
-              ".validate": "newData.isNumber()"
-            },
-            "hits": {
-              ".validate": "newData.isNumber()"
-            },
-            "doubles": {
-              ".validate": "newData.isNumber()"
-            },
-            "hr": {
-              ".validate": "newData.isNumber()"
-            },
-            "bb": {
-              ".validate": "newData.isNumber()"
-            },
-            "k": {
-              ".validate": "newData.isNumber()"
-            },
-            "rbi": {
-              ".validate": "newData.isNumber()"
-            },
-            "ab": {
-              ".validate": "newData.isNumber()"
-            },
-            "so": {
-              ".validate": "newData.isNumber()"
-            },
-            "walks": {
-              ".validate": "newData.isNumber()"
-            },
-            "allowed": {
-              ".validate": "newData.isNumber()"
-            },
-            "defense": {
-              ".validate": "newData.isNumber()"
-            },
-            "against": {
-              ".validate": "newData.isNumber()"
-            },
-            "homers": {
               ".validate": "newData.isNumber()"
             },
             "streak": {
@@ -342,6 +294,54 @@
             },
             "$other": {
               ".validate": false
+            },
+            "innings": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "runs": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "pa": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "hits": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "doubles": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "hr": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "bb": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "k": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "rbi": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "ab": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "so": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "walks": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "allowed": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "defense": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "against": {
+              ".validate": "newData.val()===data.val()"
+            },
+            "homers": {
+              ".validate": "newData.val()===data.val()"
             }
           }
         }
@@ -369,7 +369,7 @@
         }
       },
       "board": {
-        ".read": "auth!=null && query.limitToFirst!=null && query.limitToFirst<=20 && query.orderByChild!=null",
+        ".read": "auth!=null && query.limitToFirst!=null && query.limitToFirst<=20 && (query.orderByChild!=null || query.orderByKey)",
         ".indexOn": [
           "wins",
           "rate",
@@ -382,7 +382,7 @@
         "$p": {
           ".read": "auth!=null",
           ".write": "auth!=null && ((newData.parent().parent().child('users').child(auth.uid).child('pid').val()===$p && newData.parent().parent().child('owners').child($p).val()===auth.uid) || (root.child('spark1/users').child(auth.uid).child('pid').val()===$p && !newData.exists() && !newData.parent().parent().child('users').child(auth.uid).exists())) && (newData.exists() || newData.parent().parent().child('users').child(auth.uid).child('listed').val()!==true || !newData.parent().parent().child('totals').child(auth.uid).exists())",
-          ".validate": "newData.hasChildren(['games', 'name', 'wins', 'hits', 'hr', 'so', 'best']) && (newData.parent().parent().child('users').child(auth.uid).child('listed').val()===true && newData.child('name').val()===newData.parent().parent().child('users').child(auth.uid).child('name').val() && newData.child('games').val()===newData.parent().parent().child('totals').child(auth.uid).child('games').val() && newData.child('wins').val()===0-newData.parent().parent().child('totals').child(auth.uid).child('wins').val() && newData.child('hits').val()===0-newData.parent().parent().child('totals').child(auth.uid).child('hits').val() && newData.child('hr').val()===0-newData.parent().parent().child('totals').child(auth.uid).child('hr').val() && newData.child('so').val()===0-newData.parent().parent().child('totals').child(auth.uid).child('so').val() && newData.child('best').val()===0-newData.parent().parent().child('totals').child(auth.uid).child('best').val() && (newData.parent().parent().child('totals').child(auth.uid).child('games').val()>=5?newData.child('rate').val()===(0-newData.parent().parent().child('totals').child(auth.uid).child('wins').val())/newData.parent().parent().child('totals').child(auth.uid).child('games').val():!newData.hasChild('rate')) && (newData.parent().parent().child('totals').child(auth.uid).child('ab').val()>=20?newData.child('avg').val()===(0-newData.parent().parent().child('totals').child(auth.uid).child('hits').val())/newData.parent().parent().child('totals').child(auth.uid).child('ab').val():!newData.hasChild('avg')))",
+          ".validate": "newData.hasChildren(['games', 'name', 'wins', 'best']) && (newData.parent().parent().child('users').child(auth.uid).child('listed').val()===true && newData.child('name').val()===newData.parent().parent().child('users').child(auth.uid).child('name').val() && newData.child('games').val()===newData.parent().parent().child('totals').child(auth.uid).child('games').val() && newData.child('wins').val()===0-newData.parent().parent().child('totals').child(auth.uid).child('wins').val() && newData.child('best').val()===0-newData.parent().parent().child('totals').child(auth.uid).child('best').val() && (newData.parent().parent().child('totals').child(auth.uid).child('games').val()>=5?newData.child('rate').val()===(0-newData.parent().parent().child('totals').child(auth.uid).child('wins').val())/newData.parent().parent().child('totals').child(auth.uid).child('games').val():!newData.hasChild('rate')))",
           "games": {
             ".validate": "newData.isNumber()"
           },
@@ -390,15 +390,6 @@
             ".validate": "newData.isString()"
           },
           "wins": {
-            ".validate": "newData.isNumber()"
-          },
-          "hits": {
-            ".validate": "newData.isNumber()"
-          },
-          "hr": {
-            ".validate": "newData.isNumber()"
-          },
-          "so": {
             ".validate": "newData.isNumber()"
           },
           "best": {
@@ -409,9 +400,162 @@
           },
           "rate": {
             ".validate": "newData.isNumber()"
+          }
+        }
+      },
+      "directory": {
+        ".read": "auth!=null && query.limitToFirst!=null && query.limitToFirst<=20 && query.orderByKey",
+        "$p": {
+          ".write": "auth!=null && ((newData.parent().parent().child('users').child(auth.uid).child('pid').val()===$p && newData.parent().parent().child('owners').child($p).val()===auth.uid) || (root.child('spark1/users').child(auth.uid).child('pid').val()===$p && !newData.exists() && !newData.parent().parent().child('users').child(auth.uid).exists()))",
+          ".validate": "newData.parent().parent().child('users').child(auth.uid).child('listed').val()===true && newData.val()===newData.parent().parent().child('users').child(auth.uid).child('name').val()"
+        }
+      },
+      "cpuUsed": {
+        "$u": {
+          ".read": "auth!=null && auth.uid===$u",
+          ".write": "auth!=null && auth.uid===$u && !newData.exists() && !newData.parent().parent().child('users').child(auth.uid).exists()",
+          "$id": {
+            ".write": "auth!=null && auth.uid===$u && !data.exists() && newData.exists() && newData.val()===true && newData.parent().parent().parent().child('current').child($u).child('id').val()===$id"
+          }
+        }
+      },
+      "current": {
+        "$u": {
+          ".read": "auth!=null && auth.uid===$u",
+          ".write": "auth!=null && auth.uid===$u && ((root.child('spark1/users').child(auth.uid).exists() && newData.exists()) || (!newData.exists() && !newData.parent().parent().child('users').child(auth.uid).exists()))",
+          ".validate": "newData.hasChildren(['id', 'type', 'mode', 'at', 'runs', 'against', 'hits', 'hr', 'ab', 'so', 'rounds']) && (newData.child('ab').val()<=newData.child('runs').val()+6*newData.child('rounds').val() && newData.child('hits').val()<=newData.child('runs').val()+6*newData.child('rounds').val() && newData.child('so').val()<=3*newData.child('rounds').val() && newData.child('rounds').val()>=(newData.child('mode').val()==='3'?3:(newData.child('mode').val()==='5'?5:7)) && newData.child('runs').val()!==newData.child('against').val() && newData.child('hits').val()<=newData.child('ab').val() && newData.child('hr').val()<=newData.child('runs').val() && newData.child('hr').val()<=newData.child('hits').val() && (newData.child('type').val()==='cpu'?(newData.child('id').val().matches(/^cpu[a-f0-9]{32}$/) && !root.child('spark1/cpuUsed').child(auth.uid).child(newData.child('id').val()).exists() && newData.parent().parent().child('cpuUsed').child(auth.uid).child(newData.child('id').val()).val()===true):((root.child('spark1/games').child(newData.child('id').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val() || root.child('spark1/games').child(newData.child('id').val()).child('guest/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()) && root.child('spark1/games').child(newData.child('id').val()).hasChild('agree') && newData.child('at').val()===root.child('spark1/games').child(newData.child('id').val()).child('confirmed').val() && newData.child('mode').val()===root.child('spark1/games').child(newData.child('id').val()).child('result/mode').val() && newData.parent().parent().child('totals').child(auth.uid).child('last').val()===newData.child('id').val() && !root.child('spark1/used').child(auth.uid).child(newData.child('id').val()).exists() && newData.child('runs').val()===(((root.child('spark1/games').child(newData.child('id').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('id').val()).child('host/side').val():root.child('spark1/games').child(newData.child('id').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('id').val()).child('result/a/runs').val():root.child('spark1/games').child(newData.child('id').val()).child('result/b/runs').val()) && newData.child('against').val()===(((root.child('spark1/games').child(newData.child('id').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('id').val()).child('host/side').val():root.child('spark1/games').child(newData.child('id').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('id').val()).child('result/b/runs').val():root.child('spark1/games').child(newData.child('id').val()).child('result/a/runs').val()) && newData.child('hits').val()===(((root.child('spark1/games').child(newData.child('id').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('id').val()).child('host/side').val():root.child('spark1/games').child(newData.child('id').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('id').val()).child('result/a/hits').val():root.child('spark1/games').child(newData.child('id').val()).child('result/b/hits').val()) && newData.child('hr').val()===(((root.child('spark1/games').child(newData.child('id').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('id').val()).child('host/side').val():root.child('spark1/games').child(newData.child('id').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('id').val()).child('result/a/hr').val():root.child('spark1/games').child(newData.child('id').val()).child('result/b/hr').val()) && newData.child('ab').val()===(((root.child('spark1/games').child(newData.child('id').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('id').val()).child('host/side').val():root.child('spark1/games').child(newData.child('id').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('id').val()).child('result/a/ab').val():root.child('spark1/games').child(newData.child('id').val()).child('result/b/ab').val()) && newData.child('so').val()===(((root.child('spark1/games').child(newData.child('id').val()).child('host/pid').val()===root.child('spark1/users').child(auth.uid).child('pid').val()?root.child('spark1/games').child(newData.child('id').val()).child('host/side').val():root.child('spark1/games').child(newData.child('id').val()).child('guest/side').val())===0)?root.child('spark1/games').child(newData.child('id').val()).child('result/b/k').val():root.child('spark1/games').child(newData.child('id').val()).child('result/a/k').val()))) && newData.parent().parent().child('cards').child(root.child('spark1/users').child(auth.uid).child('pid').val()).child(newData.child('type').val()+'all').child('games').val()===(root.child('spark1').child('cards').child(root.child('spark1/users').child(auth.uid).child('pid').val()).child(newData.child('type').val()+'all').child('games').exists()?root.child('spark1').child('cards').child(root.child('spark1/users').child(auth.uid).child('pid').val()).child(newData.child('type').val()+'all').child('games').val()+1:(newData.child('type').val()==='cpu'?1:newData.parent().parent().child('totals').child(auth.uid).child('games').val())) && newData.parent().parent().child('cards').child(root.child('spark1/users').child(auth.uid).child('pid').val()).child(newData.child('type').val()+newData.child('mode').val()).child('games').val()===(root.child('spark1').child('cards').child(root.child('spark1/users').child(auth.uid).child('pid').val()).child(newData.child('type').val()+newData.child('mode').val()).child('games').exists()?root.child('spark1').child('cards').child(root.child('spark1/users').child(auth.uid).child('pid').val()).child(newData.child('type').val()+newData.child('mode').val()).child('games').val()+1:(newData.child('type').val()==='cpu'?1:newData.parent().parent().child('modes').child(auth.uid).child(newData.child('mode').val()).child('games').val())))",
+          "id": {
+            ".validate": "newData.isString()"
           },
-          "avg": {
-            ".validate": "newData.isNumber()"
+          "type": {
+            ".validate": "newData.val()==='cpu'||newData.val()==='net'"
+          },
+          "mode": {
+            ".validate": "newData.isString() && newData.val().matches(/^[357]$/)"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val()>0 && newData.val()<=now+300000"
+          },
+          "runs": {
+            ".validate": "newData.isNumber() && newData.val()>=0 && newData.val()<=10000 && newData.val()%1===0"
+          },
+          "against": {
+            ".validate": "newData.isNumber() && newData.val()>=0 && newData.val()<=10000 && newData.val()%1===0"
+          },
+          "hits": {
+            ".validate": "newData.isNumber() && newData.val()>=0 && newData.val()<=10000 && newData.val()%1===0"
+          },
+          "hr": {
+            ".validate": "newData.isNumber() && newData.val()>=0 && newData.val()<=10000 && newData.val()%1===0"
+          },
+          "ab": {
+            ".validate": "newData.isNumber() && newData.val()>=0 && newData.val()<=10000 && newData.val()%1===0"
+          },
+          "so": {
+            ".validate": "newData.isNumber() && newData.val()>=0 && newData.val()<=10000 && newData.val()%1===0"
+          },
+          "rounds": {
+            ".validate": "newData.isNumber() && newData.val()>=0 && newData.val()<=10000 && newData.val()%1===0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "cards": {
+        "$p": {
+          ".read": "auth!=null && (root.child('spark1/users').child(auth.uid).child('pid').val()===$p || root.child('spark1/directory').child($p).exists() || root.child('spark1/board').child($p).exists())",
+          ".write": "auth!=null && root.child('spark1/users').child(auth.uid).child('pid').val()===$p && !newData.exists() && !newData.parent().parent().child('users').child(auth.uid).exists()",
+          "$key": {
+            ".validate": "(newData.hasChildren(['games', 'wins', 'best', 'streak']) && (true) && newData.child('games').val()===(newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()==='net'?($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?newData.parent().parent().parent().child('totals').child(auth.uid).child('games').val():newData.parent().parent().parent().child('modes').child(auth.uid).child(newData.parent().parent().parent().child('current').child(auth.uid).child('mode').val()).child('games').val()):(data.exists()?data.child('games').val():0)+1) && newData.child('wins').val()===(newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()==='net'?($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?newData.parent().parent().parent().child('totals').child(auth.uid).child('wins').val():newData.parent().parent().parent().child('modes').child(auth.uid).child(newData.parent().parent().parent().child('current').child(auth.uid).child('mode').val()).child('wins').val()):(data.exists()?data.child('wins').val():0)+(newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()>newData.parent().parent().parent().child('current').child(auth.uid).child('against').val()?1:0)) && newData.child('streak').val()===(newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()==='net'?($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?newData.parent().parent().parent().child('totals').child(auth.uid).child('streak').val():newData.parent().parent().parent().child('modes').child(auth.uid).child(newData.parent().parent().parent().child('current').child(auth.uid).child('mode').val()).child('streak').val()):(newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()>newData.parent().parent().parent().child('current').child(auth.uid).child('against').val()?(data.exists()?data.child('streak').val():0)+1:0)) && newData.child('best').val()===(newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()==='net'?($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?newData.parent().parent().parent().child('totals').child(auth.uid).child('best').val():newData.parent().parent().parent().child('modes').child(auth.uid).child(newData.parent().parent().parent().child('current').child(auth.uid).child('mode').val()).child('best').val()):((data.exists()?data.child('best').val():0)>newData.child('streak').val()?(data.exists()?data.child('best').val():0):newData.child('streak').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('runs'):newData.child('runs/v').val()===((true && (!data.hasChild('runs') || newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()>data.child('runs/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val():data.child('runs/v').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('runs'):newData.child('runs/at').val()===((true && (!data.hasChild('runs') || newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()>data.child('runs/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('at').val():data.child('runs/at').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('hits'):newData.child('hits/v').val()===((true && (!data.hasChild('hits') || newData.parent().parent().parent().child('current').child(auth.uid).child('hits').val()>data.child('hits/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('hits').val():data.child('hits/v').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('hits'):newData.child('hits/at').val()===((true && (!data.hasChild('hits') || newData.parent().parent().parent().child('current').child(auth.uid).child('hits').val()>data.child('hits/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('at').val():data.child('hits/at').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('hr'):newData.child('hr/v').val()===((true && (!data.hasChild('hr') || newData.parent().parent().parent().child('current').child(auth.uid).child('hr').val()>data.child('hr/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('hr').val():data.child('hr/v').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('hr'):newData.child('hr/at').val()===((true && (!data.hasChild('hr') || newData.parent().parent().parent().child('current').child(auth.uid).child('hr').val()>data.child('hr/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('at').val():data.child('hr/at').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('so'):newData.child('so/v').val()===((true && (!data.hasChild('so') || newData.parent().parent().parent().child('current').child(auth.uid).child('so').val()>data.child('so/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('so').val():data.child('so/v').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('so'):newData.child('so/at').val()===((true && (!data.hasChild('so') || newData.parent().parent().parent().child('current').child(auth.uid).child('so').val()>data.child('so/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('at').val():data.child('so/at').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('margin'):newData.child('margin/v').val()===((newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()>newData.parent().parent().parent().child('current').child(auth.uid).child('against').val() && (!data.hasChild('margin') || newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()-newData.parent().parent().parent().child('current').child(auth.uid).child('against').val()>data.child('margin/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()-newData.parent().parent().parent().child('current').child(auth.uid).child('against').val():data.child('margin/v').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('margin'):newData.child('margin/at').val()===((newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()>newData.parent().parent().parent().child('current').child(auth.uid).child('against').val() && (!data.hasChild('margin') || newData.parent().parent().parent().child('current').child(auth.uid).child('runs').val()-newData.parent().parent().parent().child('current').child(auth.uid).child('against').val()>data.child('margin/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('at').val():data.child('margin/at').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('avg'):newData.child('avg/v').val()===((newData.parent().parent().parent().child('current').child(auth.uid).child('ab').val()>0 && (!data.hasChild('avg') || newData.parent().parent().parent().child('current').child(auth.uid).child('hits').val()/newData.parent().parent().parent().child('current').child(auth.uid).child('ab').val()>data.child('avg/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('hits').val()/newData.parent().parent().parent().child('current').child(auth.uid).child('ab').val():data.child('avg/v').val())) && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all'?!newData.hasChild('avg'):newData.child('avg/at').val()===((newData.parent().parent().parent().child('current').child(auth.uid).child('ab').val()>0 && (!data.hasChild('avg') || newData.parent().parent().parent().child('current').child(auth.uid).child('hits').val()/newData.parent().parent().parent().child('current').child(auth.uid).child('ab').val()>data.child('avg/v').val()))?newData.parent().parent().parent().child('current').child(auth.uid).child('at').val():data.child('avg/at').val()))) || (auth!=null && root.child('spark1/users').child(auth.uid).child('pid').val()===$p && !data.exists() && newData.exists() && $key.matches(/^net(all|3|5|7)$/) && newData.child('wins').val()===($key==='net3'?root.child('spark1/modes').child(auth.uid).child('3/wins').val() : $key==='net5'?root.child('spark1/modes').child(auth.uid).child('5/wins').val() : $key==='net7'?root.child('spark1/modes').child(auth.uid).child('7/wins').val() : root.child('spark1/totals').child(auth.uid).child('wins').val()) && newData.child('games').val()===($key==='net3'?root.child('spark1/modes').child(auth.uid).child('3/games').val() : $key==='net5'?root.child('spark1/modes').child(auth.uid).child('5/games').val() : $key==='net7'?root.child('spark1/modes').child(auth.uid).child('7/games').val() : root.child('spark1/totals').child(auth.uid).child('games').val()) && newData.child('streak').val()===($key==='net3'?root.child('spark1/modes').child(auth.uid).child('3/streak').val() : $key==='net5'?root.child('spark1/modes').child(auth.uid).child('5/streak').val() : $key==='net7'?root.child('spark1/modes').child(auth.uid).child('7/streak').val() : root.child('spark1/totals').child(auth.uid).child('streak').val()) && newData.child('best').val()===($key==='net3'?root.child('spark1/modes').child(auth.uid).child('3/best').val() : $key==='net5'?root.child('spark1/modes').child(auth.uid).child('5/best').val() : $key==='net7'?root.child('spark1/modes').child(auth.uid).child('7/best').val() : root.child('spark1/totals').child(auth.uid).child('best').val()) && !newData.hasChild('runs') && !newData.hasChild('hits') && !newData.hasChild('hr') && !newData.hasChild('avg') && !newData.hasChild('margin') && !newData.hasChild('so'))",
+            "games": {
+              ".validate": "newData.isNumber()"
+            },
+            "wins": {
+              ".validate": "newData.isNumber()"
+            },
+            "best": {
+              ".validate": "newData.isNumber()"
+            },
+            "streak": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            },
+            ".write": "(auth!=null && root.child('spark1/users').child(auth.uid).child('pid').val()===$p && newData.exists() && ($key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+'all' || $key===newData.parent().parent().parent().child('current').child(auth.uid).child('type').val()+newData.parent().parent().parent().child('current').child(auth.uid).child('mode').val()) && newData.parent().parent().parent().child('current').child(auth.uid).child('id').val()!==root.child('spark1/current').child(auth.uid).child('id').val()) || (auth!=null && root.child('spark1/users').child(auth.uid).child('pid').val()===$p && !data.exists() && newData.exists() && $key.matches(/^net(all|3|5|7)$/) && newData.child('wins').val()===($key==='net3'?root.child('spark1/modes').child(auth.uid).child('3/wins').val() : $key==='net5'?root.child('spark1/modes').child(auth.uid).child('5/wins').val() : $key==='net7'?root.child('spark1/modes').child(auth.uid).child('7/wins').val() : root.child('spark1/totals').child(auth.uid).child('wins').val()) && newData.child('games').val()===($key==='net3'?root.child('spark1/modes').child(auth.uid).child('3/games').val() : $key==='net5'?root.child('spark1/modes').child(auth.uid).child('5/games').val() : $key==='net7'?root.child('spark1/modes').child(auth.uid).child('7/games').val() : root.child('spark1/totals').child(auth.uid).child('games').val()) && newData.child('streak').val()===($key==='net3'?root.child('spark1/modes').child(auth.uid).child('3/streak').val() : $key==='net5'?root.child('spark1/modes').child(auth.uid).child('5/streak').val() : $key==='net7'?root.child('spark1/modes').child(auth.uid).child('7/streak').val() : root.child('spark1/totals').child(auth.uid).child('streak').val()) && newData.child('best').val()===($key==='net3'?root.child('spark1/modes').child(auth.uid).child('3/best').val() : $key==='net5'?root.child('spark1/modes').child(auth.uid).child('5/best').val() : $key==='net7'?root.child('spark1/modes').child(auth.uid).child('7/best').val() : root.child('spark1/totals').child(auth.uid).child('best').val()) && !newData.hasChild('runs') && !newData.hasChild('hits') && !newData.hasChild('hr') && !newData.hasChild('avg') && !newData.hasChild('margin') && !newData.hasChild('so'))",
+            "runs": {
+              ".validate": "newData.hasChildren(['at', 'v']) && (true)",
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "v": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "hits": {
+              ".validate": "newData.hasChildren(['at', 'v']) && (true)",
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "v": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "hr": {
+              ".validate": "newData.hasChildren(['at', 'v']) && (true)",
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "v": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "so": {
+              ".validate": "newData.hasChildren(['at', 'v']) && (true)",
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "v": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "margin": {
+              ".validate": "newData.hasChildren(['at', 'v']) && (true)",
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "v": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "avg": {
+              ".validate": "newData.hasChildren(['at', 'v']) && (true)",
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "v": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
           }
         }
       }

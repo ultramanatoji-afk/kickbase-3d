@@ -1,9 +1,4 @@
-import {metrics,limits,storeFor,displayStats} from './spark.mjs';
-const sections=[
- ['対戦',{games:'試合',wins:'勝利',losses:'敗戦',rate:'勝率',streak:'連勝中',best:'最大連勝'}],
- ['攻撃',{innings:'攻撃回',runs:'得点',pa:'打席',ab:'打数',hits:'安打',doubles:'二塁打',hr:'本塁打',rbi:'打点',bb:'四球',k:'三振',avg:'打率',per:'得点 / 回'}],
- ['投球',{defense:'守備回',so:'奪三振',walks:'与四球',allowed:'失点',against:'被安打',homers:'被本塁打'}]
-];
+import {career,peaks,limits,storeFor,summary} from './spark.mjs';
 const format=(key,n=0)=>['rate','avg'].includes(key)?n.toFixed(3):key==='per'?n.toFixed(2):String(n);
 const homeText=h=>h.tower==='none'?'居住歴なし':h.tower+'棟 '+h.floor+'階 '+h.room;
 
@@ -35,12 +30,41 @@ export function mountProfile(auth,trigger,marker){
 #records .housing{display:flex;gap:6px}
 #records .housing select{flex:1;min-width:0}
 @media(max-height:450px){#records p{margin:4px 0}#records header{padding:4px 0}#records input,#records select,#records button{margin:3px 0;height:36px}}
+#records select[aria-label]{width:auto;max-width:100%;margin:2px}
 #records .recordsGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 #records .recordsGrid span{background:#202831;border-radius:8px;padding:7px;color:#bccbd9;font-size:13px}
 #records b{display:block;color:white;font-size:17px}
 `;
  document.head.append(styles);
  const content=dialog.querySelector('section'),status=dialog.querySelector('p');
+ const identity=marker+'.owner',prefix='kb.completed.v2.';
+ let flushing;
+ function owner(){
+  try{return JSON.parse(localStorage.getItem(identity))}catch{return null}
+ }
+ function pending(){
+  return Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>[k,JSON.parse(localStorage.getItem(k))]).sort((a,b)=>a[1].at-b[1].at);
+ }
+ async function flush(){
+  if(flushing)return flushing;
+  flushing=(async()=>{
+   if(!navigator.onLine)return;
+   for(const [key,q] of pending()){
+    const a=owner();
+    if(!a||a.uid!==q.uid||a.pid!==q.pid)continue;
+    const r=await api(q,null,q.uid);
+    if(r.status==='saved'||r.status==='conflict'||r.status==='excluded')localStorage.removeItem(key);
+    else break;
+   }
+  })().finally(()=>flushing=null);
+  return flushing;
+ }
+ function replay(){flush().catch(()=>{})}
+ window.addEventListener('online',replay);
+ function queue(q){
+  const k=prefix+(q.id||q.room);
+  localStorage.setItem(k,JSON.stringify(q));return k;
+ }
  let me,busy=false;
  async function api(q,fb,expected){
   fb??=await auth();
@@ -59,6 +83,11 @@ export function mountProfile(auth,trigger,marker){
   me={...data,uid:fb.uid};
   trigger.lastChild.textContent=me.registered?me.name:'ゲスト';
   remember(marker,me.registered);
+  try{
+   if(me.registered)localStorage.setItem(identity,JSON.stringify({uid:me.uid,pid:me.pid}));
+   else localStorage.removeItem(identity);
+  }catch{}
+  if(me.registered)replay();
  }
  async function action(fn){
   if(busy)return;
@@ -84,7 +113,7 @@ export function mountProfile(auth,trigger,marker){
   if(me.registered){
    content.append(el('h3',me.name),el('p',homeText(me.home)+' ・ 非公開'));
    button('登録情報の変更',()=>edit(true));
-   button('通算成績',stats);
+   button('通算成績',()=>stats());button('最高記録',()=>stats(true));
   }else button('プレイヤー登録',()=>edit(false));
   button('ランキング',()=>rank());
 
@@ -92,6 +121,10 @@ export function mountProfile(auth,trigger,marker){
    if(!confirm('登録情報・通算成績を削除します。元に戻せません。'))return;
    const fb=await auth();
    await api({op:'delete'},fb,me.uid);
+   try{
+    localStorage.removeItem(identity);
+    for(const [k,q] of pending())if(q.uid===me.uid)localStorage.removeItem(k);
+   }catch{}
    remember(marker,false);trigger.lastChild.textContent='ゲスト';me=null;
    dialog.close();
   });
@@ -142,51 +175,51 @@ export function mountProfile(auth,trigger,marker){
    return save({op:rename?'edit':'register',name,home:address(),listed:listed.checked});
   },actions);
  }
- async function stats(){
-  const data=await api({op:'details'},null,me.uid);
-  renderStats(data,'all');
+ function select(label,options,value,fn){
+  const s=el('select','');s.setAttribute('aria-label',label);
+  for(const [key,text] of Object.entries(options))s.add(new Option(text,key));
+  s.value=value;s.onchange=()=>action(()=>fn(s.value));content.append(s);
  }
- function renderStats(data,mode){
-  clear('通算成績');
-  const select=el('select','');select.setAttribute('aria-label','規定回数');
-  for(const k of ['all','3','5','7'])select.add(new Option(k==='all'?'全試合':k+'回制',k));
-  select.value=mode;select.onchange=()=>renderStats(data,select.value);content.append(select);
-  const values=mode==='all'?data.stats:displayStats(data.modes[mode]||{});
-  if(data.stats.at)content.append(el('p','最終対戦　'+new Date(data.stats.at).toLocaleString('ja-JP')));
-  for(const [heading,fields] of sections){
-   const grid=el('div','');grid.className='recordsGrid';
-   for(const [key,label] of Object.entries(fields)){
-    const cell=el('span',label);cell.append(el('b',format(key,values[key])));grid.append(cell);
-   }
-   content.append(el('h3',heading),grid);
-  }
-  if(mode!=='all'){back();return}
-  content.append(el('h3','対戦相手別'));
-  function appendRivals(page){
-   for(const s of page.rivals)content.append(el('p',s.name+'　'+s.games+'試合 '+s.wins+'勝 '+s.losses+'敗　勝率 '+format('rate',s.wins/s.games)));
-   if(page.next){
-    const next=button('さらに表示',async()=>{
-     const batch=await api({op:'opponents',cursor:page.next},null,me.uid);
-     next.remove();appendRivals(batch);
-    });
-   }
-  }
-  back();appendRivals(data);
+ function filters(kind,mode,fn){
+  select('対戦形式',{all:'総合',cpu:'CPU対戦',net:'オンライン'},kind,k=>fn(k,mode));
+  select('規定回数',{all:'全試合',3:'3回制',5:'5回制',7:'7回制'},mode,m=>fn(kind,m));
  }
- async function rank(metric='wins',page=0){
-  const result=await api({op:'ranking',metric,page});
+ const when=r=>new Date(r.at).toLocaleDateString('ja-JP')+' · '+(r.type==='cpu'?'CPU':'対人')+' '+r.m+'回';
+ async function stats(high=false){
+  const cards=await api({op:'cards'},null,me.uid);
+  function show(kind,mode){
+   clear(high?'最高記録':'通算成績');
+   filters(kind,mode,show);
+   const s=summary(cards,kind,mode),grid=el('div','');grid.className='recordsGrid';
+   for(const [k,label] of Object.entries(high?peaks:career)){
+    if(k==='best'&&kind==='all')continue;
+    const r=s.records[k],cell=el('span',label);
+    cell.append(el('b',high?(r?format(k,r.v):'—'):format(k,s[k])));
+    if(r)cell.append(el('small',when(r)));
+    grid.append(cell);
+   }
+   content.append(grid);back();
+  }
+  show('all','all');
+ }
+ async function rank(metric='wins',page=0,kind='all',mode='all'){
+  if(metric==='best'&&kind==='all')metric='wins';
+  const high=Object.hasOwn(peaks,metric),fields={...(high?peaks:career)};
+  if(kind==='all')delete fields.best;
+  const result=await api({op:'ranking',metric,page,kind,mode});
   clear('非公式ランキング');
-  const select=el('select','');select.setAttribute('aria-label','ランキング項目');
-  for(const [key,label] of Object.entries(metrics))select.add(new Option(label,key));
-  select.value=metric;select.onchange=()=>action(()=>rank(select.value));
-  content.append(select,el('p','勝率は'+limits.rate+'試合以上、打率は'+limits.avg+'打数以上。同率は同順位。'),el('strong','自分の順位　'+(result.mine?result.mine+'位':'対象外')));
+  select('種類',{career:'通算成績',records:'最高記録'},high?'records':'career',k=>rank(k==='career'?'wins':'runs',0,kind,mode));
+  filters(kind,mode,(k,m)=>rank(metric,0,k,m));
+  select('項目',fields,metric,v=>rank(v,0,kind,mode));
+  if(metric==='rate')content.append(el('p',limits.rate+'試合以上'));
+  content.append(el('strong','自分の順位　'+(result.mine?result.mine+'位':'対象外')));
   const table=el('table','');
-  for(const cells of [['順位','名前','試合',metrics[metric]],...result.rows.map(r=>[r.rank,r.name+(r.self?'（自分）':''),r.games,format(metric,r.value)])]){
+  for(const cells of [['順位','名前','試合',fields[metric],...(high?['達成日・形式']:[])],...result.rows.map(r=>[r.rank,r.name+(r.self?'（自分）':''),r.games,format(metric,r.value),...(high?[when(r.record)]:[])])]){
    const tr=table.insertRow();for(const value of cells)tr.insertCell().textContent=value;
   }
   content.append(table);
-  if(page)button('前の20件',()=>rank(metric,page-1));
-  if(result.more)button('次の20件',()=>rank(metric,page+1));
+  if(page)button('前の20件',()=>rank(metric,page-1,kind,mode));
+  if(result.more)button('次の20件',()=>rank(metric,page+1,kind,mode));
   back();
  }
  dialog.querySelector('button').onclick=()=>dialog.close();
@@ -207,6 +240,15 @@ export function mountProfile(auth,trigger,marker){
  };
  if(remembered(marker))refresh().catch(()=>{});
  return {
+  owner,
+  async finishCPU(session,result,side,note){
+   try{
+    const key=queue({...session.owner,id:session.id,op:'cpu',side,result,at:Date.now()});
+    note.textContent='端末に保存済み・送信待ち';
+    await flush();
+    if(!localStorage.getItem(key))note.textContent='通算成績に反映しました';
+   }catch{note.textContent='成績の保存を確認できませんでした'}
+  },
   open,registered:()=>remembered(marker),
   join(s,side){
    if(!s?.fb||!remembered(marker))return;
@@ -221,9 +263,15 @@ export function mountProfile(auth,trigger,marker){
     return;
    }
    if(!note)return;
+   let key;
+   try{
+    const a=owner();
+    if(a?.uid===s.fb.uid)key=queue({...a,op:'finish',room:s.room,result,at:Date.now()});
+   }catch{}
    for(let i=0;i<3;i++){
     try{
      const {status}=await api({op:'finish',room:s.room,result},s.fb);
+     if(key&&status!=='waiting')localStorage.removeItem(key);
      if(note.isConnected)note.textContent=({saved:'通算成績に反映しました',excluded:'集計対象外',waiting:'相手の結果待ち',conflict:'結果不一致のため集計対象外'})[status];
      return;
     }catch{if(i===2&&note.isConnected)note.textContent='成績の保存を確認できませんでした'}

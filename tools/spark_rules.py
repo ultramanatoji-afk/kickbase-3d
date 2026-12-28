@@ -73,9 +73,6 @@ def aggregate(kind):
  def prev(k):return f"(data.hasChild('{k}')?{val('data',k)}:0)"
  win=event('runs')+'>'+event('runs',True)
  fields={'games':'1','wins':'('+win+'?1:0)'}
- if kind!='rivals':
-  fields.update({k:event(k) for k in lineKeys})
-  for k,v in dict(so='k',walks='bb',allowed='runs',defense='innings',against='hits',homers='hr').items():fields[k]=event(v,True)
  conditions=[key+".matches(/^4a42[a-f0-9]{28}$/)",user+'.exists()',member(match,pid),match+".hasChild('agree')",f"!{before('used')}.child({key}).exists()"]
  if kind=='totals':
   for sub,index in [('modes',val(match,'result/mode')),('rivals',other)]:
@@ -104,21 +101,87 @@ for kind in ['used','modes','rivals']:
 t="newData.parent().parent().child('totals').child(auth.uid)"
 fields={'games':'newData.isNumber()','name':'newData.isString()'}
 conditions=[val(nextUser,'listed')+'===true',c('name')+'==='+val(nextUser,'name'),c('games')+'==='+val(t,'games')]
-for k in ['wins','hits','hr','so','best']:
+for k in ['wins','best']:
  fields[k]='newData.isNumber()'
  conditions.append(c(k)+'===0-'+val(t,k))
 limits=json.loads(Path('tools/eligibility.json').read_text())
-for k,field,num,minimum in [('rate','games','wins',limits['rate']),('avg','ab','hits',limits['avg'])]:
+for k,field,num,minimum in [('rate','games','wins',limits['rate'])]:
  conditions.append(f"({val(t,field)}>={minimum}?{c(k)}===(0-{val(t,num)})/{val(t,field)}:!newData.hasChild('{k}'))")
 src=Path('spark.mjs')
 import re
 src.write_text(re.sub(r'export const limits=.*?;', 'export const limits='+json.dumps(limits,separators=(',',':'))+';',src.read_text()))
 card=obj(fields,allof(*conditions))
-for k in ['rate','avg']:card[k]={'.validate':'newData.isNumber()'}
-s['board']={'.read':"auth!=null && query.limitToFirst!=null && query.limitToFirst<=20 && query.orderByChild!=null",
+for k in ['rate']:card[k]={'.validate':'newData.isNumber()'}
+s['board']={'.read':"auth!=null && query.limitToFirst!=null && query.limitToFirst<=20 && (query.orderByChild!=null || query.orderByKey)",
  '.indexOn':['wins','rate','hits','hr','avg','so','best'],'$p':{'.read':auth,'.write':publicWrite+f" && (newData.exists() || {val(nextUser,'listed')}!==true || !{nextTotal}.exists())",**card}}
+# v2. Never erase old batting fields or increment them in a new aggregate.
+for node in [s['totals']['$u'],s['modes']['$u']['$key']]:
+ for k in lineKeys+['so','walks','allowed','defense','against','homers']:
+  node[k]={'.validate':'newData.val()===data.val()'}
+  node['.validate']+=f" && newData.child('{k}').val()===data.child('{k}').val()"
+directory=afterRoot+".child('directory')"
+s['users']['$u']['.validate']+=f" && (!{directory}.child({nextPid}).exists() || ({c('listed')}===true && {directory}.child({nextPid}).val()==={c('name')}))"
+s['users']['$u']['.write']+=" && (newData.exists() || (!newData.parent().parent().child('directory').child(data.child('pid').val()).exists() && !newData.parent().parent().child('cards').child(data.child('pid').val()).exists()))"
+s['directory']={'.read':auth+' && query.limitToFirst!=null && query.limitToFirst<=20 && query.orderByKey', '$p':{'.write':publicWrite,'.validate':allof(val(nextUser,'listed')+'===true','newData.val()==='+val(nextUser,'name'))}}
+s['cpuUsed']={'$u':{**owner(),'.write':own+' && '+clean,'$id':{'.write':allof(own,create,'newData.val()===true',"newData.parent().parent().parent().child('current').child($u).child('id').val()===$id")}}}
+cid=c('id')
+oldGame="root.child('spark1/games').child("+cid+")"
+isHost=val(oldGame,'host/pid')+'==='+pid
+isA=f"(({isHost}?{val(oldGame,'host/side')}:{val(oldGame,'guest/side')})===0)"
+proof=[member(oldGame,pid),oldGame+".hasChild('agree')",c('at')+'==='+val(oldGame,'confirmed'),c('mode')+'==='+val(oldGame,'result/mode'),val(nextTotal,'last')+'==='+cid,f"!{before('used')}.child({cid}).exists()"]
+for k,key in dict(runs='runs',against='runs',hits='hits',hr='hr',ab='ab',so='k').items():
+ a,b=('ba' if k in ('against','so') else 'ab')
+ proof.append(c(k)+f"===({isA}?{val(oldGame,'result/'+a+'/'+key)}:{val(oldGame,'result/'+b+'/'+key)})")
+cpuProof=allof(cid+".matches(/^cpu[a-f0-9]{32}$/)",f"!{before('cpuUsed')}.child({cid}).exists()",f"{after('cpuUsed')}.child({cid}).val()===true")
+cards=afterRoot+".child('cards').child("+pid+")"
+checks=[c('ab')+'<='+c('runs')+'+6*'+c('rounds'),c('hits')+'<='+c('runs')+'+6*'+c('rounds'),c('so')+'<=3*'+c('rounds'),c('rounds')+">=("+c('mode')+"==='3'?3:("+c('mode')+"==='5'?5:7))",c('runs')+'!=='+c('against'),c('hits')+'<='+c('ab'),c('hr')+'<='+c('runs'),c('hr')+'<='+c('hits'),f"({c('type')}==='cpu'?({cpuProof}):({allof(*proof)}))"]
+for suffix,source in [("'all'",nextTotal),(c('mode'),after('modes')+'.child('+c('mode')+')')]:
+ path=f".child('cards').child({pid}).child({c('type')}+{suffix}).child('games')"
+ old="root.child('spark1')"+path
+ checks.append(f"{afterRoot}{path}.val()===({old}.exists()?{old}.val()+1:({c('type')}==='cpu'?1:{source}.child('games').val()))")
+s['current']={'$u':{**owner(),'.write':own+' && (('+user+'.exists() && newData.exists()) || ('+clean+'))',**obj({'id':'newData.isString()','type':"newData.val()==='cpu'||newData.val()==='net'",'mode':"newData.isString() && newData.val().matches(/^[357]$/)",'at':"newData.isNumber() && newData.val()>0 && newData.val()<=now+300000",**{k:f"newData.isNumber() && newData.val()>=0 && newData.val()<=10000 && newData.val()%1===0" for k in ['runs','against','hits','hr','ab','so','rounds']}},allof(*checks))}}
+parent="newData.parent().parent().parent()"
+e=parent+".child('current').child(auth.uid)"
+ev=lambda k:val(e,k)
+win=ev('runs')+'>'+ev('against')
+isAll="$key==="+ev('type')+"+'all'"
+def legacy(k):
+ t=parent+".child('totals').child(auth.uid)"
+ m=parent+".child('modes').child(auth.uid).child("+ev('mode')+")"
+ return f"({isAll}?{val(t,k)}:{val(m,k)})"
+def prev(k):return f"(data.exists()?{val('data',k)}:0)"
+fields={k:'newData.isNumber()' for k in ['games','wins','best','streak']}
+card=obj(fields)
+card['.write']=allof(auth,pid+'===$p','newData.exists()',f"({isAll} || $key==={ev('type')}+{ev('mode')})",ev('id')+'!=='+val(before('current'),'id'))
+for k,op in dict(games=prev('games')+'+1',wins=prev('wins')+f"+({win}?1:0)",streak=f"({win}?{prev('streak')}+1:0)",best=f"({prev('best')}>{c('streak')}?{prev('best')}:{c('streak')})").items():
+ card['.validate']+=f" && {c(k)}===({ev('type')}==='net'?{legacy(k)}:{op})"
+# An initial legacy copy can only come from the authenticated owner's old
+# aggregate, with no high scores, and never replaces a populated card.
+normalWrite=card['.write']
+for key,v in dict(runs=ev('runs'),hits=ev('hits'),hr=ev('hr'),so=ev('so'),margin=ev('runs')+'-'+ev('against'),avg=ev('hits')+'/'+ev('ab')).items():
+ valid={'margin':win,'avg':ev('ab')+'>0'}.get(key,'true')
+ old=val('data',key+'/v')
+ update=f"({valid} && (!data.hasChild('{key}') || {v}>{old}))"
+ card[key]=obj({'at':'newData.isNumber()','v':'newData.isNumber()'})
+ for sub,expr in [('v',v),('at',ev('at'))]:
+  path=key+'/'+sub
+  card['.validate']+=f" && ({isAll}?!newData.hasChild('{key}'):{c(path)}===({update}?{expr}:{val('data',path)}))"
+def old_count(k):
+ n=before('modes')
+ return '('+' : '.join([f"$key==='net{m}'?{val(n,str(m)+'/'+k)}" for m in [3,5,7]]+[val(before('totals'),k)])+')'
+migration=allof(auth,pid+'===$p',create,"$key.matches(/^net(all|3|5|7)$/)",*[c(k)+'==='+old_count(k) for k in ['wins','games','streak','best']],*[f"!newData.hasChild('{k}')" for k in ['runs','hits','hr','avg','margin','so']])
+card['.write']=f"({normalWrite}) || ({migration})"
+card['.validate']=f"({card['.validate']}) || ({migration})"
+s['totals']['$u']['.validate']+=f" && {val(after('current'),'id')}==={c('last')} && {val(after('current'),'type')}==='net'"
+s['cards']={'$p':{'.read':auth+" && ("+pid+"===$p || root.child('spark1/directory').child($p).exists() || root.child('spark1/board').child($p).exists())",'.write':allof(auth,pid+'===$p',clean),'$key':card}}
+
 fragment={'rules':{'spark1':s}}
 Path('database.records.fragment.json').write_text(json.dumps(fragment,indent=2)+'\n')
 local=Path('tests/database.local.json')
 fixture=json.loads(local.read_text())
 local.write_text(json.dumps({'rules':{'.read':False,'.write':False,'kickbaseRooms268':fixture['rules']['kickbaseRooms268'],**fragment['rules']}},indent=2)+'\n')
+
+prod=Path('database.rules.json')
+existing=json.loads(prod.read_text())
+existing['rules']['spark1']=s
+prod.write_text(json.dumps(existing,indent=2)+'\n')
