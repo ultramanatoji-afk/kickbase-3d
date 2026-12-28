@@ -181,7 +181,12 @@ export function storeFor(fb){
   changes['current/'+uid]=event;
   for(const suffix of ['all',mode]){
    const k=type+suffix;
-   changes[cardsPath(p)+'/'+k]=advance(cards[k],event,suffix==='all');
+   const path=cardsPath(p)+'/'+k;
+   const next=advance(cards[k],event,suffix==='all');
+   // advance reuses the exact object for ties and for lower scores.
+   for(const [key,value] of Object.entries(next)){
+    if(!Object.hasOwn(peaks,key)||value!==cards[k]?.[key])changes[path+'/'+key]=value;
+   }
   }
   if(p.listed)changes['directory/'+p.pid]=p.name;
  }
@@ -273,9 +278,14 @@ export function storeFor(fb){
    if(await get(marker))return;
    const [old,format,versus,account]=await Promise.all([get(stats),get(mode),get(opp),readProfile()]);
    check(account?.pid===p.pid);
-   const total={...old,...advance(old,{runs:a.runs,against:b.runs},true),last:room,at:game.confirmed};
-   const changes={[stats]:total,[marker]:true,[mode]:{...format,...advance(format,{runs:a.runs,against:b.runs},true),last:room},
+   const total={...advance(old,{runs:a.runs,against:b.runs},true),last:room,at:game.confirmed};
+   const changes={[marker]:true,
     [opp]:{games:(versus?.games||0)+1,wins:(versus?.wins||0)+Number(a.runs>b.runs),last:room}};
+   const split={...advance(format,{runs:a.runs,against:b.runs},true),last:room};
+   // Leave historical batting totals in place without resubmitting them.
+   for(const [path,values] of [[stats,total],[mode,split]]){
+    for(const [key,value] of Object.entries(values))changes[path+'/'+key]=value;
+   }
    if(account.listed)changes['board/'+p.pid]=careerListing(account,total);
    await addCards(changes,account,room,'net',r.mode,a,b,game.confirmed);
    try{await patch(changes);return}catch(e){if(pass===2&&!await get(marker))throw e}
