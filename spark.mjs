@@ -197,8 +197,8 @@ export function storeFor(fb){
   await patch(changes);
   return {status:'saved'};
  }
- async function standings({metric,page=0,kind='all',mode='all'}){
-  const p=await readProfile(),rows=[];
+ async function leaders(){
+  const p=await readProfile();
   const people=new Map();
   for(const source of ['directory','board']){
    let cursor;
@@ -216,14 +216,21 @@ export function storeFor(fb){
     if(n<20)break;
    }while(cursor);
   }
-  const list=[...people];
+  const list=[...people],entries=[];
   for(let i=0;i<list.length;i+=12)await Promise.all(list.slice(i,i+12).map(async([id,{name,legacy}])=>{
    const cards=await get('cards/'+id)||{};
-   cards.netall??=legacy;
-   const s=summary(cards,kind,mode),record=s.records[metric],value=record?.v??s[metric];
-   if(!s.games||value==null||metric==='rate'&&s.games<limits.rate)return;
-   rows.push({name,value,record,games:s.games,self:id===p?.pid,id});
+   if(legacy)cards.netall??=legacy;
+   entries.push({name,cards,self:id===p?.pid,id});
   }));
+  return entries;
+ }
+ async function standings({metric,page=0,kind='all',mode='all',snapshot}){
+  const rows=[];
+  for(const {name,cards,self,id} of snapshot||await leaders()){
+   const s=summary(cards,kind,mode),record=s.records[metric],value=record?.v??s[metric];
+   if(!s.games||value==null||metric==='rate'&&s.games<limits.rate)continue;
+   rows.push({name,value,record,games:s.games,self,id});
+  }
   rows.sort((a,b)=>b.value-a.value||a.id.localeCompare(b.id));
   rows.forEach((r,i)=>{delete r.id;r.rank=i&&rows[i-1].value===r.value?rows[i-1].rank:i+1});
   return {mine:rows.find(r=>r.self)?.rank,rows:rows.slice(page*20,page*20+20),more:rows.length>20*(page+1)};
@@ -328,6 +335,7 @@ export function storeFor(fb){
    }
    case 'register':case 'edit':return save(q);
    case 'delete':return remove();
+   case 'leaders':return leaders();
    case 'ranking':return standings({...q,kind:q.kind||'net'});
    case 'cards':return cardsFor(await readProfile());
    case 'cpu':return cpu(q);

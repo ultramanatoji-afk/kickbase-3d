@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python -m pip install playwright
-          python -m playwright install --with-deps ${{ matrix.engine }}
+          if [ "${{ matrix.engine }}" != chromium ]; then python -m playwright install --with-deps ${{ matrix.engine }}; fi
           mkdir -p ../bench && cp vendor/three.*.js ../bench/
           CHROME="$(which google-chrome)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python -u tests/compat.py ${{ matrix.engine }}
   rendezvous:

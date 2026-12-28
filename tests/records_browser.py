@@ -194,6 +194,8 @@ try:
  click(g,'戻る');click(g,'アカウント削除')
  g.wait_for_selector('#records',state='hidden')
  print('rename, opt-out, deletion OK')
+ n.tap('#titleCpu');n.tap('#lineupStart')
+ assert run(n,"match.score[localSide]=99;hits[localSide]=99;restoreTitle();!cpuSession&&!Object.keys(localStorage).some(k=>k.startsWith('kb.completed.'))")
  n.tap('#titleCpu');n.select_option('#innings','3');n.tap('#lineupStart')
  assert run(n,"!!cpuSession && !Object.keys(localStorage).some(k=>k.startsWith('kb.completed.'))")
  n.context.set_offline(True)
@@ -217,6 +219,55 @@ try:
    await denied(()=>write('spark1/cards/'+pid+'/cpu3/games',77))
  })()""")
  print('CPU offline completion, resume and dedup OK')
+ for mode in [5,7]:
+  assert run(n,'''(async()=>{
+   const innings=%d,rounds=innings+1;
+   const rows=[0,1].map(()=>Array.from({length:rounds},()=>[0,3,0,0,0,0,3,0]));
+   rows[1][rounds-1]=[1,1,1,0,1,0,0,0];
+   const q={...savedCPU,side:1,id:'cpu'+crypto.randomUUID().replaceAll('-',''),
+    result:{innings,over:true,rows,hits:[0,1],score:[0,1]}};
+   const {store,write,denied,pid,f}=testDB;
+   await store(q);await store(q);
+   const cards=await store({op:'cards'}),v=cards['cpu'+innings];
+   const bad={...q,pid:'0'.repeat(32)};
+   let refused=false;try{await store(bad)}catch{refused=true}
+   return refused&&v.games===1&&v.wins===1&&v.hr.v===1&&v.so.v===3*rounds&&
+    await denied(()=>write('spark1/current/'+f.uid+'/hits',999999))
+  })()'''%mode)
+ print('CPU extras, walkoff, foreign owner and invalid values OK')
+ run(n,"restoreTitle();true")
+ n.tap('#playerProfile');click(n,'最高記録')
+ n.wait_for_selector('#records .recordsGrid')
+ assert '最多得点' in n.inner_text('#records')
+ n.locator('[aria-label="対戦形式"]').select_option('cpu')
+ n.locator('#records [aria-label="規定回数"]').select_option('3')
+ assert 'CPU 3回' in n.inner_text('#records')
+ assert n.evaluate('records.scrollWidth<=records.clientWidth')
+ click(n,'戻る');click(n,'ランキング')
+ n.locator('[aria-label="種類"]').select_option('records')
+ n.wait_for_selector('#records table')
+ assert '達成日' in n.inner_text('#records')
+ assert n.evaluate('records.scrollWidth<=records.clientWidth')
+ click(n,'戻る');click(n,'閉じる')
+ # Seed only a loopback demo namespace, never a configured Firebase host.
+ import urllib.request
+ uid=run(n,'testDB.f.uid')
+ legacy=dict(games=6,wins=4,best=3,streak=1,hits=39)
+ req=urllib.request.Request('http://127.0.0.1:9015/spark1.json?ns=demo-kickbase-default-rtdb',method='PATCH',
+    data=json.dumps({'totals/'+uid:legacy,'modes/'+uid+'/5':legacy}).encode(),
+    headers={'Authorization':'Bearer owner','Content-Type':'application/json'})
+ with urllib.request.urlopen(req) as resp:assert resp.status==200
+ assert run(n,"""(async()=>{
+  const {store,read,f,pid,write,denied}=testDB;
+  await store({op:'me'});await store({op:'me'});
+  const cards=await store({op:'cards'});
+  return cards.netall.games===6&&cards.net5.wins===4&&cards.net5.best===3&&
+   !cards.net5.hits&&(await read('spark1/totals/'+f.uid)).hits===39&&
+   await denied(()=>write('spark1/cards/'+pid+'/net5/best',90))
+ })()""")
+ print('idempotent legacy migration without synthetic records OK')
+ assert run(n,"testDB.store({op:'edit',listed:false,name:'七',home:{tower:'none'}}).then(()=>true)")
+
  assert run(n,'''(async()=>{
   const {f,d,denied,write}=testDB;
   await f.authSdk.signOut(f.auth);

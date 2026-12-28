@@ -30,7 +30,7 @@ export function mountProfile(auth,trigger,marker){
 #records .housing{display:flex;gap:6px}
 #records .housing select{flex:1;min-width:0}
 @media(max-height:450px){#records p{margin:4px 0}#records header{padding:4px 0}#records input,#records select,#records button{margin:3px 0;height:36px}}
-#records select[aria-label]{width:auto;max-width:100%;margin:2px}
+#records section>select[aria-label]{display:inline-block;width:auto;max-width:100%;margin:2px}
 #records .recordsGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 #records .recordsGrid span{background:#202831;border-radius:8px;padding:7px;color:#bccbd9;font-size:13px}
 #records b{display:block;color:white;font-size:17px}
@@ -46,7 +46,7 @@ export function mountProfile(auth,trigger,marker){
   return Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>[k,JSON.parse(localStorage.getItem(k))]).sort((a,b)=>a[1].at-b[1].at);
  }
  async function flush(){
-  if(flushing)return flushing;
+  if(flushing){await flushing;return flush()}
   flushing=(async()=>{
    if(!navigator.onLine)return;
    for(const [key,q] of pending()){
@@ -54,12 +54,13 @@ export function mountProfile(auth,trigger,marker){
     if(!a||a.uid!==q.uid||a.pid!==q.pid)continue;
     const r=await api(q,null,q.uid);
     if(r.status==='saved'||r.status==='conflict'||r.status==='excluded')localStorage.removeItem(key);
-    else break;
+    else if(q.op==='cpu')break;
    }
   })().finally(()=>flushing=null);
   return flushing;
  }
  function replay(){flush().catch(()=>{})}
+ window.addEventListener('pageshow',replay);
  window.addEventListener('online',replay);
  function queue(q){
   const k=prefix+(q.id||q.room);
@@ -108,14 +109,16 @@ export function mountProfile(auth,trigger,marker){
   await api(q,null,me.uid);
   await refresh();home();
  }
+ let leaderSnapshot;
  function home(){
+  leaderSnapshot=null;
   clear('プロフィール');
   if(me.registered){
    content.append(el('h3',me.name),el('p',homeText(me.home)+' ・ 非公開'));
    button('登録情報の変更',()=>edit(true));
    button('通算成績',()=>stats());button('最高記録',()=>stats(true));
   }else button('プレイヤー登録',()=>edit(false));
-  button('ランキング',()=>rank());
+  button('ランキング',async()=>{leaderSnapshot=await api({op:'leaders'});await rank()});
 
   if(me.registered)button('アカウント削除',async()=>{
    if(!confirm('登録情報・通算成績を削除します。元に戻せません。'))return;
@@ -206,7 +209,7 @@ export function mountProfile(auth,trigger,marker){
   if(metric==='best'&&kind==='all')metric='wins';
   const high=Object.hasOwn(peaks,metric),fields={...(high?peaks:career)};
   if(kind==='all')delete fields.best;
-  const result=await api({op:'ranking',metric,page,kind,mode});
+  const result=await api({op:'ranking',metric,page,kind,mode,snapshot:leaderSnapshot});
   clear('非公式ランキング');
   select('種類',{career:'通算成績',records:'最高記録'},high?'records':'career',k=>rank(k==='career'?'wins':'runs',0,kind,mode));
   filters(kind,mode,(k,m)=>rank(metric,0,k,m));
@@ -223,7 +226,7 @@ export function mountProfile(auth,trigger,marker){
   back();
  }
  dialog.querySelector('button').onclick=()=>dialog.close();
- dialog.onclose=()=>content.replaceChildren();
+ dialog.onclose=()=>{content.replaceChildren();leaderSnapshot=null};
  function unavailable(){
   clear('プロフィール');
   content.append(el('p','登録サービスに接続できません。ゲストでもすべての対戦を利用できます。'));
