@@ -40,7 +40,9 @@
   for(let i=0;i<1500&&relay;i++)updateRelay(1/60,i*1000/60);
   ok(!relay&&possession&&count.outs===0,'safe reception');
   resetMatch();beginRunning();holdBall(f);
-  startRunnerThrow();ok(relay.stage==='runner'&&relay.duration>0,'throw to runner');
+  startRunnerThrow();ok(relay.stage==='aim'&&possession===f,'plant');
+  for(let i=0;i<30&&relay?.stage==='aim';i++)updateRelay(1/60,gameTime());
+  ok(relay.stage==='runner'&&relay.duration>0,'throw to runner');
   resetMatch();beginRunning();holdBall(f);checkBase(1,f,runningPlay.batter);
   ok(count.outs===1,'force out');
   resetMatch();match.inning=7;match.side=1;match.lines[1][6]=0;addRun();updateMatch(1e8);
