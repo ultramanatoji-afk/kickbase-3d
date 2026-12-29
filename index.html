@@ -912,7 +912,7 @@ function unitAbility(v){
 const factor=(v,spread=.20)=>1+(unitAbility(v)*2-1)*spread;
 const runSpeed=r=>{
  const u=unitAbility(r.ability.run);
- return 10*(.5+.5*u)*(r.base===0?1.06+.06*u:1.02+.025*u);
+ return r.base===0 ? 6.15+5*u : 10*(.5+.5*u)*(1.02+.025*u);
 };
 const fieldRunSpeed=f=>8.625*(.5+.5*unitAbility(fieldAbility(f).run));
 const throwSpeed=f=>30.54*(.35+.65*unitAbility(fieldAbility(f).arm));

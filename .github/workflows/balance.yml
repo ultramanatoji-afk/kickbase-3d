@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        batch: [ES, FA, GS, GSfast, FCfast, SS, SG, low, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        batch: [ES, FA, GS, GSfast, FCfast, SS, SG, AS, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,12 +29,10 @@ jobs:
             fi
           else
             case "$batch" in
-              ES) rank=E;; FA) rank=F;; GS) rank=G;; GSfast) rank=D;; FCfast) rank=C;; SS) rank=S;; SG) rank=A;; low) rank=B;;
+              ES) rank=E;; FA) rank=F;; GS) rank=G;; GSfast) rank=D;; FCfast) rank=C;; SS) rank=S;; SG) rank=A;; AS) rank=B;;
             esac
             python tests/balance.py current 4 out/grid-$rank grid "$rank"
-            if [[ "$batch" != low ]]; then
               python tests/balance.py current 1000 out/pa-$batch "$batch"
-            fi
           fi
           python tests/sample_summary.py out/*
           if [[ "$batch" =~ ^[0-9]$ ]]; then
@@ -42,9 +40,7 @@ jobs:
             python tests/sample_summary.py out/original | sed 's/^MATCH /ORIGINAL /'
           else
             python tests/balance.py 1be8167 4 out/oldgrid grid "$rank"
-            if [[ "$batch" != low ]]; then
               python tests/balance.py 1be8167 1000 out/oldpa "$batch"
-            fi
             python tests/sample_summary.py out/old* | sed 's/^PLAYS /BEFORE /'
           fi
       - uses: actions/upload-artifact@v4
