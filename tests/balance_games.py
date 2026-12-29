@@ -1,17 +1,17 @@
 """Full games. Host simulation uses scripted inputs on both sides without transport."""
 from harness import page,run,browser,pw,root
-import json,subprocess,sys
+import os,json,subprocess,sys
 for ref in sys.argv[1:]:
  p=page(source=None if ref=='current' else subprocess.check_output(['git','show',ref+':index.html']).decode())
- for mode in ('cpu','host'):
+ for mode in os.getenv('MODES','cpu,host').split(','):
   for length in (3,5,7):
-   for seed in range(3):
+   for seed in range(int(os.getenv('FIRST',0)),int(os.getenv('FIRST',0))+(int(os.getenv('GAMES',3)) if length==7 else int(os.getenv('SHORT',3)))):
     data=run(p,"""(()=>{
      const [mode,n,seed0]=CONFIG,orig=nextBatter,clock=performance.now,events=[];
      let t=10000,trigger,offset,lift;
      try{
       performance.now=()=>t;window.seed=881+seed0;netMode=mode;online=null;localSide=0;resetMatch();choosingLineup=false;settings.innings=n;
-      nextBatter=(h,k)=>{events.push([match.side,match.inning,h?k==='HOME RUN'?'HR':k==='2BH'?'2BH':'H':'-',batterAbility().power]);orig(h,k)};
+      nextBatter=(h,k)=>{events.push([match.side,match.inning,h?k==='HOME RUN'?'HR':k==='2BH'?'2BH':'H':k||'-',batterAbility().power,runningPlay?.retired?.size||0]);orig(h,k)};
       for(let tick=0;!match.over&&tick<180000;tick++){
        if(!runningPlay&&!ballState.active){
         t+=11000;nextPitchAt=0;updateMatch(t);if(match.over)break;

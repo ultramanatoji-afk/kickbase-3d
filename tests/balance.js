@@ -7,7 +7,7 @@
  beginRunning=()=>{
   orig();runner=runningPlay.batter;
   const v=ballState.vel;
-  rec={kick:t,v:v.length(),vz:v.z,vy:v.y,x:v.x,eta:Math.hypot(runner.model.position.x-basePoints[1].x,runner.model.position.z-basePoints[1].z)/runSpeed(runner)};
+  rec={origin:ballState.pos.toArray(),range:0,kick:t,v:v.length(),vz:v.z,vy:v.y,x:v.x,eta:Math.hypot(runner.model.position.x-basePoints[1].x,runner.model.position.z-basePoints[1].z)/runSpeed(runner)};
  };
  holdBall=(f,...args)=>{if(rec&&rec.caught==null){rec.caught=t;rec.fielder=fielders.indexOf(f);rec.z=ballState.pos.z}return catchBall(f,...args)};
  checkBase=(b,...args)=>{if(b===1&&rec)rec.base??=t;return base(b,...args)};
@@ -38,11 +38,13 @@
      }
      t+=1000/60;simulate(1/60,t);
      if(rec){
+      if(!rec.caught&&ballState.phase==='hit')rec.range=Math.max(rec.range,Math.hypot(ballState.pos.x-rec.origin[0],ballState.pos.z-rec.origin[2]));
+      if(fielders.some(f=>Math.hypot(f.model.position.x-f.x,f.model.position.z-f.z)>.03))rec.motion??=t;
       rec.q??=ballState.contactQuality;
       if(runningPlay?.error)rec.miss=true;
       const first=fielders[1].model.position;
       if(Math.hypot(first.x-basePoints[1].x,first.z-basePoints[1].z)<.1)rec.cover??=t;
-      if(runner.model.position.z!==KICKER.z)rec.start??=t;
+      if(Math.hypot(runner.model.position.x-KICKER.x,runner.model.position.z-KICKER.z)>.001)rec.start??=t;
       if(fieldChaser)rec.chase??=t;
       if(ballState.passedMinimum)rec.red??=t;
       if(runner.base>=1)rec.arrive??=t;
