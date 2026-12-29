@@ -79,26 +79,32 @@ for lag in [0,6,15,34]:
   assert max(abs(x-y) for x,y in zip(a,b))<1e-7,(lag,a,b)
  print('host/guest dodge lag',lag,'ticks OK')
 # Same aimed throw for each timing. Host emits a single accepted input.
-for press,outs in [(-1,1),(4,0),(24,1)]:
+for x,z,lead,outs in [(25,28,-1,1),(25,28,15,1),(12,30,-1,1),(12,30,15,0),(12,30,1,1)]:
  for player,role in [(p,'host'),(g,'guest')]:
   run(player,init+"('"+role+"')")
   run(player,"""(()=>{
    const f=fielders[0];Object.assign(fieldAbility(f),{arm:74,accuracy:96});
-   f.model.position.set(25,0,28);holdBall(f);ballState.pos.copy(handPosition(f));
-   startRunnerThrow(runningPlay.batter);online.link.queue=[];return true
-  })()""")
+   f.model.position.set(PX,0,PZ);holdBall(f);ballState.pos.copy(handPosition(f));
+   startRunnerThrow(runningPlay.batter);
+   for(let j=0;j<30&&relay?.stage==='aim';j++)fixedStep();
+   if(relay?.stage!=='runner')throw Error('missing release');
+   online.link.queue=[];return true
+  })()""".replace("PX",str(x)).replace("PZ",str(z)))
  def advance(player,ticks):
   return run(player,"""(n=>{
    for(let i=0;i<n;i++)fixedStep();
    return [count.outs,relay?.stage,runners.length,document.querySelector('#resultFlash.show')?.textContent]
   })("""+str(ticks)+")")
+ flight=round(run(p,'relay.duration')*60)
+ press=flight-lead if lead>=0 else -1
+ print('release ticks',flight,press)
  if press>=0:
   for player in [p,g]:advance(player,press)
   g.click('#dodgeBtn')
   e=run(g,"online.link.queue.find(e=>e.kind==='action')")
   d=run(p,"incoming("+json.dumps(e)+");online.link.queue.find(e=>e.kind==='input')")
   run(g,'incoming('+json.dumps(d)+');true')
- steps=36-max(0,press)
+ steps=flight+6-max(0,press)
  a=advance(p,steps);b=advance(g,steps)
  assert a==b and a[0]==outs and a[2]==1-outs,(press,a,b)
  assert a[3]==('OUT!' if outs else None),a

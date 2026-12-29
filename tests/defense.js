@@ -41,7 +41,7 @@
    batter.base=1;batter.target=2;base(batter,1,3,1);base(P,1,4.3,1);
   }
   if(name==='lead'||name==='miss'||name==='double'){
-   base(first,1,1.8);
+   base(first,1,name==='lead'?3.8:1.8);
    coverAssignments.set(1,first);
   }
   if(name==='late'){base(batter,1,0,-.25);ok(!defensiveChoice(P),'late throw');}
