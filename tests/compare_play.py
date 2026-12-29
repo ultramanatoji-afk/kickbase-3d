@@ -7,7 +7,7 @@ data=collections.defaultdict(dict)
 games=collections.defaultdict(dict)
 for line in open(sys.argv[1]):
  m=re.search(r'\b(PLAYS|BEFORE|MATCH|ORIGINAL) (.*)',line)
- if not m:continue
+ if not m or not re.match(r'^(?:[A-Za-z]+ \{"|\[\d)',m.group(2)):continue
  build,text=m.groups()
  if build in ('PLAYS','BEFORE'):
   k,j=text.split(' ',1)
