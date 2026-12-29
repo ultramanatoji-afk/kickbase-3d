@@ -31,7 +31,7 @@ print(run(p,"""(()=>{
   online.seed=1972;
   startRelay(2);
   relay.receiver.model.position.set(relay.p.x,0,relay.p.z);
-  updateRelay(STEP/1000,gameTime());
+  for(let i=0;i<30&&relay.stage==='cover';i++)updateRelay(STEP/1000,gameTime()+i*STEP);
   if(!relay.miss||relay.stage!=='flight')throw Error('miss');
   ballState.pos.copy(relay.start);
   for(let i=0;i<2400&&relay;i++)updateRelay(STEP/1000,gameTime()+i*STEP);

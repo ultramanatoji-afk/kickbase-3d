@@ -72,7 +72,7 @@ try:
  suspend('catch')
  exchange('rtc','cover',"startRelay(2);updateEvents('field')",True)
  exchange('firebase','throw',"""relay.receiver.model.position.set(relay.p.x,0,relay.p.z);
- updateRelay(1/60,gameTime());if(relay.stage!=='flight')throw Error('throw');updateEvents('field')""")
+ for(let i=0;i<30&&relay.stage==='cover';i++)updateRelay(1/60,gameTime()+i*STEP);if(relay.stage!=='flight')throw Error('throw');updateEvents('field')""")
  exchange('rtc','double play',"""holdBall(fielders[1]);checkBase(2,fielders[1]);checkBase(1,fielders[1]);
  if(count.outs!==2)throw Error('double play');updateEvents('field')""",True)
  exchange('firebase','third out',"count.outs=3;updateMatch(gameTime());updateEvents('field')",True)

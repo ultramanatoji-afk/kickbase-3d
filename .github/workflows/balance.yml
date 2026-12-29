@@ -32,7 +32,7 @@ jobs:
               ES) rank=E;; FA) rank=F;; GS) rank=G;; GSfast) rank=D;; FCfast) rank=C;; SS) rank=S;; SG) rank=A;; AS) rank=B;;
             esac
             python tests/balance.py current 4 out/grid-$rank grid "$rank"
-              python tests/balance.py current 1000 out/pa-$batch "$batch"
+            python tests/balance.py current 1000 out/pa-$batch "$batch"
           fi
           python tests/sample_summary.py out/*
           if [[ "$batch" =~ ^[0-9]$ ]]; then
@@ -40,7 +40,7 @@ jobs:
             python tests/sample_summary.py out/original | sed 's/^MATCH /ORIGINAL /'
           else
             python tests/balance.py 1be8167 4 out/oldgrid grid "$rank"
-              python tests/balance.py 1be8167 1000 out/oldpa "$batch"
+            python tests/balance.py 1be8167 1000 out/oldpa "$batch"
             python tests/sample_summary.py out/old* | sed 's/^PLAYS /BEFORE /'
           fi
       - uses: actions/upload-artifact@v4
