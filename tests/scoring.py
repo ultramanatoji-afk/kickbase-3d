@@ -39,7 +39,8 @@ for n in (3,5,7):
  ok(!document.querySelector('#resultsByTeam,#batterLine,#finalStats,#batTotals,#history'),'no individual UI');
  start();match.inning++;load();hit('2BH');settle();
  ok(match.over&&match.score[1]===1&&teamHits(1)===1,'walkoff double');
- start();load();for(let i=0;i<4;i++)finalizeCall('BALL','test');settle();
+ start();load();for(let i=0;i<4;i++)finalizeCall('BALL','test');
+ ok(document.querySelector('#resultFlash.show')?.textContent==='WALK','walk banner');settle();
  ok(match.over&&!teamHits(1),'walkoff BB');
  start();ballState.active=true;ballState.phase='hit';beginRunning();registerFoul('test');
  ok(!teamHits(1)&&match.order[1]===0,'foul');
