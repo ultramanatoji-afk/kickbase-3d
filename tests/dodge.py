@@ -79,7 +79,7 @@ for lag in [0,6,15,34]:
   assert max(abs(x-y) for x,y in zip(a,b))<1e-7,(lag,a,b)
  print('host/guest dodge lag',lag,'ticks OK')
 # Same aimed throw for each timing. Host emits a single accepted input.
-for x,z,lead,outs in [(25,28,-1,1),(25,28,15,1),(12,30,-1,1),(12,30,15,0),(12,30,1,1)]:
+for x,z,lead,outs in [(25,28,-1,1),(25,28,15,1),(12,30,-1,1),(12,30,15,0),(12,30,4,1)]:
  for player,role in [(p,'host'),(g,'guest')]:
   run(player,init+"('"+role+"')")
   run(player,"""(()=>{
