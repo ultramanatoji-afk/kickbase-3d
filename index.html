@@ -1913,7 +1913,20 @@ function detectPlayerContact(now){
   // CPU and human use the same physical power limits.
   if(netMode==="cpu" && match.side!==localSide && deliberate){reflected.multiplyScalar(.88+randomPlay()*.24);reflected.x+=(randomPlay()-.5)*5;}
   if(deliberate){
-    kickPowerVelocity(reflected,batterAbility().power);
+    const batter=batterAbility();
+    kickPowerVelocity(reflected,batter.power);
+    // A flat touch on a late, rising foot absorbs pace. A foot driving
+    // forwards keeps the original power curve. Preserve the contact vector.
+    if(reflected.z>0 && swingLift<.25 && !document.body.dataset.lesson){
+      const strength=unitAbility(batter.power),skill=unitAbility(batter.contact);
+      const drive=clamp((bodyVel.z-7.5)/4.5,0,1);
+      const control=clamp((skill-.15)/.65,0,1)*(1-clamp((strength-.06)/.49,0,1));
+      const weight=(1-drive)*(1-swingLift/.25)*control;
+      const touch=Math.max(0,bodyVel.z)*(.55+.32*centerQuality);
+      reflected.multiplyScalar(1-weight*Math.max(0,1-touch/reflected.length()));
+      // A glancing impact transfers less energy at low contact and power.
+      reflected.multiplyScalar(1-.45*(1-strength)**2*(1-skill)**2*(1-centerQuality)**2*(1-swingLift/.25));
+    }
     // Boost airborne kicks only; low drives and grounders retain their trajectory.
     if(reflected.y>5 && centerQuality>.28 && reflected.z>0){
       const liftBlend=clamp((reflected.y-5)/10,0,1);
