@@ -1,7 +1,7 @@
 name: Development checks
 on:
   push:
-    branches: [config/spark-rules, develop/spark-records, develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1, develop/team-tutorial]
+    branches: [release/balance-421, config/spark-rules, develop/spark-records, develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1, develop/team-tutorial]
 permissions:
   contents: read
 jobs:
