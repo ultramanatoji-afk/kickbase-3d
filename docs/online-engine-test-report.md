@@ -70,3 +70,6 @@ tests/field-recovery.js で保持者、アウト数、進塁先を変更し、�
 
 ### 4.2.1
 [平蹴り比較](balance/README.md)。公開版の [CI](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/52435928903) は smoke と3ブラウザ成功。実機・実回線は未検証。開発版の Node 明示実行37件成功。
+
+## v4.3.0 統合 5fa86b3
+[CI](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/52437777027) と Node 明示実行37件成功。Firebase は本番候補ルールのエミュレーター。実機と本番データは未検証。[打席比較](v430/paired.txt) は両版各2560打席の全出力一致。列は型、打席、単打率、非飛球打球アウト、二塁打、HR、平均初速。[試合比較](v430/games.csv) は各18試合の全出力一致。hostは通信なしの入力再現。[模擬通信](v430/network.txt) 39件、投球3577組と打球1490組で最大座標差0。総量623545から623639バイト。[ゲスト](v430/guest.txt) と [投球](v430/frames.txt) はソフトウェア描画各3回。ゲスト平均12.22から12.49 FPS、p95平均144.47から116.67ms、終了時ヒープ平均24.22から26.15MB。実機の保証には使えない。

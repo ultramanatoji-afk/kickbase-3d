@@ -1,0 +1,54 @@
+8277832 fps 7.93
+cpu {'mean': 5.253, 'median': 4.05, 'p95': 16.7, 'maximum': 20.2}
+frames {'mean': 126.107, 'median': 116.65, 'p95': 250, 'maximum': 250}
+renders {'mean': 19.47, 'median': 15.55, 'p95': 40.2, 'maximum': 54.3}
+costs {'mean': 0.242, 'median': 0.1, 'p95': 1, 'maximum': 2.7}
+bytes 3196
+packets 2
+width 640
+height 180
+worktree fps 12.59
+cpu {'mean': 5.71, 'median': 3.95, 'p95': 10.6, 'maximum': 36.7}
+frames {'mean': 79.44, 'median': 83.2, 'p95': 116.6, 'maximum': 149.9}
+renders {'mean': 13.983, 'median': 12.15, 'p95': 27.5, 'maximum': 43.5}
+costs {'mean': 0.172, 'median': 0.1, 'p95': 0.5, 'maximum': 2.1}
+bytes 3196
+packets 2
+width 640
+height 180
+worktree fps 9.18
+cpu {'mean': 4.087, 'median': 3.55, 'p95': 6.2, 'maximum': 13.9}
+frames {'mean': 108.883, 'median': 100.0, 'p95': 166.6, 'maximum': 283.4}
+renders {'mean': 17.757, 'median': 13.1, 'p95': 40.1, 'maximum': 54.9}
+costs {'mean': 0.155, 'median': 0.1, 'p95': 0.4, 'maximum': 2.1}
+bytes 3196
+packets 2
+width 640
+height 180
+8277832 fps 12.68
+cpu {'mean': 5.24, 'median': 4.35, 'p95': 6.7, 'maximum': 26.7}
+frames {'mean': 78.887, 'median': 83.3, 'p95': 100.1, 'maximum': 116.7}
+renders {'mean': 13.38, 'median': 10.5, 'p95': 35.3, 'maximum': 38}
+costs {'mean': 0.18, 'median': 0.1, 'p95': 0.5, 'maximum': 1.7}
+bytes 3196
+packets 2
+width 640
+height 180
+8277832 fps 10.35
+cpu {'mean': 5.92, 'median': 4.55, 'p95': 20.1, 'maximum': 20.7}
+frames {'mean': 96.66, 'median': 83.3, 'p95': 183.4, 'maximum': 199.9}
+renders {'mean': 15.44, 'median': 11.9, 'p95': 40.1, 'maximum': 61.6}
+costs {'mean': 0.182, 'median': 0.1, 'p95': 0.6, 'maximum': 1.9}
+bytes 3196
+packets 2
+width 640
+height 180
+worktree fps 12.59
+cpu {'mean': 5.447, 'median': 4.9, 'p95': 8.7, 'maximum': 14}
+frames {'mean': 79.44, 'median': 83.3, 'p95': 100.1, 'maximum': 166.7}
+renders {'mean': 13.17, 'median': 11.65, 'p95': 27.7, 'maximum': 30.4}
+costs {'mean': 0.207, 'median': 0.1, 'p95': 0.5, 'maximum': 1.9}
+bytes 3196
+packets 2
+width 640
+height 180
