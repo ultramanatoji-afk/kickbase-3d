@@ -1,0 +1,5 @@
+KICKBASE — D.S. TOWERS I v4.5.0-dev
+CPU UI pass 0 3
+CPU UI pass 1 5
+CPU UI pass 0 7
+cache ['kickbase-shell-4.5.0-dev-icon7'] errors []

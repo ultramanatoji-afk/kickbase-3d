@@ -1,0 +1,16 @@
+buttons [{'x': 8, 'y': 282.5, 'width': 269.328125, 'height': 56}, {'x': 287.328125, 'y': 282.5, 'width': 269.34375, 'height': 56}, {'x': 566.671875, 'y': 282.5, 'width': 269.328125, 'height': 56}]
+collision, cooldown, return, CPU, recovery, labels OK
+host/guest dodge lag 0 ticks OK
+host/guest dodge lag 6 ticks OK
+host/guest dodge lag 15 ticks OK
+host/guest dodge lag 34 ticks OK
+release ticks 42 -1
+aimed throw -1 [1, 'recover', 0, 'OUT!']
+release ticks 42 27
+aimed throw 27 [1, 'recover', 0, 'OUT!']
+release ticks 19 -1
+aimed throw -1 [1, 'recover', 0, 'OUT!']
+release ticks 19 4
+aimed throw 4 [0, 'recover', 1, None]
+release ticks 19 15
+aimed throw 15 [1, 'recover', 0, 'OUT!']

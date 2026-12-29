@@ -33,22 +33,22 @@
   anticipateCovers(first,dt,now);ok(coverAssignments.get(1)===P,'pitcher cover');
   startRelay(1);
  }
- if(['carry','wall','tag','lead','miss','double','late','direct'].includes(name)){
+ if(['carry','wall','tag','lead','nearCover','miss','double','late','direct','closeDirect'].includes(name)){
   holdBall(P);b.passedMinimum=true;
   if(name==='carry')base(P,1,.4);
   if(name==='wall'||name==='double')base(P,2,-.45);
   if(name==='tag'){
    batter.base=1;batter.target=2;base(batter,1,3,1);base(P,1,4.3,1);
   }
-  if(name==='lead'||name==='miss'||name==='double'){
+  if(name==='lead'||name==='nearCover'||name==='miss'||name==='double'){
    base(first,1,name==='lead'?3.8:1.8);
    coverAssignments.set(1,first);
   }
   if(name==='late'){base(batter,1,0,-.25);ok(!defensiveChoice(P),'late throw');}
-  if(name==='direct'){P.model.position.set(7,0,12);ok(defensiveChoice(P)?.stage==='runner','direct choice');}
+  if(name==='direct'||name==='closeDirect'){P.model.position.set(name==='direct'?6:7,0,12);ok(defensiveChoice(P)?.stage==='runner','direct choice');}
   b.pos.copy(handPosition(P));
-  if(name==='miss'||name==='lead'&&mode!=='cpu')startRelay(1);
-  if(name==='direct'&&mode!=='cpu')startRunnerThrow();
+  if(name==='miss'||['lead','nearCover'].includes(name)&&mode!=='cpu')startRelay(1);
+  if(['direct','closeDirect'].includes(name)&&mode!=='cpu')startRunnerThrow();
  }
  let moved=false,early=false,lead=false,miss=false,stage='',previous=null;
  const trace=[],roles=[],steps=[];
@@ -95,6 +95,8 @@
  if(name==='lead')ok(lead&&count.outs===1,'early throw');
  if(name==='miss')ok(miss&&possession&&!relay&&steps.includes('recover'),'recovery');
  if(name==='double')ok(count.outs===2,'double play');
+ if(name==='nearCover')ok(steps.includes('flight')&&count.outs===1,'near cover');
+ if(name==='closeDirect')ok(count.outs===1&&b.reason.includes(mode==='cpu'?'タッチアウト':'命中'),'close play');
  if(name==='direct')ok(count.outs===1&&b.reason.includes('命中'),'runner throw');
  if(name==='late')ok(!relay&&count.outs===0,'unnecessary throw');
  return {trace,steps,roles,events:online?.link.queue||[],corrections:online?.link.stats.corrections};
