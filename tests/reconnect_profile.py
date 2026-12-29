@@ -25,7 +25,7 @@ for version in [baseline,'current','current',baseline,baseline,'current']*int(os
    prev=now;
   }
   const mean=frames.reduce((x,y)=>x+y)/frames.length;
-  return {mean,fps:1000/mean,p95:frames.sort((a,b)=>a-b)[45],width:canvas.width,height:canvas.height}
+  return {heap:performance.memory?.usedJSHeapSize,mean,fps:1000/mean,p95:frames.sort((a,b)=>a-b)[45],width:canvas.width,height:canvas.height}
  })()""")
  print(version,data)
  p.close()

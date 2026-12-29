@@ -89,6 +89,42 @@ export function appendRank(state,pid,v,metric,self){
 }
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const outstanding=new Map();
+export const career={games:'試合',wins:'勝利',losses:'敗戦',rate:'勝率',best:'最大連勝'};
+export const peaks={runs:'最多得点',margin:'最大得点差',hits:'最多安打',hr:'最多本塁打',avg:'最高打率',so:'最多奪三振'};
+export function counts(old={}){
+ const {games=0,wins=0,best=0,streak=0}=old||{};
+ return {games,wins,best,streak};
+}
+export function advance(old,event,all=false){
+ const {runs,against,hits,hr,ab,so,at}=event;
+ const win=runs>against;
+ const n=counts(old);
+ n.games++;n.wins+=+win;n.streak=win?n.streak+1:0;n.best=Math.max(n.best,n.streak);
+ if(!all){
+  for(const [key,value] of Object.entries({runs,margin:win?runs-against:null,hits,hr,avg:ab?hits/ab:null,so})){
+   if(value!=null&&(!old?.[key]||value>old[key].v))n[key]={v:value,at};
+   else if(old?.[key])n[key]=old[key];
+  }
+ }
+ return n;
+}
+export function summary(cards,kind='all',mode='all'){
+ const out={games:0,wins:0,records:{}};
+ for(const type of kind==='all'?['cpu','net']:[kind]){
+  const s=cards[type+mode]||{};
+  out.games+=s.games||0;out.wins+=s.wins||0;
+  if(kind!=='all')out.best=s.best||0;
+  for(const m of mode==='all'?[3,5,7]:[mode]){
+   for(const key of Object.keys(peaks)){
+    const a=cards[type+m]?.[key],b=out.records[key];
+    if(a&&(!b||a.v>b.v||a.v===b.v&&a.at<b.at))out.records[key]={...a,type,m};
+   }
+  }
+ }
+ out.losses=out.games-out.wins;out.rate=out.games?out.wins/out.games:0;
+ return out;
+}
+
 export function storeFor(fb){
  const {dbSdk:d,db,uid}=fb;
  const ref=k=>d.ref(db,'spark1/'+k);
@@ -103,7 +139,10 @@ export function storeFor(fb){
   const p=profile(q.name,q.home,q.listed,pid);
   const changes={[user]:p,['names/'+pid]:p.name};
   if(!current)changes['owners/'+pid]=uid;
-  else changes['board/'+pid]=listing(p,await get(stats));
+  else {
+   changes['board/'+pid]=careerListing(p,await get(stats));
+   changes['directory/'+pid]=p.listed?p.name:null;
+  }
   await patch(changes);
  }
  async function remove(){
@@ -111,30 +150,95 @@ export function storeFor(fb){
   // Keep only a false tombstone. A public player key must never be claimed again.
   const changes=Object.fromEntries([user,stats,used,'names/'+pid,'board/'+pid,'modes/'+uid,'rivals/'+uid,'pending/'+uid].map(k=>[k,null]));
   changes['owners/'+pid]=false;
+  for(const k of ['directory/'+pid,'cards/'+pid,'current/'+uid,'cpuUsed/'+uid])changes[k]=null;
   await patch(changes);
   await fb.authSdk.deleteUser(fb.auth.currentUser);
  }
- async function rankings(metric,page){
-  check(Object.hasOwn(metrics,metric)&&Number.isInteger(page)&&page>=0);
-  const p=await readProfile(),self=p?.listed?p.pid:null;
-  const own=self?await get('board/'+self):null;
-  const state={n:0,mine:null},rows=[];
-  let cursor=null,more=false;
-  // Read bounded pages. Stop as soon as the display and personal rank are known.
-  do{
-   const constraints=[d.orderByChild(metric),cursor?d.startAfter(cursor.value,cursor.key):d.startAt(-Number.MAX_SAFE_INTEGER),d.limitToFirst(20)];
-   const snap=await d.get(d.query(ref('board'),...constraints));
-   let count=0;
-   snap.forEach(child=>{
-    const v=child.val();
-    cursor={value:v[metric],key:child.key};count++;
-    const row=appendRank(state,child.key,v,metric,self);
-    if(state.n>page*20&&state.n<=page*20+20)rows.push(row);
-    if(state.n>page*20+20)more=true;
-   });
-   if(count<20||more&&(own?.[metric]==null||state.mine))break;
-  }while(cursor);
-  return {rows,more,mine:state.mine};
+ const cardsPath=p=>'cards/'+p.pid;
+ async function cardsFor(p){
+  const cards=await get(cardsPath(p))||{};
+  if(!cards.netall){
+   const [total,modes]=await Promise.all([get(stats),get('modes/'+uid)]);
+   if(total)cards.netall=counts(total);
+   for(const m of [3,5,7])if(modes?.[m])cards['net'+m]??=counts(modes[m]);
+  }
+  return cards;
+ }
+ async function migrate(p){
+  const path=cardsPath(p);
+  if(await get(path+'/netall'))return;
+  const total=await get(stats);
+  if(!total)return;
+  const modes=await get('modes/'+uid);
+  const updates={[path+'/netall']:counts(total)};
+  for(const m of [3,5,7])if(modes?.[m])updates[path+'/net'+m]=counts(modes[m]);
+  if(p.listed)updates['directory/'+p.pid]=p.name;
+  await patch(updates);
+ }
+ async function addCards(changes,p,id,type,mode,a,b,at){
+  const cards=await cardsFor(p);
+  const event={id,type,mode:String(mode),rounds:Math.max(a.innings,b.innings),runs:a.runs,against:b.runs,hits:a.hits,hr:a.hr,ab:a.ab,so:b.k,at};
+  changes['current/'+uid]=event;
+  for(const suffix of ['all',mode]){
+   const k=type+suffix;
+   const path=cardsPath(p)+'/'+k;
+   const next=advance(cards[k],event,suffix==='all');
+   // advance reuses the exact object for ties and for lower scores.
+   for(const [key,value] of Object.entries(next)){
+    if(!Object.hasOwn(peaks,key)||value!==cards[k]?.[key])changes[path+'/'+key]=value;
+   }
+  }
+  if(p.listed)changes['directory/'+p.pid]=p.name;
+ }
+ async function cpu(q){
+  const {id,side,result,at}=q;
+  check([0,1].includes(side)&&/^cpu[a-f0-9]{32}$/.test(id));
+  const teams=validate(result),p=await readProfile();
+  check(p&&p.pid===q.pid);
+  const key='cpuUsed/'+uid+'/'+id;
+  if(await get(key))return {status:'saved'};
+  const changes={[key]:true};
+  await addCards(changes,p,id,'cpu',result.innings,teams[side],teams[1-side],at);
+  await patch(changes);
+  return {status:'saved'};
+ }
+ async function leaders(){
+  const p=await readProfile();
+  const people=new Map();
+  for(const source of ['directory','board']){
+   let cursor;
+   do{
+    const q=[d.orderByKey(),d.limitToFirst(20)];
+    if(cursor)q.push(d.startAfter(cursor));
+    const snap=await d.get(d.query(ref(source),...q));
+    let n=0;
+    snap.forEach(child=>{
+     const v=child.val(),id=child.key;
+     cursor=id;n++;
+     if(source==='directory')people.set(id,{name:v});
+     else people.set(id,{...people.get(id),name:v.name,legacy:{games:v.games,wins:-v.wins,best:-v.best}});
+    });
+    if(n<20)break;
+   }while(cursor);
+  }
+  const list=[...people],entries=[];
+  for(let i=0;i<list.length;i+=12)await Promise.all(list.slice(i,i+12).map(async([id,{name,legacy}])=>{
+   const cards=await get('cards/'+id)||{};
+   if(legacy)cards.netall??=legacy;
+   entries.push({name,cards,self:id===p?.pid,id});
+  }));
+  return entries;
+ }
+ async function standings({metric,page=0,kind='all',mode='all',snapshot}){
+  const rows=[];
+  for(const {name,cards,self,id} of snapshot||await leaders()){
+   const s=summary(cards,kind,mode),record=s.records[metric],value=record?.v??s[metric];
+   if(!s.games||value==null||metric==='rate'&&s.games<limits.rate)continue;
+   rows.push({name,value,record,games:s.games,self,id});
+  }
+  rows.sort((a,b)=>b.value-a.value||a.id.localeCompare(b.id));
+  rows.forEach((r,i)=>{delete r.id;r.rank=i&&rows[i-1].value===r.value?rows[i-1].rank:i+1});
+  return {mine:rows.find(r=>r.self)?.rank,rows:rows.slice(page*20,page*20+20),more:rows.length>20*(page+1)};
  }
  async function opponents(cursor){
   const args=[d.orderByKey(),d.limitToFirst(21)];
@@ -159,6 +263,10 @@ export function storeFor(fb){
   await patch({[path]:{pid:p.pid,side,at:d.serverTimestamp()}});
   return true;
  }
+ function careerListing(p,s){
+  if(!p.listed||!s?.games)return null;
+  return {games:s.games,name:p.name,wins:-s.wins,best:-s.best,...(s.games>=limits.rate?{rate:-s.wins/s.games}:{})};
+ }
  async function applyConfirmed(room,p,game){
   const r=game.result;
   check(r&&game.agree===r.hash&&game.host.side!==game.guest.side);
@@ -170,10 +278,16 @@ export function storeFor(fb){
    if(await get(marker))return;
    const [old,format,versus,account]=await Promise.all([get(stats),get(mode),get(opp),readProfile()]);
    check(account?.pid===p.pid);
-   const total={...increment(old||{},a,b),last:room,at:game.confirmed};
-   const changes={[stats]:total,[marker]:true,[mode]:{...increment(format||{},a,b),last:room},
+   const total={...advance(old,{runs:a.runs,against:b.runs},true),last:room,at:game.confirmed};
+   const changes={[marker]:true,
     [opp]:{games:(versus?.games||0)+1,wins:(versus?.wins||0)+Number(a.runs>b.runs),last:room}};
-   if(account.listed)changes['board/'+p.pid]=listing(account,total);
+   const split={...advance(format,{runs:a.runs,against:b.runs},true),last:room};
+   // Leave historical batting totals in place without resubmitting them.
+   for(const [path,values] of [[stats,total],[mode,split]]){
+    for(const [key,value] of Object.entries(values))changes[path+'/'+key]=value;
+   }
+   if(account.listed)changes['board/'+p.pid]=careerListing(account,total);
+   await addCards(changes,account,room,'net',r.mode,a,b,game.confirmed);
    try{await patch(changes);return}catch(e){if(pass===2&&!await get(marker))throw e}
   }
  }
@@ -226,12 +340,15 @@ export function storeFor(fb){
   switch(q.op){
    case 'me':{
     const p=await readProfile();
-    if(p)await recover(p);
+    if(p){await migrate(p);await recover(p)}
     return p?{registered:true,...p}:{registered:false};
    }
    case 'register':case 'edit':return save(q);
    case 'delete':return remove();
-   case 'ranking':return rankings(q.metric,q.page);
+   case 'leaders':return leaders();
+   case 'ranking':return standings({...q,kind:q.kind||'net'});
+   case 'cards':return cardsFor(await readProfile());
+   case 'cpu':return cpu(q);
    case 'details':return details();
    case 'opponents':return opponents(q.cursor);
    case 'join':return {eligible:await join(q.room,q.role,q.side)};
