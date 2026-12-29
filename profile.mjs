@@ -1,4 +1,4 @@
-import {career,peaks,limits,storeFor,summary} from './spark.mjs';
+import {career,peaks,limits,storeFor,summary} from './spark.mjs?v=4.3.1';
 const format=(key,n=0)=>['rate','avg'].includes(key)?n.toFixed(3):key==='per'?n.toFixed(2):String(n);
 const homeText=h=>h.tower==='none'?'居住歴なし':h.tower+'棟 '+h.floor+'階 '+h.room;
 
@@ -241,9 +241,9 @@ export function mountProfile(auth,trigger,marker){
   dialog.showModal();clear('プロフィール');
   action(openProfile);
  };
- if(remembered(marker))refresh().catch(()=>{});
+ const initialOwner=remembered(marker)?refresh().then(()=>me.registered?{uid:me.uid,pid:me.pid}:null).catch(()=>null):null;
  return {
-  owner,
+  owner,initialOwner,
   async finishCPU(session,result,side,note){
    try{
     const key=queue({...session.owner,id:session.id,op:'cpu',side,result,at:Date.now()});

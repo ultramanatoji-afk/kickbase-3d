@@ -29,5 +29,7 @@ for w,h in [(390,844),(1024,768),(844,390)]:
  p.wait_for_function("['ボール接近中','KICK OK'].includes(document.querySelector('#timingLabel').textContent)",timeout=15000)
  print(kind,w,h,'touch, CPU, page focus, version gate pass')
  p.context.close()
+from start_ui import matrix
+matrix(browser,url)
 browser.close()
 pw.stop()

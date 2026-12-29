@@ -24,5 +24,7 @@ for target in ('','index.html'):
  p.tap('#lessonEnd')
  p.wait_for_selector('#titleScreen')
 print('redirected offline shell, lesson, skip, exit OK')
+from start_ui import start
+start(p,1,5)
 browser.close()
 pw.stop()
