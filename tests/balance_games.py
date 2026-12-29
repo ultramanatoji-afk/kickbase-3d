@@ -12,7 +12,7 @@ for ref in sys.argv[1:]:
      try{
       performance.now=()=>t;window.seed=881+seed0;netMode=mode;online=null;localSide=0;resetMatch();choosingLineup=false;settings.innings=n;
       nextBatter=(h,k)=>{events.push([match.side,match.inning,h?k==='HOME RUN'?'HR':k==='2BH'?'2BH':'H':k||'-',batterAbility().power,runningPlay?.retired?.size||0]);orig(h,k)};
-      for(let tick=0;!match.over&&tick<180000;tick++){
+      for(let tick=0;!match.over&&tick<900000;tick++){
        if(!runningPlay&&!ballState.active){
         t+=11000;nextPitchAt=0;updateMatch(t);if(match.over)break;
         trigger=5.25+(Math.random()+Math.random()-1)*2.3;offset=(Math.random()-.5)*1.7;lift=Math.random()<.66?0:Math.random()*.93;
