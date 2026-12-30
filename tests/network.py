@@ -8,6 +8,7 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None):
  wire=[]
  coords=[{},{}]
  hits=[{},{}]
+ rotation=[{},{}]
  totals=[0,0]
  for i,x in enumerate(players):
   run(x,f"online=null;netMode='{['host','guest'][i]}';localSide={side^i};netSession={{room:'sim',subscriptions:[]}};openLineup();beginOnline();online.link.lastRx=0;true")
@@ -36,13 +37,15 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None):
      if(match.side===localSide&&ballState.phase==='pitch'&&!ballState.swingAttempted&&ballState.pos.z<%d)
        netAction('swing',[ballState.pos.x+%f,.6]);
      fixedStep();
-     if(['pitch','hit'].includes(ballState.phase))track.push([online.tick,ballState.pos.toArray(),ballState.phase]);
+     if(['pitch','hit'].includes(ballState.phase))track.push([online.tick,ballState.pos.toArray(),ballState.phase,ballState.bounces,ballState.pitchSpin]);
     });
     return [l.packet(t),track,online.play===1&&!online.live&&!l.queue.length]
    })()"""%(t,json.dumps([v[2] for v in due]),3-i,3-i,z,offset))
    packet,points,ready=state
    done.append(ready)
-   for k,pos,phase in points:(coords if phase=='pitch' else hits)[i][k]=pos
+   for k,pos,phase,n,spin_left in points:
+    (coords if phase=='pitch' else hits)[i][k]=pos
+    if phase=='pitch':rotation[i][k]=(n,spin_left)
    if packet:
     totals[i]+=len(json.dumps(packet,ensure_ascii=False,separators=(',',':')).encode())
     if rng.random()<loss or 1100<=t<1100+outage:continue
@@ -55,6 +58,7 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None):
  assert a==b,(rtt,side,a[:5],b[:5])
  errors=[math.dist(coords[0][k],coords[1][k]) for k in coords[0].keys()&coords[1].keys()]
  assert len(errors)>10
+ assert all(rotation[0][k]==rotation[1][k] for k in coords[0].keys()&coords[1].keys())
  print('network',rtt,side,jitter,loss,outage,stall,'ms',t,'bytes',totals,'samples',len(errors),'mean/max',statistics.mean(errors),max(errors),'result',a[3])
  assert max(errors)<=.042
  impacts=[run(x,'online.contact?.pos') for x in players]
@@ -77,6 +81,9 @@ for rtt in [50,300,1000]:
  for case in [(90,0,8,-.3,45),(120,1,10,0,75),(150,-1,6,.3,98)]:
   a,b=[scenario(rtt,i,case=case) for i in (0,1)]
   assert a==b,(rtt,case,a,b)
+for case in [(70,-1,8,0,90),(180,1,9,0,86),(180,0,8,0,74)]:
+ a,b=[scenario(300,i,case=case) for i in (0,1)]
+ assert a==b,(case,a,b)
 print('verified checkpoints',run(players[1],'window.verified'))
 browser.close()
 pw.stop()

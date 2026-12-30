@@ -24,6 +24,10 @@ jobs:
           CHROME="$(which google-chrome)" python -u tests/dodge.py
           CHROME="$(which google-chrome)" python -u tests/shape.py
           CHROME="$(which google-chrome)" python -u tests/tutorial.py
+          CHROME="$(which google-chrome)" python -u tests/pitch_run.py
+          CHROME="$(which google-chrome)" python -u tests/pitch_ui.py
+          CHROME="$(which google-chrome)" python -u tests/pitch_ai.py
+          CHROME="$(which google-chrome)" python -u tests/pitch_flight.py
           CHROME="$(which google-chrome)" python -u tests/offline.py
           CHROME="$(which google-chrome)" python -u tests/hud.py
           CHROME="$(which google-chrome)" python -u tests/reconnect.py

@@ -2,6 +2,9 @@ from harness import run,page,pw,browser
 p=page()
 print(run(p,"""(()=>{
  const results=[],limits=[];
+ // THREE generates UUIDs using the harness RNG on first allocation. Allocate
+ // spare models before reseeding each pair and verify the launch seed itself.
+ prepareRunners();
  function start(side,skill,speed,spin,seedValue){
   window.seed=seedValue;online=null;netMode='host';localSide=side;netSession={room:'trial',subscriptions:[]};
   openLineup();beginOnline();Object.assign(batterAbility(),{contact:skill,power:skill});
@@ -11,9 +14,10 @@ print(run(p,"""(()=>{
  }
  for(const skill of [45,75,98])for(const speed of [80,115,155])for(const spin of [-1,0,1])
  for(const offset of [-.45,0,.45])for(const z of [6,8,10]){
-  const pair=[];
+  const pair=[],seeds=[];
   for(const side of [0,1]){
    start(side,skill,speed,spin,7777+skill);
+   seeds.push(online.seed);
    let input=false;
    for(let i=0;i<1500&&online.live;i++){
     if(!input&&ballState.phase==='pitch'&&ballState.pos.z<=z){
@@ -28,6 +32,7 @@ print(run(p,"""(()=>{
    const c=online.contact;
    pair.push([ballState.result,c?.pos,c?.vel,c?.deliberate]);
   }
+  if(seeds[0]!==seeds[1])throw Error('seed divergence');
   if(JSON.stringify(pair[0])!==JSON.stringify(pair[1]))throw Error('role divergence');
   results.push(pair[0]);
  }

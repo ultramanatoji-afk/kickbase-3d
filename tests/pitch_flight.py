@@ -38,5 +38,15 @@ for ref in sys.argv[1:] or ['current']:
  for s in sorted(set(r['percent'] for r in rows)):
   g=[r for r in rows if s==r['percent']]
   print(s,collections.Counter(x['n'] for x in g),*[round(statistics.mean(x[k] for x in g if k!='curve' or x['spin']),3) for k in ['t','n','short','strike','curve']])
+ if ref=='current':
+  assert all(x['predicted']['min']<=x['n']<=x['predicted']['max'] for x in rows)
+  assert all(not x['strike'] for x in rows if x['short'])
+  assert all(any(x['strike'] and x['percent']==180 and x['rating']==a for x in rows) for a in {r['rating'] for r in rows})
+  assert any(x['short'] and x['percent']==180 for x in rows)
+  assert not any(x['short'] and x['percent']<=130 for x in rows)
+  for rating in {r['rating'] for r in rows}:
+   for spin in [-1,1]:
+    curves=[statistics.mean(r['curve'] for r in rows if r['rating']==rating and r['percent']==s and r['spin']==spin) for s in [70,130,180]]
+    assert curves[0]>curves[1]>curves[2]
  p.close()
 browser.close();pw.stop()

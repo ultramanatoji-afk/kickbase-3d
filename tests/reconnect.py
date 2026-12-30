@@ -56,7 +56,10 @@ until(lambda s:all(not x[4] for x in s))
 # A second, deterministic infield ball with a runner already on first.
 for x in [h,g]:
  run(x,'''online.live=true;online.tick=0;online.observed=new Map();nextPitchAt=0;
-  spawnRunner(basePoints[1].x,basePoints[1].z,1);
+  // A completed single already supplied this runner. Never double-book first.
+  resetBall();
+  if(!runners.length)spawnRunner(basePoints[1].x,basePoints[1].z,1);
+  if(runners.length!==1||runners[0].base!==1)throw Error('expected a single runner on first');
   ballState.phase='hit';ballState.active=true;ballState.pos.set(15,4,20);
   ballState.vel.set(0,3,8);ballState.passedMinimum=true;beginRunning();true''')
 until(lambda s:all(x[3] for x in s))
