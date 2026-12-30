@@ -1,5 +1,5 @@
-const CACHE='kickbase-shell-4.5.0-icon7';
-const SHELL=['./spark.mjs?v=4.5.0','./profile.mjs?v=4.5.0','./vendor/three.module.js','./vendor/three.core.js','./engine.mjs?v=4.5.0','./index.html','./manifest.webmanifest?v=7','./icon-180.png?v=7','./icon-192.png?v=7','./icon-512.png?v=7'];
+const CACHE='kickbase-shell-4.6.0-dev-icon7';
+const SHELL=['./spark.mjs?v=4.6.0-dev','./profile.mjs?v=4.6.0-dev','./vendor/three.module.js','./vendor/three.core.js','./engine.mjs?v=4.6.0-dev','./index.html','./manifest.webmanifest?v=7','./icon-180.png?v=7','./icon-192.png?v=7','./icon-512.png?v=7'];
 
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{

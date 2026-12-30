@@ -1,5 +1,5 @@
 (()=>{
- const [power,contact,run,from,n]=CONFIG,rows=[];
+ const [power,contact,run,from,n,plan]=CONFIG,rows=[];
  let t=10000+from*1e6,rec,runner,pa;
  const clock=performance.now,credit=nextBatter,catchBall=holdBall,base=checkBase,orig=beginRunning;
  performance.now=()=>t;
@@ -18,22 +18,23 @@
    Object.assign(batterAbility(),{power,contact,run});
    for(let f of fielders)Object.assign(fieldAbility(f),{run:74,catch:74,accuracy:83,arm:74,pitch:83,control:91,slider:74,shoot:74});
    pa=null;
-   let j=0;
+   let j=0,swings=0,misses=0;
    while(!pa&&j<32){
     runner=rec=null;t+=10000;nextPitchAt=0;
     window.seed=(Math.imul(i+1,2654435761)+j*56743)>>>0;
-    const rnd=()=>Math.random(),spin=(i+j)%3-1,speed=[90,115,145][(Math.floor(i/3)+j)%3];
+    const rnd=()=>Math.random(),spin=(i+j)%3-1,speed=plan?(plan==="mix"?(count.balls>=2?120:count.strikes===2?165:[90,120,150][(i+j)%3]):+plan):[90,115,145][(Math.floor(i/3)+j)%3];
     const aim=(rnd()-.5)*11,offset=(rnd()-.5)*1.7,trigger=5.25+(rnd()+rnd()-1)*2.3;
+    if(plan)fieldAbility(fielders[0]).pitch=[57,74,83,98][i%4];
     const lift=i%3===0?rnd()*.93:0;
     aimSlider.value=aim;speedSlider.value=speed;selectSpin(spin);
     kicker.position.x=KICKER.x=BATTER_CENTER;
     startPitch();j++;
     let k=0;
     for(;k<4800;k++){
-     if(['pitch','through'].includes(ballState.phase)&&ballState.pos.z<=trigger&&!ballState.swingAttempted){
+     if(['pitch','through'].includes(ballState.phase)&&ballState.pos.z<=(plan?5.25+(trigger-5.25)*Math.abs(ballState.vel.z)/17:trigger)&&!ballState.swingAttempted){
       const x=ballState.pos.x;
       if(x>strikeLeft-.5&&x<strikeRight+.5){
-       KICKER.x=kicker.position.x=Math.min(BATTER_CENTER+5,Math.max(x+offset,BATTER_CENTER-5));startSwing(lift,t);
+       KICKER.x=kicker.position.x=Math.min(BATTER_CENTER+5,Math.max(x+offset,BATTER_CENTER-5));startSwing(lift,t);swings++;
       }
      }
      t+=1000/60;simulate(1/60,t);
@@ -53,7 +54,8 @@
      if(!runningPlay&&!ballState.active)break;
     }
     if(k===4800)throw Error('timeout '+[i,j,ballState.phase]);
-    if(pa)rows.push({i,pa,j,spin,speed,trigger,offset,aim,lift,...rec});
+    if(ballState.reason==="空振り"||ballState.reason==="三振アウト"&&ballState.swingAttempted)misses++;
+    if(pa)rows.push({swings,misses,i,pa,j,spin,speed,trigger,offset,aim,lift,...rec});
    }
    if(!pa)throw Error('unfinished '+i);
   }

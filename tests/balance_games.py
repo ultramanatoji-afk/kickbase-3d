@@ -7,7 +7,7 @@ for ref in sys.argv[1:]:
   for length in (3,5,7):
    for seed in range(int(os.getenv('FIRST',0)),int(os.getenv('FIRST',0))+(int(os.getenv('GAMES',3)) if length==7 else int(os.getenv('SHORT',3)))):
     data=run(p,"""(()=>{
-     const [mode,n,seed0]=CONFIG,orig=nextBatter,clock=performance.now,events=[];
+     const [mode,n,seed0,plan]=CONFIG,orig=nextBatter,clock=performance.now,events=[];
      let t=10000,trigger,offset,lift;
      try{
       performance.now=()=>t;window.seed=881+seed0;netMode=mode;online=null;localSide=0;resetMatch();choosingLineup=false;settings.innings=n;
@@ -17,6 +17,7 @@ for ref in sys.argv[1:]:
         t+=11000;nextPitchAt=0;updateMatch(t);if(match.over)break;
         trigger=5.25+(Math.random()+Math.random()-1)*2.3;offset=(Math.random()-.5)*1.7;lift=Math.random()<.66?0:Math.random()*.93;
         aimSlider.value=(Math.random()-.5)*10;speedSlider.value=90+Math.random()*55;selectSpin(tick%3-1);
+        if(plan)speedSlider.value=plan==='mix'?(count.balls>=2?120:count.strikes===2?165:[90,120,150][tick%3]):+plan;
         if(mode==='cpu'&&!match.side){cpuAt=0;updateOpponent(t)}else startPitch();
        }
        if((mode==='host'||!match.side)&&['pitch','through'].includes(ballState.phase)&&ballState.pos.z<=trigger&&!ballState.swingAttempted){
@@ -31,7 +32,7 @@ for ref in sys.argv[1:]:
       if(!match.over)throw Error('timeout '+[match.inning,match.side,ballState.phase]);
       return {mode,n,seed0,score:match.score,lines:match.lines,hits,events};
      }finally{nextBatter=orig;performance.now=clock}
-    })()""".replace('CONFIG',json.dumps([mode,length,seed])))
+    })()""".replace('CONFIG',json.dumps([mode,length,seed,os.getenv("PITCH_PLAN")])))
     print(json.dumps(dict(ref=ref,**data)),flush=True)
  p.close()
 browser.close();pw.stop()
