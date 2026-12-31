@@ -566,11 +566,12 @@ function makeClog(){
   rgb.push(tone*.84,tone*.97,tone);
   return i;
  };
- function patch(a,b,d,e){indices.push(a,b,d,a,d,e)}
- function join(a,b,loop=false){
+ const distant=[];
+ function patch(a,b,d,e,out=indices){out.push(a,b,d,a,d,e)}
+ function join(a,b,loop=false,out=indices){
   for(let i=loop?0:1;i<a.length;i++){
    const j=(i+a.length-1)%a.length;
-   patch(a[j],a[i],b[i],b[j]);
+   patch(a[j],a[i],b[i],b[j],out);
   }
  }
  // Longitudinal stations [z, medial width, lateral width, instep height].
@@ -587,15 +588,21 @@ function makeClog(){
  };
  const order=last.map((_,i)=>i);
  const rim=(k,h,t)=>[...order.map(i=>vertex(coord(i,-1,h,k),t)),...order.slice().reverse().map(i=>vertex(coord(i,1,h,k),t))];
- let row;
+ // At match camera distances the shoe is only a few pixels wide. Use
+ // a second index range over the same vertices, keeping the medial edge.
+ let row,bottom,edge;
  for(const [k,h,t] of [[.93,.009,.006],[.995,.05,.014],[1,.103,.022],[.986,.114,.006],[1,.129,.054],[.99,.18,.022]]){
   const next=rim(k,h,t);
+  if(h===.009)bottom=next;
+  if(h===.103)edge=next;
   if(row)join(row,next,true);
   else for(let i=1;i<next.length-1;i++)indices.push(next[0],next[i],next[i+1]);
   row=next;
  }
  const foot=rim(.84,.141,.008),lip=rim(.91,.209,.075);
  join(row,lip,true);join(lip,foot,true);
+ join(bottom,edge,true,distant);join(edge,row,true,distant);
+ for(let i=1;i<last.length;i++)patch(row[i-1],row[i],row[row.length-i-1],row[row.length-i],distant);
  for(let i=1;i<last.length;i++)patch(foot[i-1],foot[i],foot[foot.length-i-1],foot[foot.length-i]);
  // High arched vamp with a scooped throat and recessed ventilation holes.
  const top=(i,u)=>{
@@ -604,10 +611,13 @@ function makeClog(){
   return a;
  };
  const steps=[-1,-.93,-.78,-.52,-.26,0,.26,.52,.78,.93,1];
- let prev;
+ let prev,arch;
  for(let i=6;i<last.length;i++){
   const next=steps.map(u=>vertex(top(i,u),(.025+.052*(1-u*u))*(i===6?1.32:1)));
   if(prev)join(prev,next);
+  const simplified=[0,3,5,7,10].map(j=>next[j]);
+  if(arch)join(arch,simplified,false,distant);
+  arch=simplified;
   if(i===6)join(next,steps.map(u=>vertex(coord(i,u,.15,.91),.008)));
   prev=next;
  }
@@ -625,6 +635,7 @@ function makeClog(){
     }
    }
    join(outer,inner,true);
+   patch(inner[0],inner[2],inner[4],inner[6],distant);
    const p=top(i,u);p[1]+=.004;
    const core=vertex(p,.001);
    for(let k=0;k<8;k++)indices.push(core,inner[k],inner[(k+1)%8]);
@@ -636,7 +647,10 @@ function makeClog(){
   const a=i/18*Math.PI;
   const band=[[0,0,.015],[.03,0,.035],[.03,.095,.07],[0,.095,.115]].map(([r,h,t])=>
    vertex([(.298+r)*Math.cos(a),.219+h+.042*Math.sin(a),.024-(.7+r)*Math.sin(a)],t));
-  if(prev)join(prev,band,true);
+  if(prev){
+   join(prev,band,true);
+   patch(prev[0],prev[2],band[2],band[0],distant);
+  }
   prev=band;
  }
  for(const sign of [-1,1]){
@@ -647,7 +661,7 @@ function makeClog(){
  // Align the medial tangent itself with the plane, not the shoe's origin.
  let inner=0;
  for(let i=1;i<v.count;i++)if(v.getX(i)<v.getX(inner))inner=i;
- g.setAttribute('position',v);g.setIndex(indices);
+ g.setAttribute('position',v);g.setIndex(indices.concat(distant));
  // Match the old 1.12-tile length, with a lower instep and open heel.
  g.scale(.8,.71,.8);
  g.translate(-v.getX(inner),0,-v.getZ(inner));
@@ -659,6 +673,10 @@ function makeClog(){
  const shoes=[-1,1].map(side=>{
   const shoe=mesh(g,mat,world,false,false);
   shoe.scale.x=side;
+  shoe.onBeforeRender=(_renderer,_scene,camera)=>{
+   const far=camera.position.distanceToSquared(shoe.position)>11*11;
+   g.setDrawRange(far?indices.length:0,far?distant.length:indices.length);
+  };
   shoe.position.set(side<0?strikeLeft:strikeRight,0,strikeZ);
   return shoe;
  });
