@@ -30,6 +30,12 @@ for i in range(0,len(data),3):
  assert even['slow'] and even['curves'] and finish['fast']>even['fast']
  assert full['fast']==full['slow']==full['risky']==0
  assert finish['repeat']<finish['fast']/2
+# An A arm must have a strike option besides a slider at full speed.
+assert run(p,"""(()=>{
+ const a={pitch:91,control:74,slider:74,shoot:74};
+ const max=spin=>previewPitch(a,180,0,spin);
+ return max(-1).min>=3&&max(1).min>=3&&max(0).risk>.5;
+})()""")
 # Outside every collision volume, a rolling ball moving away must resolve as
 # the same single as its eventual stopped position. Returning balls stay live.
 print(run(p,"""(()=>{

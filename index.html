@@ -931,7 +931,10 @@ function launchPitch(b,a,percent,aim,spin,error){
  const speed=pitchSpeed(a,percent)*(1-.09*turn*effort**2);
  const dx=clamp(16.12+aim+error,7,25.2)-b.pos.x,dz=b.pos.z-strikeZ;
  const scale=speed/Math.hypot(dx,dz);
- b.vel.set(dx*scale,-.8+(2-2*turn+1.18*spin)*effort**3,-dz*scale);
+ // Vary the release angle continuously. Even a fast screwball can
+ // reach its third floor contact before the zone on a strong arm.
+ const lift=spin<0?-1.18:spin>0?.10:.65;
+ b.vel.set(dx*scale,-.8+lift*effort**3,-dz*scale);
 }
 function previewPitch(a,percent,aim,spin){
  // Release heights bracket the throwing-hand pose around the 60 Hz release.

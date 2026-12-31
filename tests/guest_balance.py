@@ -27,6 +27,12 @@ for version in [baseline,'current','current',baseline,baseline,'current']*int(os
   const mean=frames.reduce((x,y)=>x+y)/frames.length;
   return {heap:performance.memory?.usedJSHeapSize,mean,fps:1000/mean,p95:frames.sort((a,b)=>a-b)[45],width:canvas.width,height:canvas.height}
  })()""")
+ if os.getenv('MEASURE_RETAINED'):
+  # This collection is outside the timed render, including the final frame.
+  session=p.context.new_cdp_session(p)
+  session.send('HeapProfiler.collectGarbage')
+  data['live']=session.send('Runtime.getHeapUsage')['usedSize']
+  session.detach()
  print(version,data)
  p.close()
 browser.close()

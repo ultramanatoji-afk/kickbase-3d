@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sample: [pa70, pa90, pa120, pa150, pa180, pamix, game70, game120, game180, gamemix, gamecpu]
+        sample: [pa70, pa90, pa120, pa150, pa180, pamix, game70, game120, game180, gamemix, gamecpu, vs70, vs120, vs180, vsmix]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,11 +26,15 @@ jobs:
             python -u tests/pitch_batting.py "${sample#pa}" 120 3bfa58c current
           else
             export MODES=host SHORT=0 GAMES=10
+            refs=(3bfa58c current)
             if [[ "$sample" == gamecpu ]]; then
               export MODES=cpu SHORT=1
+            elif [[ "$sample" == vs* ]]; then
+              export MODES=cpu PITCH_PLAN="${sample#vs}"
+              refs=(current)
             else
               export PITCH_PLAN="${sample#game}"
             fi
-            python -u tests/balance_games.py 3bfa58c current > /tmp/matches
+            python -u tests/balance_games.py "${refs[@]}" > /tmp/matches
             python -c 'import json,sys; [print("PITCH_GAME",json.dumps([g["ref"],sys.argv[1],g["n"],g["score"],g["hits"]])) for g in map(json.loads,open("/tmp/matches"))]' "${sample#game}"
           fi

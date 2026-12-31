@@ -1,7 +1,9 @@
 """Playwright deterministic network. Uses real game steps, synthetic transport time."""
 from harness import browser,pw,page,run,json
-import random,math,statistics
-players=[page(),page()]
+import random,math,statistics,os,subprocess
+baseline=os.environ.get('BASELINE')
+source=subprocess.check_output(['git','show',baseline+':index.html']).decode() if baseline else None
+players=[page(source=source),page(source=source)]
 paired=False
 def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None):
  rng=random.Random(20261220)
