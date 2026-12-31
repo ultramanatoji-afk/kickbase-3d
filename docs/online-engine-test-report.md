@@ -91,3 +91,7 @@ tests/field-recovery.js で保持者、アウト数、進塁先を変更し、�
 
 ### v4.5.0 四球
 Chromium で3・5・7回制の満塁時に4球のボール判定後、WALK の表示、サヨナラ成立、安打非加算を確認。
+
+### v4.6.0-dev 投球・練習
+
+[検証記録、写真、CSV](pitch/README.md)。ゲーム実装 5dd8a25 で [回帰試験9ジョブ](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/52923970871) と [投球比較15ジョブ](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/52923970845) 成功。実通信試験と模擬回線を分けて実施。実機の計測は未実施。

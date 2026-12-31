@@ -1,0 +1,91 @@
+network 0 0 0 0 0 0 ms 2550 bytes [11458, 848] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 30 0.0
+network 0 1 0 0 0 0 ms 2600 bytes [8514, 773] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 50 0 0 0 0 0 ms 2650 bytes [13173, 1142] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 50 1 0 0 0 0 ms 2750 bytes [10040, 962] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 36 0.0
+network 100 0 0 0 0 0 ms 2750 bytes [9805, 841] samples 102 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 100 1 0 0 0 0 ms 7600 bytes [13947, 1450] samples 84 mean/max 0.0 0.0 result ERROR
+impact 0.0 hit 56 0.0
+network 300 0 0 0 0 0 ms 2750 bytes [12805, 1127] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 300 1 0 0 0 0 ms 3100 bytes [11448, 860] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 500 0 0 0 0 0 ms 3150 bytes [14442, 1059] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 28 0.0
+network 500 1 0 0 0 0 ms 3600 bytes [9717, 863] samples 102 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 1000 0 0 0 0 0 ms 3800 bytes [21563, 1489] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 1000 1 0 0 0 0 ms 4300 bytes [15825, 1117] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 100 0 40 0.05 500 0 ms 2850 bytes [10219, 940] samples 102 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 300 1 120 0.1 1000 500 ms 3850 bytes [12382, 1304] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 66 0.0
+network 1000 0 400 0.25 3000 1000 ms 6750 bytes [54823, 2588] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 0 None
+network 50 0 0 0 0 0 ms 2650 bytes [11546, 940] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 50 1 0 0 0 0 ms 2700 bytes [8520, 863] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 300 0 0 0 0 0 ms 2950 bytes [14560, 1253] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 300 1 0 0 0 0 ms 3100 bytes [11475, 861] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 1000 0 0 0 0 0 ms 4000 bytes [23267, 1585] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 1000 1 0 0 0 0 ms 4500 bytes [17581, 1217] samples 89 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 35 0.0
+network 50 0 0 0 0 0 ms 4950 bytes [11735, 1138] samples 119 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 136 0.0
+network 50 1 0 0 0 0 ms 5000 bytes [8721, 1061] samples 119 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 136 0.0
+network 50 0 0 0 0 0 ms 2450 bytes [9776, 830] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 50 1 0 0 0 0 ms 2500 bytes [6755, 764] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 50 0 0 0 0 0 ms 7050 bytes [16028, 1441] samples 71 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 25 0.0
+network 50 1 0 0 0 0 ms 7100 bytes [12998, 1359] samples 71 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 25 0.0
+network 300 0 0 0 0 0 ms 5250 bytes [14758, 1447] samples 119 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 136 0.0
+network 300 1 0 0 0 0 ms 5400 bytes [11674, 1161] samples 119 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 136 0.0
+network 300 0 0 0 0 0 ms 2750 bytes [12788, 1153] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 300 1 0 0 0 0 ms 2900 bytes [9711, 761] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 300 0 0 0 0 0 ms 7350 bytes [19042, 1754] samples 71 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 25 0.0
+network 300 1 0 0 0 0 ms 7500 bytes [15956, 1345] samples 71 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 25 0.0
+network 1000 0 0 0 0 0 ms 6300 bytes [23582, 1781] samples 119 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 136 0.0
+network 1000 1 0 0 0 0 ms 6800 bytes [17775, 1418] samples 119 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 136 0.0
+network 1000 0 0 0 0 0 ms 3800 bytes [21492, 1489] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 1000 1 0 0 0 0 ms 4300 bytes [15818, 1116] samples 89 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 1000 0 0 0 0 0 ms 8400 bytes [27759, 2050] samples 71 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 25 0.0
+network 1000 1 0 0 0 0 ms 8900 bytes [22067, 1716] samples 71 mean/max 0.0 0.0 result HIT
+impact 0.0 hit 25 0.0
+network 300 0 0 0 0 0 ms 4100 bytes [12913, 1231] samples 153 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 300 1 0 0 0 0 ms 4250 bytes [9821, 962] samples 153 mean/max 0.0 0.0 result STRIKE
+impact [False, False] hit 0 None
+network 300 0 0 0 0 0 ms 2250 bytes [14518, 1151] samples 59 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 20 0.0
+network 300 1 0 0 0 0 ms 2400 bytes [11427, 847] samples 59 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 20 0.0
+network 300 0 0 0 0 0 ms 2550 bytes [14448, 1151] samples 59 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 39 0.0
+network 300 1 0 0 0 0 ms 2700 bytes [11369, 858] samples 59 mean/max 0.0 0.0 result FOUL
+impact 0.0 hit 39 0.0
+verified checkpoints 113
