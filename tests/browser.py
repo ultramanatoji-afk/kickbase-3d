@@ -170,20 +170,20 @@ assert "kickbase-shell-4.0.0" not in keys
 assert "kickbase-shell-4.1.0" not in keys
 assert "kickbase-shell-4.1.1" not in keys
 assert "kickbase-shell-4.0.0-rc" not in keys
-assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.6.0-dev-icon7' in keys,keys
+assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.6.0-icon7' in keys,keys
 assert "kickbase-shell-4.2.0" not in keys
 assert "kickbase-shell-4.2.1-icon7" not in keys
 assert "kickbase-shell-4.3.0-icon7" not in keys
 assert "kickbase-shell-4.5.0-icon7" not in keys
 assert "kickbase-shell-4.3.1-icon7" not in keys
 for asset in ("profile.mjs","spark.mjs"):
- assert p.evaluate("a=>caches.match(a).then(Boolean)","./"+asset+"?v=4.6.0-dev")
+ assert p.evaluate("a=>caches.match(a).then(Boolean)","./"+asset+"?v=4.6.0")
 for asset in ["manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"]:
  assert p.evaluate("path=>caches.match('./'+path+'?v=7').then(Boolean)",asset)
-assert p.evaluate("caches.match('./engine.mjs?v=4.6.0-dev').then(Boolean)")
+assert p.evaluate("caches.match('./engine.mjs?v=4.6.0').then(Boolean)")
 p.context.set_offline(True)
 p.reload()
-assert '4.6.0-dev' in p.title()
+assert '4.6.0' in p.title()
 assert "kickbase-shell-4.1.1-dev" not in keys
 p.click("#titleLearn")
 p.wait_for_selector("#coach")
