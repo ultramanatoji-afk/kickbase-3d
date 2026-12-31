@@ -33,3 +33,4 @@ jobs:
             fi
             python -u tests/balance_games.py 3bfa58c current > /tmp/matches
             python -c 'import json,sys; [print("PITCH_GAME",json.dumps([g["ref"],sys.argv[1],g["n"],g["score"],g["hits"]])) for g in map(json.loads,open("/tmp/matches"))]' "${sample#game}"
+          fi
