@@ -6,7 +6,7 @@ for ref in sys.argv[1:] or ['current']:
  rows=run(p,"""(()=>{
  netMode='cpu';localSide=1;resetMatch();choosingLineup=false;
  const rows=[],save=detectPlayerContact,call=classifyPitch;let zone;
- classifyPitch=()=>{zone={n:ballState.bounces,x:ballState.pos.x};return call()};
+ classifyPitch=(sample=ballState)=>{zone={n:sample.bounces,x:sample.pos.x};return call(sample)};
  detectPlayerContact=()=>false;
  try{
  for(const rating of [42,57,74,83,98])for(const percent of [70,90,110,130,150,165,180])

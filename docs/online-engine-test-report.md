@@ -95,3 +95,6 @@ Chromium で3・5・7回制の満塁時に4球のボール判定後、WALK の�
 ### v4.6.0-dev 投球・練習
 
 [検証記録、写真、CSV](pitch/README.md)。ゲーム実装 5dd8a25 で [回帰試験9ジョブ](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/52923970871) と [投球比較15ジョブ](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/52923970845) 成功。実通信試験と模擬回線を分けて実施。実機の計測は未実施。
+
+## v4.7.0-dev 投手と判定
+v4.6.0（d060809）との比較。tests/pitcher_pool.py は5,000試合で双方各10,000投手候補を集計。tests/strike_zone.py は左右・球種・速度、床と面の順序、空振り、フレームレート、境界72,072点を検査。tests/zone_impact.py は同一条件3,381球を比較し、球の一部だけが重なる3バウンド以上の153球でストライクが0球から42球に変化した。tests/network.py の投球追加22条件は同Tickの座標誤差0、55回のチェックポイント照合に合格。実機とは区別する。[測定と画像](zone/)

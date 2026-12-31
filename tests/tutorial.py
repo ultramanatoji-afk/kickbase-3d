@@ -94,11 +94,14 @@ for i in range(19):
   for outcome in ['short','passed']:
    play(126 if outcome=='short' else 180)
    assert p.get_attribute('#fieldGuide','data-example')==outcome and not run(p,'ballState.active')
+ if i in (5,6):
+  play(100);assert p.get_attribute("#fieldGuide","data-example")==("STRIKE" if i==5 else "BALL") and not run(p,"ballState.active")
  if i==12:assert p.get_attribute('#fieldGuide','data-example')=='一塁で待機' and run(p,'camera.up.y===1')
  if i in [5,6,7]:
   assert run(p,"""(()=>{
-   const shoes=world.children.filter(m=>m.isGroup&&m.position.z===strikeZ&&[strikeLeft-.48,strikeRight+.48].includes(m.position.x));
-   if(shoes.length!==2||!shoes.every(m=>m.children[0].material[0].color.getHex()===("""+str(i)+"""===6?0x39edff:0x171a1b)))return false;
+   const shoes=clogs.shoes;
+   if(shoes.length!==2||!shoes.every((m,j)=>m.parent===world&&m.visible&&m.position.z===strikeZ&&
+     m.position.x===(j?strikeRight:strikeLeft)&&m.material.color.getHex()===("""+str(i)+"""===6?0x39edff:0xffffff)))return false;
    if("""+str(i)+"""!==5)return true;
    const zone=world.children.flatMap(g=>g.children).find(m=>m.material?.color?.getHex()===0x14ff79);
    const box=new THREE.Box3().setFromObject(zone);

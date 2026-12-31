@@ -4,7 +4,7 @@ p=page()
 rows=run(p,"""(()=>{
  netMode='cpu';localSide=1;resetMatch();choosingLineup=false;
  const rows=[],save=detectPlayerContact,call=classifyPitch;let zone;
- classifyPitch=()=>{zone=ballState.bounces;return call()};
+ classifyPitch=(sample=ballState)=>{zone=sample.bounces;return call(sample)};
  detectPlayerContact=()=>false;
  try{
  const a=fieldAbility(fielders[0]),b=ballState;
