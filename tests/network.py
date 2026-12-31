@@ -11,6 +11,7 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None,plate=None):
  coords=[{},{}]
  hits=[{},{}]
  rotation=[{},{}]
+ athletes=[{},{}]
  totals=[0,0]
  for i,x in enumerate(players):
   if plate:x.evaluate('window.seed=771122')
@@ -65,13 +66,15 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None,plate=None):
      if(match.side===localSide&&ballState.phase==='pitch'&&!ballState.swingAttempted&&ballState.pos.z<%d)
        netAction('swing',[ballState.pos.x+%f,.6]);
      fixedStep();
-     if(['pitch','hit'].includes(ballState.phase))track.push([online.tick,ballState.pos.toArray(),ballState.phase,ballState.bounces,ballState.pitchSpin]);
+     if(['pitch','hit'].includes(ballState.phase))track.push([online.tick,ballState.pos.toArray(),ballState.phase,ballState.bounces,ballState.pitchSpin,fielders.map(f=>f.model.position.toArray()),runners.map(r=>[r.netId,r.model.position.toArray()])]);
     });
     return [l.packet(t),track,online.play===1&&!online.live&&!l.queue.length]
    })()"""%(t,json.dumps([v[2] for v in due]),3-i,3-i,z,offset))
    packet,points,ready=state
    done.append(ready)
-   for k,pos,phase,n,spin_left in points:
+   for k,pos,phase,n,spin_left,field,base in points:
+    for j,v in enumerate(field):athletes[i][k,'fielder',j]=v
+    for j,v in base:athletes[i][k,'runner',j]=v
     (coords if phase=='pitch' else hits)[i][k]=pos
     if phase=='pitch':rotation[i][k]=(n,spin_left)
    if packet:
@@ -84,6 +87,10 @@ def scenario(rtt,side,jitter=0,loss=0,outage=0,stall=0,case=None,plate=None):
  else:raise AssertionError(('timeout',rtt,side))
  a,b=[run(x,'[match,count,runs,ballState.result,runners.map(r=>[r.netId,r.base,r.target]),teams,battingOrders,fieldOrders,online.seed,hits,settings.innings]') for x in players]
  assert a==b,(rtt,side,a[:5],b[:5])
+ diff=[math.dist(v,athletes[1][k]) for k,v in athletes[0].items() if k in athletes[1]]
+ print('athletes',len(diff),'mean/max',statistics.mean(diff),max(diff))
+ labels=[run(x,'updateHud();document.getElementById("call").textContent') for x in players]
+ assert labels[0]==labels[1],labels
  errors=[math.dist(coords[0][k],coords[1][k]) for k in coords[0].keys()&coords[1].keys()]
  assert len(errors)>10
  assert all(rotation[0][k]==rotation[1][k] for k in coords[0].keys()&coords[1].keys())

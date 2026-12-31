@@ -56,9 +56,9 @@ for version in (['before','after'] if compare else ['after']):
      assert run(p,"""(()=>{
       const rect=pitchHint.getBoundingClientRect();
       return pitchHint.scrollWidth<=pitchHint.clientWidth+1&&rect.right<=innerWidth&&
-       rect.bottom<=speedSlider.getBoundingClientRect().top+1
+       rect.top>=speedSlider.getBoundingClientRect().bottom&&rect.bottom<=document.getElementById("pitchType").getBoundingClientRect().top
      })()"""),(w,texts,label.bounding_box(),run(p,"[pitchHint.scrollWidth,pitchHint.clientWidth,speedSlider.getBoundingClientRect().top]"))
-    assert texts[0]!=texts[1]
+    assert texts[0]!=texts[1] and p.inner_text('#speedReadout')=='100%'
   click('#pitchBtn')
   assert run(p,"ballState.phase==='windup'")
  p.close()

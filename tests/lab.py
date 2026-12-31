@@ -22,7 +22,7 @@ def check(pw):
     try:
         stage = 'CPU'
         host.goto(site)
-        assert host.title().endswith('v4.2.0-dev')
+        assert host.title().endswith('v4.7.2-dev')
         stage = 'lesson'
         host.tap('#titleLearn')
         host.wait_for_selector('#coach')
@@ -41,14 +41,14 @@ def check(pw):
         host.wait_for_function("document.querySelector('#scoreTable tr').cells.length===6")
         host.wait_for_function("['ボール接近中','KICK OK'].includes(timingLabel.textContent)")
         host.tap('#oneHandPad')
-        host.wait_for_function("['STRIKE','BALL','HIT','SAFE','OUT','FOUL','HOME RUN','2BH','SINGLE'].includes(document.querySelector('#call').textContent)")
+        host.wait_for_function("['STRIKE','BALL','HIT!','SAFE!','OUT!','FOUL!','HOME RUN!','2BASE HIT!','WALK','ERROR!'].includes(document.querySelector('#call').textContent)")
         print('CPU',host.inner_text('#call'))
         host.tap('#newMatch')
         host.tap('#lineupHome')
         stage = 'invite'
         host.tap('#titleOnline')
         invite = host.input_value('#inviteBox input')
-        assert invite.startswith(site+'?v=4.2.0-dev&room=4d42')
+        assert invite.startswith(site+'?v=4.7.2-dev&room=4a42')
         guest.goto(invite)
         stage = 'lineup'
         host.select_option('#innings','5')
@@ -61,6 +61,7 @@ def check(pw):
         stage = 'pitch'
         defense = [p for p in (host,guest) if p.get_attribute('body','data-role')=='defense']
         assert len(defense)==1
+        defense[0].locator('#aimSlider').press('End')
         defense[0].tap('#pitchBtn')
         scores = []
         for p in (host,guest):

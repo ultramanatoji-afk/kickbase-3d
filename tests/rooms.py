@@ -36,6 +36,7 @@ try:
     g.wait_for_timeout(40)
    a,b=[run(p,"[teamHits(0),hits,match.score,scoreTableHTML()]") for p in (h,g)]
    assert a==b and a[0]==1
+   for p in (h,g):assert run(p,'updateHud();document.getElementById("call").textContent')=='HOME RUN!'
    leaver.click('#newMatch')
   for p in (h,g):
    p.wait_for_selector('#titleScreen',timeout=12000)
