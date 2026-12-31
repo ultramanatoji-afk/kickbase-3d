@@ -1,3 +1,17 @@
+# v4.7.1-dev 目地に合わせたクロックス
+
+前の検証版（264df8e）は両足の内側の間隔が10マスでも、床の目地に対して両足と判定範囲がX方向に0.12マスずれていた。床のテクスチャの座標を調べ、左端と右端をそれぞれX=11とX=21の目地に合わせた。投球の中央狙い、ゾーン判定、靴の接触判定、チュートリアルの緑色の帯も同じ基準を使用。キッカー、投手、床、窓、ファール境界は従来の位置を維持している。
+
+![1〜10の数字は検証用。実際の床と靴を真上から撮影](grid-count.png)
+
+[修正前](grid-before.png) ｜ [修正後・数字なし](grid-after.png) ｜ [ストライクゾーン](grid-lesson-6.png) ｜ [接触説明](grid-lesson-7.png)
+
+通常対戦のシーンを平行投影し、床1マス100pxで左右の内側端と目地の中心を測定。左右とも12pxから0pxに修正。上の数字は隣の列に検査時だけ重ねた。説明6・7でも平行投影を使用し、靴底の高さによる見かけのずれを解消。説明を抜けたときに通常の投影に戻ることを確認した。
+
+比較画像は `python tests/tile_alignment.py` で生成する。履歴のないチェックアウトでは `--current-only` で新版を確認できる。床の実際のUV座標と両足の内側端を `tests/strike_zone.py` でも検査する。下の測定と画像は修正前の履歴。
+
+---
+
 # KICKBASE v4.7.0-dev 投手とストライク判定
 
 基準は正式版タグ v4.6.0（d060809）。基本実装は [3ec932e](https://github.com/ultramanatoji-afk/kickbase-3d/commit/3ec932e6f72cf607589c13490dbfa9312967a694)、描画最適化は [0cc9c83](https://github.com/ultramanatoji-afk/kickbase-3d/commit/0cc9c83575dddfef48df24a7336ef374bb1ce797)。[独立検証サイト](https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/) 専用の版。正式版とは招待リンク、通信バージョン、サービスワーカーのキャッシュを分離している。

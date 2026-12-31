@@ -9,7 +9,18 @@ try:
  const bounds=clogs.shoes.map(m=>new THREE.Box3().setFromObject(m));
  check(TILE===1&&floor.material.map.repeat.x===1/TILE&&floor.material.map.repeat.y===1/TILE,'tile');
  check(bounds[0].max.x===strikeLeft&&bounds[1].min.x===strikeRight&&
-  Math.abs(strikeRight-strikeLeft-10*TILE)<1e-12&&strikeCenter===16.12&&z===5.56,'ten tiles');
+  Math.abs(strikeRight-strikeLeft-10*TILE)<1e-12&&strikeCenter===16&&z===5.56,'ten tiles');
+ check(KICKER.x===16.12&&BATTER_CENTER===16.12&&pitcherPos.x===16.01,'fixed actors');
+ // Query the actual unwrapped floor UVs along Z=5.56. Texture wrap seams
+ // sit at integer U, independently of the declared width of the strike zone.
+ floor.updateMatrixWorld(true);
+ const map=floor.material.map;map.updateMatrix();
+ const uAt=x=>{
+  const ray=new THREE.Raycaster(new V(x,1,z),new V(0,-1,0));
+  return ray.intersectObject(floor,false)[0].uv.applyMatrix3(map.matrix).x;
+ };
+ for(let i=0;i<=10;i++)check(Math.abs(uAt(bounds[0].max.x+i*TILE)-(11+i))<1e-8,'seam '+i);
+ check(Math.abs(uAt(bounds[1].min.x)-21)<1e-8,'right seam');
  check(ball.geometry.parameters.radius===r&&r===.42,'physical radius');
  const v=clogs.shoes[0].geometry.attributes.position;
  const vertex=(j,i)=>new V().fromBufferAttribute(v,i).applyMatrix4(clogs.shoes[j].matrixWorld);
