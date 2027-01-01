@@ -38,6 +38,9 @@ def practice(n):
   p.mouse.move(x,y);p.mouse.down()
   p.wait_for_function("parseFloat(document.querySelector('#marker').style.left)>40")
   p.mouse.move(x,y-20);p.mouse.up()
+  # The pad is already inert during the live ball. Wait for the actual
+  # end-of-play prompt before using Next.
+  p.wait_for_function("instruction.textContent.includes('ゴロや浮き球を試せます')",timeout=60000)
   complete()
  if n==29:
   tap('advanceBtn');complete()
@@ -51,7 +54,8 @@ def practice(n):
   shot('miss');tap('lessonRetry')
   # Time a real tap from the on-screen throw cue. Slow rendering caps
   # game time at 32 ms per frame. Observe RAF without altering the clock.
-  for delay in (400,340,310,455):
+  box=p.locator('#dodgeBtn').bounding_box()
+  for delay in (240,160,310,90,390,455):
    p.wait_for_function("instruction.textContent.includes('「回避」！')")
    p.evaluate('''delay=>new Promise(resolve=>{
     let prev=performance.now();
@@ -61,9 +65,9 @@ def practice(n):
     }
     requestAnimationFrame(wait);
    })''',delay)
-   box=p.locator('#dodgeBtn').bounding_box()
    p.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
    complete()
+   print('touch after throw cue',delay,p.inner_text('#instruction'))
    if 'SAFE!' in p.inner_text('#instruction'):break
    if delay!=455:tap('lessonRetry')
   assert '二塁に到達' in p.inner_text('#instruction')

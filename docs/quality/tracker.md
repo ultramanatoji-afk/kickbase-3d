@@ -4,10 +4,10 @@
 
 |修正要望|対象コード|実装状況|自動テスト状況|実機確認状況|公開状況|残存課題|対応コミット|
 |---|---|---|---|---|---|---|---|
-|[4章の構成と練習](tutorial/README.md)|index.html titleLearn・show・exit|31ページと任意の再挑戦|tutorial・lesson_walk・lesson_layout 合格|未確認|検証版のみ|実機での読みやすさ|develop/tutorial-four|
-|投球の重なりとバウンド実演|delivery・drawPitch|中央・外・靴、横から2回と3回|tutorial・tile_alignment 合格|未確認|検証版のみ|実機での見え方|develop/tutorial-four|
-|空洞と植栽の強調、走塁アウトのタイミング|settledInPocket・recordLane・drawLane|成立条件を共用、対象を水色に統一|tutorial 合格|未確認|検証版のみ|実機の縦横切り替え|develop/tutorial-four|
-|走塁だけの反復練習|setupRun・tickThrow|進塁・帰塁・回避|pitch_run・lesson_match 合格|未確認|検証版のみ|実機での回避の操作感|develop/tutorial-four|
+|[4章の構成と練習](tutorial/README.md)|index.html titleLearn・show・exit|31ページと任意の再挑戦|tutorial・lesson_walk・lesson_layout 合格|未確認|検証版のみ|実機での読みやすさ|c2bd6c2|
+|投球の重なりとバウンド実演|delivery・drawPitch|中央・外・靴、横から2回と3回|tutorial・tile_alignment 合格|未確認|検証版のみ|実機での見え方|c2bd6c2|
+|空洞と植栽の強調、走塁アウトのタイミング|settledInPocket・recordLane・drawLane|成立条件を共用、対象を水色に統一|tutorial 合格|未確認|検証版のみ|実機の縦横切り替え|c2bd6c2|
+|走塁だけの反復練習|setupRun・tickThrow|進塁・帰塁・回避|pitch_run・lesson_match 合格|未確認|検証版のみ|実機での回避の操作感|c2bd6c2|
 |[攻守全員を裸足にする](barefoot/README.md)|index.html makePlayer3D・bareFoot|共通モデルで対応|barefoot・400打席比較合格|未確認|検証版 v4.7.4-dev|実機での見え方|develop/barefoot|
 |[G キッカー視点の靴の見切れ](kicker/README.md)|index.html #gameHud・#stage|キッカー用配置を共通化|Chromium・WebKit・Firefox 480条件合格|未確認|正式版 v4.7.3|実機の縦横・拡大設定|f71672f|
 |A 速度と予測の重なり|index.html pitchSettings・pitchForecast|3行に分離|合格 pitch_layout・pitch_ui|未確認|正式版 v4.7.2|端末の文字設定とセーフエリア|25941fd / da27752|

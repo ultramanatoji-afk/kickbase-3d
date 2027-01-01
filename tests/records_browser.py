@@ -197,6 +197,22 @@ try:
  click(g,'戻る');click(g,'アカウント削除')
  g.wait_for_selector('#records',state='hidden')
  print('rename, opt-out, deletion OK')
+ # A registered player must be able to drill without creating records,
+ # publishing ranking values, or adding a pending offline CPU report.
+ cards_before=run(n,"testDB.store({op:'cards'})")
+ n.tap('#titleLearn')
+ for _ in range(3):n.tap('#lessonSkip')
+ for _ in range(9):n.tap('#lessonAction')
+ assert run(n,"""(()=>{
+  let t=performance.now();
+  for(let i=0;i<240;i++){t+=1000/60;simulate(1/60,t)}
+  return count.outs===1&&!cpuSession&&!matchBook()&&document.querySelector('#instruction').textContent.includes('OUT!');
+ })()""")
+ n.tap('#lessonAction')
+ n.wait_for_selector('#titleScreen')
+ assert run(n,"!Object.keys(localStorage).some(k=>k.startsWith('kb.completed.'))")
+ assert run(n,"testDB.store({op:'cards'})")==cards_before
+ print('registered practice excluded from career and leaderboard cards OK')
  n.tap('#titleCpu');n.tap('#lineupStart')
  assert run(n,"match.score[localSide]=99;hits[localSide]=99;restoreTitle();!cpuSession&&!Object.keys(localStorage).some(k=>k.startsWith('kb.completed.'))")
  n.tap('#titleCpu');n.select_option('#innings','3');n.tap('#lineupStart')

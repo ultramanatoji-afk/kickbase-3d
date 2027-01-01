@@ -51,6 +51,15 @@ with sync_playwright() as pw:
  p.context.set_offline(True)
  p.goto(url+'index.html')
  assert p.title().endswith('v4.8.0-dev')
+ # Traverse the complete course from the upgraded, disconnected app shell.
+ p.tap('#titleLearn')
+ for step,size in enumerate((5,7,9,10),1):
+  for i in range(1,size+1):
+   assert p.get_attribute('body','data-lesson')==str(step)
+   assert p.inner_text('#lessonPage')==f'{i} / {size}'
+   p.tap('#lessonAction')
+ p.wait_for_selector('#titleScreen')
+ print('31 pages from offline PWA cache OK')
  start(p,1,7)
  assert not errors,errors
  print('PWA upgrade, offline CPU launch and pitch passed')
