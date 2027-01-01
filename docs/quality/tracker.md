@@ -16,8 +16,8 @@
 
 |修正要望|対象コード|実装状況|自動テスト状況|今回の実機確認|旧版の公開状況|残存課題|対応コミット|
 |---|---|---|---|---|---|---|---|
-|CPU試合開始時の認証失敗|prepareCpuRecords・lineupStart|維持|合格 start_ui・compat|未確認|公開済|端末のオフライン起動|1be8167|
-|通信断の片側進行・招待共有|connectionPaused・openNetwork|維持|合格 reconnect・live・remote|未確認|公開済|実回線の移動|c2b0386|
+|CPU試合開始時の認証失敗|prepareCpuRecords・lineupStart|維持|合格 start_ui・compat・cpu_full_ui|未確認|公開済|端末のオフライン起動|1be8167|
+|通信断の片側進行・招待共有|connectionPaused・openNetwork|維持|合格 reconnect・live・remote|未確認|公開済|実回線の移動|c2b0386 / 6257dd1|
 |試合終了・途中退出・二重送信|gameSet・spark.mjs|維持|合格 records_browser・team.test|未確認|公開済|本番データは検証に使わない|5fa86b3|
 |回避・帰塁・WALK表示|changeRun・stepRunner・finalizeCall|維持|合格 dodge・scoring|未確認|公開済|端末のタッチ感|3bfa58c|
 |配球の緩急・予測値|launchPitch・previewPitch|維持|合格 pitch_rates・pitch_ai|未確認|公開済|配球別の長期傾向|d060809|

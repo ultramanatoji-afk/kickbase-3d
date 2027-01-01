@@ -18,6 +18,7 @@ jobs:
           python -u tests/pitch_layout.py --compare
           python -u tests/quality_upgrade.py
           python -u tests/outcomes.py
+          python -u tests/cpu_full_ui.py
           MODES=cpu GAMES=1 SHORT=1 python -u tests/balance_games.py current
   smoke:
     runs-on: ubuntu-latest

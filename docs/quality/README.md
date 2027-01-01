@@ -79,9 +79,11 @@
 ## 検証範囲と残作業
 
 - [実装コミットのActions](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53054493776) 10ジョブ成功。[更新・複数ブラウザ試験](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53089255726) 6ジョブ成功、実通信用の条件付き3ジョブはこの回は対象外。Node は個別37件成功。
+- [配信済みサイトと実回線のActions](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53090050029) 10ジョブ成功。6257dd1 で、別 VM から検証サイトを開いて投球結果を照合。別途、実通信に試験用のプレーを流し、Firebase の再送を伴う追加進塁アウト、WebRTC の空洞単打、Firebase のサヨナラ終了まで両画面で確認した。
+- cpu_full_ui.py は Chromium 844×390 で試合開始から終了まで実際のボタンを押し、入力の間だけ時計を進める。ローカルでは3・5・7回の3試合で合計111キック、222投球、23送球。勝敗、両チームの R・H、タイトルへの復帰を照合した。前述の能力比較の92試合には含めない。
 - Chromium、Firefox、WebKitで横画面レイアウトを検査。ローカルのFirefoxはWebGL初期化、WebKitは共有ライブラリ不足で起動できず、Actionsの仮想ディスプレイで完走した。Chromium で全3部を実操作し、帰塁後タイトル復帰を確認。旧版の SW を同じオリジンに実際にインストールし、4.7.2-dev への更新と旧シェルの消去、機内相当のオフライン再起動・CPU投球に成功。
 - 登録・成績・ランキング・中断除外は Auth/RTDB エミュレーターを使用。実サービスへの成績書き込みは行っていない。
-- Sites 検証版16の11配信ファイルはゲームのコミットとバイト一致。独立URLでチュートリアル、CPU開始と操作、別ブラウザの5回制参加、投球カウントと得点表の一致、退出を確認。
+- Sites 検証版16の11配信ファイルはゲームのコミットとバイト一致。独立URLでチュートリアル、CPU開始と操作、別ブラウザの5回制参加、投球カウントと得点表の一致、退出を確認。配信版でも lesson_walk.py を全工程実行。さらにキャッシュ10件を確認し、回線を遮断して再読み込み後、3回制CPU戦で投球できた。
 - 実機では Safari とホーム画面追加の両方で、低速から上限までの操作、球種切替、第三アウトの表示、空洞の安打、オンラインのゲスト描画と通信復帰を確認する。正式公開前につき本番 Pages と既存端末のキャッシュ切替は未検証。
 
 ## 再計測
@@ -92,6 +94,7 @@
 mkdir -p ../qa472
 python tests/pitch_layout.py --compare
 python tests/quality_upgrade.py
+python tests/cpu_full_ui.py
 python tests/lesson_walk.py
 python tests/balance.py v4.7.1 400 ../qa472/before.pa
 python tests/balance.py current 400 ../qa472/after.pa
