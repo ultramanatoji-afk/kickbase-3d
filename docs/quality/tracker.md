@@ -1,0 +1,31 @@
+# 要望・不具合管理表
+
+正式版は [v4.7.1](https://github.com/ultramanatoji-afk/kickbase-3d/tree/v4.7.1)。今回の対象は [v4.7.2-dev の検証環境](https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/)。過去版の公開と今回の実機確認を区別する。試験名は tests/ 以下を指す。
+
+|修正要望|対象コード|実装状況|自動テスト状況|実機確認状況|公開状況|残存課題|対応コミット|
+|---|---|---|---|---|---|---|---|
+|A 速度と予測の重なり|index.html pitchSettings・pitchForecast|3行に分離|合格 pitch_layout・pitch_ui|未確認|検証のみ|端末の文字設定とセーフエリア|25941fd / da27752|
+|B 最高速の表示|releaseSpeed・refreshForecast|投手と選択球種の上限を100%表示|合格 pitch_layout・pitch_flight・pitch_ai|未確認|検証のみ|実際の操作感|25941fd|
+|C 安打後のアウト上書き|finishPlate・scoreField・holdBall|記録と表示を分離|合格 scoring・outcomes|未確認|検証のみ|両画面で第三アウトを確認|25941fd|
+|D 二塁横の空洞|finishStoppedHit・updateBall・finishHitResult|成立した空洞単打を優先|合格 outcomes・再生比較|未確認|検証のみ|自然な打球で確認|25941fd|
+|E 演出と常時表示の不一致|CALL_TEXT・callText・flash・updateHud|判定表記を共通化|合格 outcomes・dodge・rooms|未確認|検証のみ|端末ごとの表示時間|25941fd|
+|F 説明と練習の差|titleLearn・resultCaption|既存ページ内を更新|合格 tutorial・lesson_walk|未確認|検証のみ|実機で通し確認|25941fd|
+|旧キャッシュが残る|sw.js・profile.mjs|シェル版と参照版を更新|合格 browser・quality_upgrade|未確認|検証のみ|本番更新後も確認|25941fd / da27752|
+
+## 過去の不具合と回帰監視
+
+|修正要望|対象コード|実装状況|自動テスト状況|今回の実機確認|旧版の公開状況|残存課題|対応コミット|
+|---|---|---|---|---|---|---|---|
+|CPU試合開始時の認証失敗|prepareCpuRecords・lineupStart|維持|合格 start_ui・compat|未確認|公開済|端末のオフライン起動|1be8167|
+|通信断の片側進行・招待共有|connectionPaused・openNetwork|維持|合格 reconnect・live・remote|未確認|公開済|実回線の移動|c2b0386|
+|試合終了・途中退出・二重送信|gameSet・spark.mjs|維持|合格 records_browser・team.test|未確認|公開済|本番データは検証に使わない|5fa86b3|
+|回避・帰塁・WALK表示|changeRun・stepRunner・finalizeCall|維持|合格 dodge・scoring|未確認|公開済|端末のタッチ感|3bfa58c|
+|配球の緩急・予測値|launchPitch・previewPitch|維持|合格 pitch_rates・pitch_ai|未確認|公開済|配球別の長期傾向|d060809|
+|投手の偏り・10マス境界|makeTeams・classifyPitch|維持|合格 pitcher_pool・strike_zone・tile_alignment|未確認|公開済|端末での視認性|3ec932e / cc77ed0|
+|ゲストの動きと復帰|fixedStep・renderOnline・restoreState|維持|合格 network・motion・defense|未確認|公開済|障害重畳時の一時的な位置差は旧版と同じ|667bb1a / 25941fd|
+
+## 保留・対象外
+
+- データ引き継ぎと部屋番号検索は保留。安全な本人確認とプライバシー保護の設計を別途要する。
+- 個人成績・打席履歴の復活、オリジナル選手、魔法カード、イベントモードは対象外。新規仕様の承認なしに追加しない。
+- 今回の正式公開、main 反映、Pages 配信とインストール済み端末の最終確認は実機確認と承認後に記録する。

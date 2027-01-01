@@ -1,13 +1,15 @@
-"""Alternate versions, rendering a live grounder on a guest over 48 ticks."""
+"""Alternate versions, rendering a live grounder on a guest or host over 48 ticks."""
 from harness import page,run,browser,pw
 import subprocess
 import os
 baseline=os.environ.get('BASELINE','1be8167')
+role=os.getenv('BENCH_ROLE','guest')
+assert role in ('guest','host')
 for version in [baseline,'current','current',baseline,baseline,'current']*int(os.environ.get('REPEATS','1')):
  source=None if version=='current' else subprocess.check_output(['git','show',version+':index.html']).decode()
  p=page(source=source)
  data=run(p,"""(async()=>{
-  netMode='guest';netSession={room:'bench',subscriptions:[],established:true};localSide=1;
+  netMode='ROLE';netSession={room:'bench',subscriptions:[],established:true};localSide=1;
   document.getElementById('titleScreen').hidden=true;openLineup();beginOnline();resize();
   for(const player of teams.flat())Object.assign(player,{catch:96,arm:90,accuracy:96,run:82});
   online.link.lastRx=performance.now();online.live=true;online.seed=1;online.observed=new Map();
@@ -25,8 +27,9 @@ for version in [baseline,'current','current',baseline,baseline,'current']*int(os
    prev=now;
   }
   const mean=frames.reduce((x,y)=>x+y)/frames.length;
-  return {heap:performance.memory?.usedJSHeapSize,mean,fps:1000/mean,p95:frames.sort((a,b)=>a-b)[45],width:canvas.width,height:canvas.height}
- })()""")
+  return {ticks:online.tick,heap:performance.memory?.usedJSHeapSize,mean,fps:1000/mean,p95:frames.sort((a,b)=>a-b)[45],width:canvas.width,height:canvas.height}
+ })()""".replace("ROLE",role))
+ assert data["ticks"]==48, data
  if os.getenv('MEASURE_RETAINED'):
   # This collection is outside the timed render, including the final frame.
   session=p.context.new_cdp_session(p)

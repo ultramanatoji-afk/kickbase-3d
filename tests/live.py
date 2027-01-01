@@ -81,6 +81,37 @@ try:
  assert run(h,'[match,count,runs]')==run(g,'[match,count,runs]')
  assert run(g,'window.verified>=3&&applied.length===online.link.rx')
  print('confirmed',run(g,'[window.verified,applied.length,online.link.stats.duplicates]'))
+ # Unregistered, isolated room only. Use real scoring and send the actual
+ # checkpoints, including a dropped first attempt, on alternate paths.
+ assert run(h,'!netSession.entry && match.side===1 && match.inning===1 && !count.outs')
+ exchange('firebase','extra out',"""
+  ballState.phase='hit';ballState.active=ballState.passedMinimum=true;beginRunning();
+  holdBall(fielders[1]);
+  for(let i=1;i<=900&&runningPlay.batter.base===0;i++)stepRunner(runningPlay.batter,1/60,i*1000/60);
+  changeRun(1);stepRunner(runningPlay.batter,1/60,gameTime());
+  retireRunner(runningPlay.batter,'タッチアウト');closeFieldPlay();updateRunning(1/60,gameTime());
+  emit('boundary',checkpoint())""",True)
+ def verify(label,n):
+  for p in (h,g):
+   assert run(p,"updateHud();[document.querySelector('#call').textContent,document.querySelector('#resultFlash.show')?.textContent,hits[1],count.outs]")==[label,label,n,1]
+ verify('OUT!',1)
+ exchange('rtc','pocket',"""
+  resetBall();ballState.phase='hit';ballState.active=ballState.passedMinimum=true;
+  ballState.pos.set(40,.42,34);beginRunning();runningPlay.error=true;finishStoppedHit();
+  for(let i=1;i<=900&&runningPlay;i++)updateRunning(1/60,gameTime()+i*1000/60);
+  emit('boundary',checkpoint())""")
+ verify('HIT!',2)
+ exchange('firebase','walkoff',"""
+  for(let i=0;i<2*settings.innings && match.inning<settings.innings+1;i++){
+    if(match.side===1&&match.inning===settings.innings)break;
+    for(let k=0;k<9&&count.outs<3;k++)finalizeCall('STRIKE','test');
+    updateMatch(nextPitchAt+1);
+  }
+  ballState.phase='hit';ballState.active=true;beginRunning();finishHitResult('HOME RUN','test');
+  for(let i=1;i<=1800&&runningPlay;i++)updateRunning(1/60,gameTime()+i*1000/60);
+  updateEvents('hit')""")
+ a,b=[run(p,"[match,count,hits,scoreTableHTML(),document.querySelector('#summaryTable').innerHTML]") for p in (h,g)]
+ assert a==b and a[0]['over'] and a[0]['score']==[0,1] and a[2]==[0,3]
 finally:
  for x in [g,h]:run(x,'if(netSession)stopSignaling(netSession);true')
  run(h,'netSession?.created?netSession.fb.dbSdk.remove(path(netSession)):null')
