@@ -19,7 +19,8 @@ elif target=='stable':
 role = sys.argv[1]
 host = role == 'host'
 ticket = hashlib.sha256(os.environ['PAIR'].encode()).digest()[:14]
-invite = site + ('?v=4.7.1&room=4a42' if target=='stable' else '?v=4.7.2-dev&room=4a42') + ticket.hex() + '&openExternalBrowser=1'
+version = '4.7.2-dev' if target=='lab' else '4.7.2'
+invite = site + '?v=' + version + '&room=4a42' + ticket.hex() + '&openExternalBrowser=1'
 stage = 'launch'
 
 

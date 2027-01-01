@@ -1,6 +1,9 @@
 # 開発記録
 
 ## 現在地
+v4.7.2 の正式公開承認を受け、3e3f016 を基に release/v4.7.2 を作成。投球表示、打席記録と走塁結果の分離、二塁横の空洞の安打、判定表記と練習への反映を含む。配信ファイルの差分は版表記と参照版のみ。旧版・検証版の招待は再発行する。復元点は v4.7.1（bbc72b3）。データ移行や Firebase 設定変更は不要。正式版の試験は [Actions](https://github.com/ultramanatoji-afk/kickbase-3d/actions/workflows/tests.yml?query=branch%3Arelease%2Fv4.7.2) を参照。
+
+## v4.7.2-dev 検証時点
 v4.7.2-dev は develop/quality-v4.7.2 で検証中。基点の v4.7.1 と main は bbc72b3。25941fd のゲームを独立検証サイトへ反映。da27752 で旧版からのPWA更新と複数ブラウザの計測を追加。実機確認と正式公開承認は未了。[管理表](quality/tracker.md) と [試験結果](quality/README.md) を確認する。
 
 ## v4.7.1 正式版

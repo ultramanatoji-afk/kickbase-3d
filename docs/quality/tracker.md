@@ -1,17 +1,17 @@
 # 要望・不具合管理表
 
-正式版は [v4.7.1](https://github.com/ultramanatoji-afk/kickbase-3d/tree/v4.7.1)。今回の対象は [v4.7.2-dev の検証環境](https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/)。過去版の公開と今回の実機確認を区別する。試験名は tests/ 以下を指す。
+公開承認済みの [v4.7.2](https://github.com/ultramanatoji-afk/kickbase-3d/tree/v4.7.2) と [検証結果](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53090970091)。検証先は [v4.7.2-dev の検証環境](https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/)。過去版の公開と今回の実機確認を区別する。試験名は tests/ 以下を指す。
 
 |修正要望|対象コード|実装状況|自動テスト状況|実機確認状況|公開状況|残存課題|対応コミット|
 |---|---|---|---|---|---|---|---|
-|A 速度と予測の重なり|index.html pitchSettings・pitchForecast|3行に分離|合格 pitch_layout・pitch_ui|未確認|検証のみ|端末の文字設定とセーフエリア|25941fd / da27752|
-|B 最高速の表示|releaseSpeed・refreshForecast|投手と選択球種の上限を100%表示|合格 pitch_layout・pitch_flight・pitch_ai|未確認|検証のみ|実際の操作感|25941fd|
-|C 安打後のアウト上書き|finishPlate・scoreField・holdBall|記録と表示を分離|合格 scoring・outcomes|未確認|検証のみ|両画面で第三アウトを確認|25941fd|
-|D 二塁横の空洞|finishStoppedHit・updateBall・finishHitResult|成立した空洞単打を優先|合格 outcomes・再生比較|未確認|検証のみ|自然な打球で確認|25941fd|
-|E 演出と常時表示の不一致|CALL_TEXT・callText・flash・updateHud|判定表記を共通化|合格 outcomes・dodge・rooms|未確認|検証のみ|端末ごとの表示時間|25941fd|
-|F 説明と練習の差|titleLearn・resultCaption|既存ページ内を更新|合格 tutorial・lesson_walk|未確認|検証のみ|実機で通し確認|25941fd|
+|A 速度と予測の重なり|index.html pitchSettings・pitchForecast|3行に分離|合格 pitch_layout・pitch_ui|未確認|正式版 v4.7.2|端末の文字設定とセーフエリア|25941fd / da27752|
+|B 最高速の表示|releaseSpeed・refreshForecast|投手と選択球種の上限を100%表示|合格 pitch_layout・pitch_flight・pitch_ai|未確認|正式版 v4.7.2|実際の操作感|25941fd|
+|C 安打後のアウト上書き|finishPlate・scoreField・holdBall|記録と表示を分離|合格 scoring・outcomes|未確認|正式版 v4.7.2|両画面で第三アウトを確認|25941fd|
+|D 二塁横の空洞|finishStoppedHit・updateBall・finishHitResult|成立した空洞単打を優先|合格 outcomes・再生比較|未確認|正式版 v4.7.2|自然な打球で確認|25941fd|
+|E 演出と常時表示の不一致|CALL_TEXT・callText・flash・updateHud|判定表記を共通化|合格 outcomes・dodge・rooms|未確認|正式版 v4.7.2|端末ごとの表示時間|25941fd|
+|F 説明と練習の差|titleLearn・resultCaption|既存ページ内を更新|合格 tutorial・lesson_walk|未確認|正式版 v4.7.2|実機で通し確認|25941fd|
 |別 VM の招待再試行で編成画面を見落とす|tests/remote.py|有効な再試行だけを選択|検証サイトで参加順を逆転して開始・退出を確認|未確認|試験のみ|CIの結果を各 SHA で確認|[変更履歴](https://github.com/ultramanatoji-afk/kickbase-3d/commits/develop/quality-v4.7.2/tests/remote.py)|
-|旧キャッシュが残る|sw.js・profile.mjs|シェル版と参照版を更新|合格 browser・quality_upgrade|未確認|検証のみ|本番更新後も確認|25941fd / da27752|
+|旧キャッシュが残る|sw.js・profile.mjs|シェル版と参照版を更新|合格 browser・quality_upgrade|未確認|正式版 v4.7.2|実機の既存インストールを確認|25941fd / da27752|
 
 ## 過去の不具合と回帰監視
 
@@ -29,4 +29,4 @@
 
 - データ引き継ぎと部屋番号検索は保留。安全な本人確認とプライバシー保護の設計を別途要する。
 - 個人成績・打席履歴の復活、オリジナル選手、魔法カード、イベントモードは対象外。新規仕様の承認なしに追加しない。
-- 今回の正式公開、main 反映、Pages 配信とインストール済み端末の最終確認は実機確認と承認後に記録する。
+- 正式版の配信状況は [Pages のビルド](https://github.com/ultramanatoji-afk/kickbase-3d/actions/workflows/pages/pages-build-deployment) と配信ファイルで確認する。実機結果は自動検証と区別する。

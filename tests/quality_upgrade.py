@@ -30,7 +30,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':844,'height':390},has_touch=True)
  errors=[]
  p.on('pageerror',lambda e: errors.append(e.name))
- for version,tag in [(old,'4.7.1'),(new,'4.7.2-dev')]:
+ for version,tag in [(old,'4.7.1'),(new,'4.7.2')]:
   p.goto(url)
   p.wait_for_function("navigator.serviceWorker.controller!==null")
   p.wait_for_function("tag=>caches.keys().then(keys=>keys.length===1 && keys[0]==='kickbase-shell-'+tag+'-icon7')",arg=tag)
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
   assert len(p.evaluate('async key=>(await (await caches.open(key)).keys()).map(x=>x.url)',keys[0]))>=10
  p.context.set_offline(True)
  p.goto(url+'index.html')
- assert p.title().endswith('v4.7.2-dev')
+ assert p.title().endswith('v4.7.2')
  start(p,1,7)
  assert not errors,errors
  print('PWA upgrade, offline CPU launch and pitch passed')
