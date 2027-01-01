@@ -22,7 +22,7 @@ def check(pw):
     try:
         stage = 'CPU'
         host.goto(site)
-        assert host.title().endswith('v4.7.2-dev')
+        assert host.title().endswith('v4.7.3-dev')
         stage = 'lesson'
         host.tap('#titleLearn')
         host.wait_for_selector('#coach')
@@ -48,7 +48,7 @@ def check(pw):
         stage = 'invite'
         host.tap('#titleOnline')
         invite = host.input_value('#inviteBox input')
-        assert invite.startswith(site+'?v=4.7.2-dev&room=4a42')
+        assert invite.startswith(site+'?v=4.7.3-dev&room=4a42')
         guest.goto(invite)
         stage = 'lineup'
         host.select_option('#innings','5')
