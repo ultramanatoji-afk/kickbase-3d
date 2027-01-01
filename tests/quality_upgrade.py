@@ -1,9 +1,9 @@
-"""Install v4.7.2 on one origin, update its active worker, then relaunch offline."""
+"""Install v4.7.3 on one origin, update its active worker, then relaunch offline."""
 import os, http.server, threading, subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from start_ui import start
-old='v4.7.2'
+old='v4.7.3'
 new='worktree'
 names='index.html sw.js engine.mjs spark.mjs profile.mjs vendor/three.core.js vendor/three.module.js manifest.webmanifest icon-180.png icon-192.png icon-512.png'.split()
 files={old:{f:subprocess.check_output(['git','show',old+':'+f]) for f in names},
@@ -30,7 +30,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':844,'height':390},has_touch=True)
  errors=[]
  p.on('pageerror',lambda e: errors.append(e.name))
- for version,tag in [(old,'4.7.2'),(new,'4.7.3')]:
+ for version,tag in [(old,'4.7.3'),(new,'4.7.4-dev')]:
   p.goto(url)
   p.wait_for_function("navigator.serviceWorker.controller!==null")
   p.wait_for_function("tag=>caches.keys().then(keys=>keys.length===1 && keys[0]==='kickbase-shell-'+tag+'-icon7')",arg=tag)
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
   assert len(p.evaluate('async key=>(await (await caches.open(key)).keys()).map(x=>x.url)',keys[0]))>=10
  p.context.set_offline(True)
  p.goto(url+'index.html')
- assert p.title().endswith('v4.7.3')
+ assert p.title().endswith('v4.7.4-dev')
  start(p,1,7)
  assert not errors,errors
  print('PWA upgrade, offline CPU launch and pitch passed')

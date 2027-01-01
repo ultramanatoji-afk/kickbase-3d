@@ -1,6 +1,9 @@
 # 開発記録
 
 ## 現在地
+検証版 v4.7.4-dev は v4.7.3 を基準に[攻守全員を裸足に変更](quality/barefoot/README.md)。選手の能力、当たり判定、通信時の関節データは従来どおり。実機確認と正式公開は未実施。
+
+## v4.7.3 正式版
 v4.7.3 は検証版 7340092 を基に公開承認を受けたキッカー画面の修正。左右のクロックスと判定帯をパネルが隠さないよう、CPU・オンライン・キック練習で同じ配置を使用する。[比較画像と計測](quality/kicker/README.md) と [公開用試験](https://github.com/ultramanatoji-afk/kickbase-3d/actions/workflows/tests.yml?query=branch%3Arelease%2Fv4.7.3) を参照。旧版と検証版の招待は再発行が必要。復元点は v4.7.2（879dc42）。Firebase の設定変更やデータ移行は不要。
 
 ## v4.7.2 正式版
