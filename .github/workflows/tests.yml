@@ -1,7 +1,7 @@
 name: Development checks
 on:
   push:
-    branches: [develop/kicker-hud, release/v4.7.2, develop/quality-v4.7.2, release/v4.7.1, develop/pitcher-zone, release/v4.6.0, develop/pitch-mix, develop/play-balance, develop/runner-dodge, release/v4.3.1, release/v4.3.0, release/balance-421, develop/team-records, config/spark-rules, develop/spark-records, develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1, develop/team-tutorial]
+    branches: [release/v4.7.3, develop/kicker-hud, release/v4.7.2, develop/quality-v4.7.2, release/v4.7.1, develop/pitcher-zone, release/v4.6.0, develop/pitch-mix, develop/play-balance, develop/runner-dodge, release/v4.3.1, release/v4.3.0, release/balance-421, develop/team-records, config/spark-rules, develop/spark-records, develop/online-engine-v4, develop/v4.1.0, develop/v4.1.1, develop/defense-v4.1.1, develop/team-tutorial]
 permissions:
   contents: read
 jobs:
@@ -126,7 +126,7 @@ jobs:
           test -n "$HOST" && test -n "$GUEST" || exit 1
           test "${HOST#*-}" = "${GUEST#*-}"
   records:
-    if: github.ref_name == 'develop/kicker-hud' || github.ref_name == 'release/v4.7.2' || github.ref_name == 'develop/quality-v4.7.2' || github.ref_name == 'release/v4.7.1' || github.ref_name == 'develop/pitcher-zone' || github.ref_name == 'release/v4.6.0' || github.ref_name == 'develop/pitch-mix' || github.ref_name == 'develop/play-balance' || github.ref_name == 'develop/runner-dodge' || github.ref_name == 'release/v4.3.1' || github.ref_name == 'release/v4.3.0' || github.ref_name == 'develop/team-records' || github.ref_name == 'develop/spark-records' || github.ref_name == 'config/spark-rules'
+    if: github.ref_name == 'release/v4.7.3' || github.ref_name == 'develop/kicker-hud' || github.ref_name == 'release/v4.7.2' || github.ref_name == 'develop/quality-v4.7.2' || github.ref_name == 'release/v4.7.1' || github.ref_name == 'develop/pitcher-zone' || github.ref_name == 'release/v4.6.0' || github.ref_name == 'develop/pitch-mix' || github.ref_name == 'develop/play-balance' || github.ref_name == 'develop/runner-dodge' || github.ref_name == 'release/v4.3.1' || github.ref_name == 'release/v4.3.0' || github.ref_name == 'develop/team-records' || github.ref_name == 'develop/spark-records' || github.ref_name == 'config/spark-rules'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

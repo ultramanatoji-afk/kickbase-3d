@@ -1,10 +1,10 @@
 # 要望・不具合管理表
 
-公開承認済みの [v4.7.2](https://github.com/ultramanatoji-afk/kickbase-3d/tree/v4.7.2) と [検証結果](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53090970091)。検証先は [v4.7.2-dev の検証環境](https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/)。過去版の公開と今回の実機確認を区別する。試験名は tests/ 以下を指す。
+公開承認済みの [v4.7.3](https://github.com/ultramanatoji-afk/kickbase-3d/tree/v4.7.3) と [検証結果](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53108014336)。検証先は [v4.7.3-dev の検証環境](https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/)。過去版の公開と今回の実機確認を区別する。試験名は tests/ 以下を指す。
 
 |修正要望|対象コード|実装状況|自動テスト状況|実機確認状況|公開状況|残存課題|対応コミット|
 |---|---|---|---|---|---|---|---|
-|[G キッカー視点の靴の見切れ](kicker/README.md)|index.html #gameHud・#stage|キッカー用配置を共通化|Chromium 160条件合格、他のブラウザはActions参照|未確認|検証版 v4.7.3-dev|実機の縦横・拡大設定|f71672f|
+|[G キッカー視点の靴の見切れ](kicker/README.md)|index.html #gameHud・#stage|キッカー用配置を共通化|Chromium・WebKit・Firefox 480条件合格|未確認|正式版 v4.7.3|実機の縦横・拡大設定|f71672f|
 |A 速度と予測の重なり|index.html pitchSettings・pitchForecast|3行に分離|合格 pitch_layout・pitch_ui|未確認|正式版 v4.7.2|端末の文字設定とセーフエリア|25941fd / da27752|
 |B 最高速の表示|releaseSpeed・refreshForecast|投手と選択球種の上限を100%表示|合格 pitch_layout・pitch_flight・pitch_ai|未確認|正式版 v4.7.2|実際の操作感|25941fd|
 |C 安打後のアウト上書き|finishPlate・scoreField・holdBall|記録と表示を分離|合格 scoring・outcomes|未確認|正式版 v4.7.2|両画面で第三アウトを確認|25941fd|

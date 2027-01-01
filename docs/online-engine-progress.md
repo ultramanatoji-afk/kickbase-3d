@@ -1,6 +1,9 @@
 # 開発記録
 
 ## 現在地
+v4.7.3 は検証版 7340092 を基に公開承認を受けたキッカー画面の修正。左右のクロックスと判定帯をパネルが隠さないよう、CPU・オンライン・キック練習で同じ配置を使用する。[比較画像と計測](quality/kicker/README.md) と [公開用試験](https://github.com/ultramanatoji-afk/kickbase-3d/actions/workflows/tests.yml?query=branch%3Arelease%2Fv4.7.3) を参照。旧版と検証版の招待は再発行が必要。復元点は v4.7.2（879dc42）。Firebase の設定変更やデータ移行は不要。
+
+## v4.7.2 正式版
 v4.7.2 の正式公開承認を受け、3e3f016 を基に release/v4.7.2 を作成。投球表示、打席記録と走塁結果の分離、二塁横の空洞の安打、判定表記と練習への反映を含む。配信ファイルの差分は版表記と参照版のみ。旧版・検証版の招待は再発行する。復元点は v4.7.1（bbc72b3）。データ移行や Firebase 設定変更は不要。正式版の試験は [Actions](https://github.com/ultramanatoji-afk/kickbase-3d/actions/workflows/tests.yml?query=branch%3Arelease%2Fv4.7.2) を参照。
 
 ## v4.7.2-dev 検証時点
