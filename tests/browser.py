@@ -162,6 +162,7 @@ p.evaluate("caches.open('kickbase-shell-4.7.1-icon7')")
 p.evaluate("caches.open('kickbase-shell-4.7.2-dev-icon7')")
 p.evaluate("caches.open('kickbase-shell-4.7.2-icon7')")
 p.evaluate("caches.open('kickbase-shell-4.7.3-dev-icon7')")
+p.evaluate("caches.open('kickbase-shell-4.7.4-dev-icon7')")
 p.evaluate("caches.open('kickbase-shell-4.5.0-icon7')")
 p.evaluate("caches.open('kickbase-shell-4.3.1-icon7')")
 p.evaluate("caches.open('kickbase-shell-4.3.0-icon7')")
@@ -177,7 +178,7 @@ assert "kickbase-shell-4.0.0" not in keys
 assert "kickbase-shell-4.1.0" not in keys
 assert "kickbase-shell-4.1.1" not in keys
 assert "kickbase-shell-4.0.0-rc" not in keys
-assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.7.4-dev-icon7' in keys,keys
+assert 'kickbase-shell-stable-v2' not in keys and 'kickbase-shell-4.8.0-dev-icon7' in keys,keys
 assert "kickbase-shell-4.2.0" not in keys
 assert "kickbase-shell-4.2.1-icon7" not in keys
 assert "kickbase-shell-4.3.0-icon7" not in keys
@@ -188,22 +189,25 @@ assert "kickbase-shell-4.7.1-icon7" not in keys
 assert "kickbase-shell-4.7.2-dev-icon7" not in keys
 assert "kickbase-shell-4.7.2-icon7" not in keys
 assert "kickbase-shell-4.7.3-dev-icon7" not in keys
+assert "kickbase-shell-4.7.4-dev-icon7" not in keys
 assert "kickbase-shell-4.5.0-icon7" not in keys
 assert "kickbase-shell-4.3.1-icon7" not in keys
 for asset in ("profile.mjs","spark.mjs"):
- assert p.evaluate("a=>caches.match(a).then(Boolean)","./"+asset+"?v=4.7.4-dev")
+ assert p.evaluate("a=>caches.match(a).then(Boolean)","./"+asset+"?v=4.8.0-dev")
 for asset in ["manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"]:
  assert p.evaluate("path=>caches.match('./'+path+'?v=7').then(Boolean)",asset)
-assert p.evaluate("caches.match('./engine.mjs?v=4.7.4-dev').then(Boolean)")
+assert p.evaluate("caches.match('./engine.mjs?v=4.8.0-dev').then(Boolean)")
 p.context.set_offline(True)
 p.reload()
-assert '4.7.4-dev' in p.title()
+assert '4.8.0-dev' in p.title()
 assert "kickbase-shell-4.1.1-dev" not in keys
 p.click("#titleLearn")
 p.wait_for_selector("#coach")
 p.click("#lessonSkip")
+for _ in range(3): p.click('#lessonAction')
 p.wait_for_selector('#aimSlider')
 p.click("#lessonSkip")
+for _ in range(6): p.click('#lessonAction')
 p.wait_for_selector("#oneHandPad")
 p.click("#lessonEnd")
 print('PWA shell upgrade + offline navigation')

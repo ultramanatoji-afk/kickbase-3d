@@ -17,18 +17,17 @@ def photo(name):
   p.screenshot(path=root/'docs'/'pitch'/('run-'+name+'.jpg'),quality=85)
 run(p,"window.t=performance.now();performance.now=()=>window.t")
 click('titleLearn')
-for i in range(18):click('lessonAction')
-play(30);play(218)
-assert p.get_attribute('#fieldGuide','data-example')=='アウト'
-play(312)
+for i in range(3):click('lessonSkip')
+for i in range(6):click('lessonAction')
+play(30);play(142)
+assert p.get_attribute('#fieldGuide','data-example')=='OUT!'
+play(219)
 assert p.get_attribute('#fieldGuide','data-example')=='回避成功'
 photo('guide')
-click('lessonSkip');click('lessonSkip');click('lessonAction');click('lessonAction')
+for i in range(3):click('lessonAction')
 for trial in ('late','early','dodge','turn'):
  if trial!='late':click('lessonRetry')
- p.locator('#oneHandPad').click(position={'x':12,'y':12})
- play(700)
- click('advanceBtn')
+
  play(15)
  if trial=='turn':
   click('returnBtn');play(6)

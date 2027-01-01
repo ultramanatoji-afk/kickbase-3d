@@ -20,6 +20,8 @@ for version in (['before','after'] if compare else ['after']):
         if lesson:
             p.click('#titleLearn')
             p.click('#lessonSkip')
+            if not old:
+                for _ in range(3):p.click('#lessonAction')
             p.click('#lessonAction')
             if not old: assert '100%' in p.inner_text('#instruction')
             p.click('#lessonAction')

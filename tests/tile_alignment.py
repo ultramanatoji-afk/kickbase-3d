@@ -61,7 +61,7 @@ p=page()
 p.set_viewport_size(dict(width=844,height=390))
 run(p,'window.t=performance.now();Object.defineProperty(performance,"now",{value:()=>window.t})')
 p.click('#titleLearn')
-for i in range(8):
+for i in range(9):
     if i:p.click('#lessonAction')
     run(p,'for(let i=0;i<30;i++){window.t+=1000/60;simulate(1/60,t);updatePlayCamera(1/60)}')
     if i in (5,6):
@@ -85,6 +85,8 @@ for i in range(8):
         assert max(offsets)<1e-5
         p.screenshot(path=out/('grid-lesson-'+str(i+1)+'.png'))
     if i==7:
+        assert run(p,"camera.projectionMatrix.elements[15]===1")
+    if i==8:
         assert run(p,'camera.projectionMatrix.elements[15]===0')
 p.close()
 browser.close()

@@ -85,6 +85,7 @@ def open_kicker(mode,source):
         p.click('#titleLearn')
         p.click('#lessonSkip')
         p.click('#lessonSkip')
+        for _ in range(6):p.click('#lessonAction')
         p.click('#lessonAction')  # cue on the timing meter
     elif mode=='cpu':
         p.click('#titleCpu')

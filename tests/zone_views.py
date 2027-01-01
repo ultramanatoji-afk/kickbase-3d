@@ -33,6 +33,7 @@ for version in ['before','after']:
   if i:p.click('#lessonAction')
   run(p,'for(let i=0;i<30;i++){window.t+=1000/60;simulate(1/60,t);updatePlayCamera(1/60)}')
   if i>=5:
+   if not source and i==6:run(p,'window.t+=5000;updatePlayCamera(1/60)')
    frame(['zone','contact'][i-5],"window.t+=1400;updatePlayCamera(1/60)")
  p.close()
 browser.close()

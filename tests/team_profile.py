@@ -1,7 +1,8 @@
 """Alternate versions, rendering a live grounder on a guest over 48 ticks."""
 from harness import page,run,browser,pw
-import subprocess
-for version in ['ece6653','current','current','ece6653','ece6653','current']:
+import subprocess,sys
+base=sys.argv[1] if len(sys.argv)>1 else 'ece6653'
+for version in [base,'current','current',base,base,'current']:
  source=None if version=='current' else subprocess.check_output(['git','show',version+':index.html']).decode()
  p=page(source=source)
  data=run(p,"""(async()=>{
@@ -23,7 +24,7 @@ for version in ['ece6653','current','current','ece6653','ece6653','current']:
    prev=now;
   }
   const mean=frames.reduce((x,y)=>x+y)/frames.length;
-  return {mean,fps:1000/mean,p95:frames.sort((a,b)=>a-b)[45],width:canvas.width,height:canvas.height}
+  return {drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,heap:performance.memory?.usedJSHeapSize,mean,fps:1000/mean,p95:frames.sort((a,b)=>a-b)[45],width:canvas.width,height:canvas.height}
  })()""")
  print(version,data)
  p.close()

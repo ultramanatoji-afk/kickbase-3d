@@ -65,6 +65,8 @@ for version in (['before','after'] if compare else ['after']):
  p=page(source=source)
  p.set_viewport_size(dict(width=844,height=390))
  click('#titleLearn');click('#lessonSkip');click('#lessonAction')
+ if not source:
+  for _ in range(3):click('#lessonAction')
  photo('lesson')
  if not source:
   click('#lessonSkip')
