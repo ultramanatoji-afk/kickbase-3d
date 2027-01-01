@@ -1,6 +1,11 @@
 """Exercise the real rendered text runs, controls and pitch velocities."""
+import subprocess, sys, os
+import harness
+for engine in ('webkit', 'firefox'):
+    if engine in sys.argv:
+        harness.browser.close()
+        harness.browser = getattr(harness.pw, engine).launch(headless=not bool(os.getenv('DISPLAY')))
 from harness import browser, page, pw, root, run
-import subprocess, sys
 
 compare = '--compare' in sys.argv
 viewports = [(568,320),(667,375),(812,375),(844,390),(932,430),(1024,768),(1180,820)]

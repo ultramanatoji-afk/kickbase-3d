@@ -16,6 +16,7 @@ jobs:
           mkdir -p ../bench && cp vendor/three.*.js ../bench/
           export CHROME="$(which google-chrome)"
           python -u tests/pitch_layout.py --compare
+          python -u tests/quality_upgrade.py
           python -u tests/outcomes.py
           MODES=cpu GAMES=1 SHORT=1 python -u tests/balance_games.py current
   smoke:
@@ -79,6 +80,9 @@ jobs:
         run: |
           mkdir -p ../bench && cp vendor/three.*.js ../bench/
           CHROME="$(which google-chrome)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python -u tests/compat.py ${{ matrix.engine }}
+      - name: Verify actual pitch text bounds in the other engines
+        if: matrix.engine != 'chromium'
+        run: CHROME="$(which google-chrome)" LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python -u tests/pitch_layout.py ${{ matrix.engine }}
   rendezvous:
     if: contains(github.event.head_commit.message, '[two-machines]')
     runs-on: ubuntu-latest
