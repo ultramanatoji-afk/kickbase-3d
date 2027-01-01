@@ -52,13 +52,19 @@ def play(w):
             p.goto(invite+'&metrics=1')
             stage = 'join'
             for attempt in range(10):
-                p.wait_for_function('''!document.querySelector("#lineupScreen").hidden ||
-                    document.querySelector("#titleOnline").textContent === "招待に再接続"''')
-                if p.is_visible('#lineupScreen'):
+                # The retry caption persists during a pending request and after
+                # the lineup opens. Only a visible, enabled retry is actionable.
+                state = p.wait_for_function('''() => {
+                    if (!document.querySelector('#lineupScreen').hidden) return 'lineup';
+                    const button = document.querySelector('#titleOnline');
+                    if (!button.disabled && button.offsetWidth &&
+                        button.textContent === '招待に再接続') return 'retry';
+                }''').json_value()
+                if state == 'lineup':
                     break
                 print('retry unclaimed invitation', attempt+1)
                 p.wait_for_timeout(4000)
-                p.tap('#titleOnline')
+                p.tap('#titleOnline:enabled')
         stage = 'lineup'
         p.wait_for_selector('#lineupStart')
         if host:

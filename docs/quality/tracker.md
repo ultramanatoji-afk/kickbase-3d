@@ -10,6 +10,7 @@
 |D 二塁横の空洞|finishStoppedHit・updateBall・finishHitResult|成立した空洞単打を優先|合格 outcomes・再生比較|未確認|検証のみ|自然な打球で確認|25941fd|
 |E 演出と常時表示の不一致|CALL_TEXT・callText・flash・updateHud|判定表記を共通化|合格 outcomes・dodge・rooms|未確認|検証のみ|端末ごとの表示時間|25941fd|
 |F 説明と練習の差|titleLearn・resultCaption|既存ページ内を更新|合格 tutorial・lesson_walk|未確認|検証のみ|実機で通し確認|25941fd|
+|別 VM の招待再試行で編成画面を見落とす|tests/remote.py|有効な再試行だけを選択|検証サイトで参加順を逆転して開始・退出を確認|未確認|試験のみ|CIの結果を各 SHA で確認|[変更履歴](https://github.com/ultramanatoji-afk/kickbase-3d/commits/develop/quality-v4.7.2/tests/remote.py)|
 |旧キャッシュが残る|sw.js・profile.mjs|シェル版と参照版を更新|合格 browser・quality_upgrade|未確認|検証のみ|本番更新後も確認|25941fd / da27752|
 
 ## 過去の不具合と回帰監視
