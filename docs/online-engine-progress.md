@@ -1,6 +1,9 @@
 # 開発記録
 
-## 現在地
+## v4.8.1 正式版
+公開承認を受け、[検証版 511f53c](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53238348876) から release/v4.8.1 を作成。裸足の選手、全4章31ページのチュートリアル、走塁練習、投球説明の整理、二塁横の空洞判定と強調表示を含む。配信ファイルは検証版から版番号のみ変更。旧版と検証版の招待は再発行する。復元点は v4.7.3（ed69e0e）。Firebase の設定変更とデータ移行は不要。実機試験は開発環境では未実施。[正式版の試験](https://github.com/ultramanatoji-afk/kickbase-3d/actions/workflows/tests.yml?query=branch%3Arelease%2Fv4.8.1) と [比較資料](quality/pocket/README.md) を参照。
+
+## v4.8.1-dev 検証時点
 v4.8.1-dev は develop/tutorial-pocket で[投球3ページを整理し、二塁横の空洞判定と描画を修正](quality/pocket/README.md)。復元点は正式版 v4.7.3（ed69e0e）と4章の検証版 2c02c3c。通常対戦の摩擦と単打判定で参照する空洞が変わるため、開発版の招待とキャッシュも同じ番号で区別した。固定Tick、通信イベント、成績の保存形式は変更していない。[回帰試験](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53237473263)の10ジョブに合格。独立検証サイトでのみ配信。正式公開には実機確認と承認が必要。
 
 ## 4章版の初回検証

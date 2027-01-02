@@ -1,4 +1,4 @@
-import {career,peaks,limits,storeFor,summary} from './spark.mjs?v=4.8.1-dev';
+import {career,peaks,limits,storeFor,summary} from './spark.mjs?v=4.8.1';
 const format=(key,n=0)=>['rate','avg'].includes(key)?n.toFixed(3):key==='per'?n.toFixed(2):String(n);
 const homeText=h=>h.tower==='none'?'居住歴なし':h.tower+'棟 '+h.floor+'階 '+h.room;
 

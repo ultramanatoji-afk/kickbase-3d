@@ -1,18 +1,18 @@
 # 要望・不具合管理表
 
-公開承認済みの [v4.7.3](https://github.com/ultramanatoji-afk/kickbase-3d/tree/v4.7.3) と [検証結果](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53108014336)。検証先は [独立検証環境](https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/)。過去版の公開と今回の実機確認を区別する。試験名は tests/ 以下を指す。
+公開承認済みの [v4.8.1](https://github.com/ultramanatoji-afk/kickbase-3d/tree/v4.8.1) と [公開用試験](https://github.com/ultramanatoji-afk/kickbase-3d/actions/workflows/tests.yml?query=branch%3Arelease%2Fv4.8.1)。検証先は [独立検証環境](https://kickbase-v4-lab.energeticgoldfinch256.chatgpt.site/)。過去版の公開と今回の実機確認を区別する。試験名は tests/ 以下を指す。
 
 |修正要望|対象コード|実装状況|自動テスト状況|実機確認状況|公開状況|残存課題|対応コミット|
 |---|---|---|---|---|---|---|---|
-|[ストライク説明の重複](pocket/README.md)|highlight・startPitchDemo・drawPitch|位置、コース、接地回数を分離|tutorial・lesson_walk・lesson_layout 合格|未確認|独立検証版 v4.8.1-dev|実機で接地回数の読みやすさを確認|8c3a729|
-|[タイル上の空洞単打と強調位置](pocket/README.md)|pocketBounds・updateBall・recordLane|両壁の間の開口部と既存の停止条件を共用|pocket 17件・outcomes・live 合格|未確認|独立検証版 v4.8.1-dev|実機で開口部の見え方を確認|8c3a729|
+|[ストライク説明の重複](pocket/README.md)|highlight・startPitchDemo・drawPitch|位置、コース、接地回数を分離|tutorial・lesson_walk・lesson_layout 合格|未確認|正式版 v4.8.1|実機で接地回数の読みやすさを確認|8c3a729|
+|[タイル上の空洞単打と強調位置](pocket/README.md)|pocketBounds・updateBall・recordLane|両壁の間の開口部と既存の停止条件を共用|pocket 17件・outcomes・live 合格|未確認|正式版 v4.8.1|実機で開口部の見え方を確認|8c3a729|
 |チュートリアル変更後の試験用チームの変化|lesson_match.py|試験だけで編成直前の乱数を固定|旧版と同じ171球・8対3で完了|対象外|テストのみ|選手生成本体は変更なし|cc7c412|
-|[4章の構成と練習](tutorial/README.md)|index.html titleLearn・show・exit|31ページと任意の再挑戦|tutorial・lesson_walk・lesson_layout 合格|未確認|検証版のみ|実機での読みやすさ|c2bd6c2|
-|練習の反復時に走者の形状が残る|index.html releaseModels・exit|練習用の形状と材質を解放|tutorial の反復試験合格|未確認|検証版のみ|長時間の端末負荷|develop/tutorial-four|
-|投球の重なりとバウンド実演|delivery・drawPitch|中央・外・靴、横から2回と3回|tutorial・tile_alignment 合格|未確認|検証版のみ|実機での見え方|c2bd6c2|
-|空洞と植栽の強調、走塁アウトのタイミング|settledInPocket・recordLane・drawLane|成立条件を共用、対象を水色に統一|tutorial 合格|未確認|検証版のみ|実機の縦横切り替え|c2bd6c2|
-|走塁だけの反復練習|setupRun・tickThrow|進塁・帰塁・回避|pitch_run・lesson_match 合格|未確認|検証版のみ|実機での回避の操作感|c2bd6c2|
-|[攻守全員を裸足にする](barefoot/README.md)|index.html makePlayer3D・bareFoot|共通モデルで対応|barefoot・400打席比較合格|未確認|検証版 v4.7.4-dev|実機での見え方|develop/barefoot|
+|[4章の構成と練習](tutorial/README.md)|index.html titleLearn・show・exit|31ページと任意の再挑戦|tutorial・lesson_walk・lesson_layout 合格|未確認|正式版 v4.8.1|実機での読みやすさ|c2bd6c2|
+|練習の反復時に走者の形状が残る|index.html releaseModels・exit|練習用の形状と材質を解放|tutorial の反復試験合格|未確認|正式版 v4.8.1|長時間の端末負荷|develop/tutorial-four|
+|投球の重なりとバウンド実演|delivery・drawPitch|中央・外・靴、横から2回と3回|tutorial・tile_alignment 合格|未確認|正式版 v4.8.1|実機での見え方|c2bd6c2|
+|空洞と植栽の強調、走塁アウトのタイミング|settledInPocket・recordLane・drawLane|成立条件を共用、対象を水色に統一|tutorial 合格|未確認|正式版 v4.8.1|実機の縦横切り替え|c2bd6c2|
+|走塁だけの反復練習|setupRun・tickThrow|進塁・帰塁・回避|pitch_run・lesson_match 合格|未確認|正式版 v4.8.1|実機での回避の操作感|c2bd6c2|
+|[攻守全員を裸足にする](barefoot/README.md)|index.html makePlayer3D・bareFoot|共通モデルで対応|barefoot・400打席比較合格|未確認|正式版 v4.8.1|実機での見え方|develop/barefoot|
 |[G キッカー視点の靴の見切れ](kicker/README.md)|index.html #gameHud・#stage|キッカー用配置を共通化|Chromium・WebKit・Firefox 480条件合格|未確認|正式版 v4.7.3|実機の縦横・拡大設定|f71672f|
 |A 速度と予測の重なり|index.html pitchSettings・pitchForecast|3行に分離|合格 pitch_layout・pitch_ui|未確認|正式版 v4.7.2|端末の文字設定とセーフエリア|25941fd / da27752|
 |B 最高速の表示|releaseSpeed・refreshForecast|投手と選択球種の上限を100%表示|合格 pitch_layout・pitch_flight・pitch_ai|未確認|正式版 v4.7.2|実際の操作感|25941fd|
