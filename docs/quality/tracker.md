@@ -5,6 +5,7 @@
 |修正要望|対象コード|実装状況|自動テスト状況|実機確認状況|公開状況|残存課題|対応コミット|
 |---|---|---|---|---|---|---|---|
 |[4章の構成と練習](tutorial/README.md)|index.html titleLearn・show・exit|31ページと任意の再挑戦|tutorial・lesson_walk・lesson_layout 合格|未確認|検証版のみ|実機での読みやすさ|c2bd6c2|
+|練習の反復時に走者の形状が残る|index.html releaseModels・exit|練習用の形状と材質を解放|tutorial の反復試験合格|未確認|検証版のみ|長時間の端末負荷|develop/tutorial-four|
 |投球の重なりとバウンド実演|delivery・drawPitch|中央・外・靴、横から2回と3回|tutorial・tile_alignment 合格|未確認|検証版のみ|実機での見え方|c2bd6c2|
 |空洞と植栽の強調、走塁アウトのタイミング|settledInPocket・recordLane・drawLane|成立条件を共用、対象を水色に統一|tutorial 合格|未確認|検証版のみ|実機の縦横切り替え|c2bd6c2|
 |走塁だけの反復練習|setupRun・tickThrow|進塁・帰塁・回避|pitch_run・lesson_match 合格|未確認|検証版のみ|実機での回避の操作感|c2bd6c2|

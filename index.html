@@ -3498,7 +3498,7 @@ document.getElementById('titleLearn').onclick=()=>{
  const $=id=>document.getElementById(id),b=ballState;
  const scope=new AbortController();
  const on=(el,event,fn)=>el.addEventListener(event,fn,{signal:scope.signal});
- const saved={simulate,updateOpponent,updatePlayCamera,detectPlayerContact,randomPlay,
+ const saved={simulate,updateOpponent,updatePlayCamera,detectPlayerContact,randomPlay,removeRunner,
   teams,battingOrders,fieldOrders,innings:settings.innings,aim:aimSlider.value,speed:speedSlider.value,spin:selectedSpin};
  const chapters=['フィールド・基本ルール','投球・守備','打撃','走塁'];
  const FIELD=0,PITCH=1,ATTACK=2,RUN=3;
@@ -3664,10 +3664,9 @@ document.getElementById('titleLearn').onclick=()=>{
   for(const m of Object.values(actors))m.visible=false;
   sceneRun=null;
  }
- function disposeLane(){
-  if(!actors)return;
+ function releaseModels(models){
   const resources=new Set();
-  for(const model of Object.values(actors)){
+  for(const model of models){
    world.remove(model);
    model.traverse(m=>{
     if(m.geometry&&m.geometry!==ball.geometry)resources.add(m.geometry);
@@ -3676,6 +3675,13 @@ document.getElementById('titleLearn').onclick=()=>{
   }
   for(const item of resources)item.dispose();
  }
+ // Practice runners are not members of the multiplayer model pool.
+ // Detaching them alone would leave their geometry on the GPU after retries.
+ removeRunner=r=>{
+  if(!runners.includes(r))return;
+  saved.removeRunner(r);
+  if(!r.model.userData.initialPose)releaseModels([r.model]);
+ };
  // Both the live drill and the slow-motion example use the same throw.
  // Only the demonstration supplies the player's input.
  function setupRun(kind){
@@ -3932,7 +3938,9 @@ document.getElementById('titleLearn').onclick=()=>{
   $('coach').style.setProperty('--progress',100*(chapter+(page+1)/pages[chapter].length)/chapters.length+'%');
  }
  function exit(){
-  scope.abort();observer.disconnect();highlight(null);disposeLane();world.remove(marks);
+  scope.abort();observer.disconnect();highlight(null);world.remove(marks);
+  if(actors)releaseModels(Object.values(actors));
+  clearRunners();removeRunner=saved.removeRunner;
   simulate=saved.simulate;updateOpponent=saved.updateOpponent;updatePlayCamera=saved.updatePlayCamera;
   randomPlay=saved.randomPlay;detectPlayerContact=saved.detectPlayerContact;
   cue('');delete document.body.dataset.lesson;document.body.removeAttribute('data-guide');

@@ -21,7 +21,7 @@ def nextpage(n=1):
  for _ in range(n):click('lessonAction')
 def done():
  return run(p,"document.getElementById('controls').inert")
-run(p,"window.t=performance.now();Object.defineProperty(performance,'now',{value:()=>window.t});window.normal=[simulate,updateOpponent,detectPlayerContact,randomPlay,updatePlayCamera]")
+run(p,"window.t=performance.now();Object.defineProperty(performance,'now',{value:()=>window.t});window.normal=[simulate,updateOpponent,detectPlayerContact,randomPlay,updatePlayCamera,removeRunner]")
 # Check the references used by the overlays against the actual decision functions.
 assert run(p,"""(()=>{
  const b=ballState;
@@ -240,8 +240,20 @@ nextpage();number(4,10);play(420);assert done() and run(p,'count.outs===1')
 click('lessonRetry');play(200,"relay?.stage==='runner'");nextpage()
 assert p.locator('#titleScreen').is_visible()
 assert run(p,"[teams,battingOrders,fieldOrders].every((x,i)=>x===roster[i])&&fielders.every(f=>f.model.visible)&&!cpuSession&&!relay&&hrMarker.visible&&!document.body.hasAttribute('data-guide')")
+# Exercise the render path: removed Three.js meshes can stay on the GPU
+# even though they have vanished from the scene and the runner list.
+allocations=[]
+for _ in range(4):
+ click('titleLearn');skip(3)
+ for i in range(10):
+  if i:nextpage()
+  play(30)
+ click('lessonRetry');play(30);click('lessonEnd')
+ allocations.append(run(p,"[world.children.length,renderer.info.memory.geometries,renderer.info.memory.textures,renderer.info.programs.length]"))
+print('post-exit resources',allocations)
+assert all(a==allocations[0] for a in allocations),allocations
 click('titleCpu');click('lineupStart')
-assert run(p,'[simulate,updateOpponent,detectPlayerContact,randomPlay,updatePlayCamera].every((f,i)=>f===normal[i])&&!online&&!runningPlay&&!hits.some(Boolean)&&!count.outs&&!match.score.some(Boolean)&&!document.body.dataset.lesson')
+assert run(p,'[simulate,updateOpponent,detectPlayerContact,randomPlay,updatePlayCamera,removeRunner].every((f,i)=>f===normal[i])&&!online&&!runningPlay&&!hits.some(Boolean)&&!count.outs&&!match.score.some(Boolean)&&!document.body.dataset.lesson')
 print('31 pages, all clips, real controls, retry, skip, back, exit and CPU reset passed')
 browser.close()
 pw.stop()
