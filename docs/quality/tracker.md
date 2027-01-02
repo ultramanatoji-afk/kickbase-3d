@@ -4,6 +4,9 @@
 
 |修正要望|対象コード|実装状況|自動テスト状況|実機確認状況|公開状況|残存課題|対応コミット|
 |---|---|---|---|---|---|---|---|
+|[ストライク説明の重複](pocket/README.md)|highlight・startPitchDemo・drawPitch|位置、コース、接地回数を分離|tutorial・lesson_walk・lesson_layout 合格|未確認|独立検証版 v4.8.1-dev|実機で接地回数の読みやすさを確認|8c3a729|
+|[タイル上の空洞単打と強調位置](pocket/README.md)|pocketBounds・updateBall・recordLane|両壁の間の開口部と既存の停止条件を共用|pocket 17件・outcomes・live 合格|未確認|独立検証版 v4.8.1-dev|実機で開口部の見え方を確認|8c3a729|
+|チュートリアル変更後の試験用チームの変化|lesson_match.py|試験だけで編成直前の乱数を固定|旧版と同じ171球・8対3で完了|対象外|テストのみ|選手生成本体は変更なし|cc7c412|
 |[4章の構成と練習](tutorial/README.md)|index.html titleLearn・show・exit|31ページと任意の再挑戦|tutorial・lesson_walk・lesson_layout 合格|未確認|検証版のみ|実機での読みやすさ|c2bd6c2|
 |練習の反復時に走者の形状が残る|index.html releaseModels・exit|練習用の形状と材質を解放|tutorial の反復試験合格|未確認|検証版のみ|長時間の端末負荷|develop/tutorial-four|
 |投球の重なりとバウンド実演|delivery・drawPitch|中央・外・靴、横から2回と3回|tutorial・tile_alignment 合格|未確認|検証版のみ|実機での見え方|c2bd6c2|

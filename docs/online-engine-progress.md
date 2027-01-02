@@ -1,6 +1,9 @@
 # 開発記録
 
 ## 現在地
+v4.8.1-dev は develop/tutorial-pocket で[投球3ページを整理し、二塁横の空洞判定と描画を修正](quality/pocket/README.md)。復元点は正式版 v4.7.3（ed69e0e）と4章の検証版 2c02c3c。通常対戦の摩擦と単打判定で参照する空洞が変わるため、開発版の招待とキャッシュも同じ番号で区別した。固定Tick、通信イベント、成績の保存形式は変更していない。[回帰試験](https://github.com/ultramanatoji-afk/kickbase-3d/actions/runs/53237473263)の10ジョブに合格。独立検証サイトでのみ配信。正式公開には実機確認と承認が必要。
+
+## 4章版の初回検証
 v4.8.0-dev は develop/tutorial-four で[チュートリアルを全4章に再編](quality/tutorial/README.md)。main の復元点は v4.7.3（ed69e0e）、独立検証環境の直前版は裸足の選手を含む b37d414。判定や通信の形式、成績の保存条件に変更なし。実機確認と公開承認まで本番は据え置く。
 
 ## v4.7.4-dev 検証時点
