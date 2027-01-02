@@ -86,16 +86,17 @@ input[type=range]{width:110px;accent-color:#e8a24a}
 #padRow{width:100%;height:104px;min-width:0;gap:0;margin:0 8px;flex-basis:calc(100% - 16px)}
 #oneHandPad{height:104px;min-width:0;flex:1 1 0}
 #padGuide{inset:8px 4px auto;font-size:clamp(10px,3vw,13px);white-space:nowrap}
-body[data-role="defense"][data-live="no"] #controls{padding:4px 10px;row-gap:4px}
-#pitchSettings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;row-gap:2px;flex-basis:100%;min-width:0}
+body[data-role="defense"][data-live="no"] #controls{padding:4px 10px 3px;row-gap:4px}
+#pitchSettings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;row-gap:3px;flex-basis:100%;min-width:0}
 #pitchSettings label{display:grid;grid-template-columns:1fr auto;min-width:0;gap:2px;font-size:14px;line-height:18px}
 #pitchSettings input{grid-column:1/-1;width:100%;margin:0;height:22px}
 #pitchSettings .readout{min-width:0;text-align:right;font-size:inherit;font-weight:700;font-variant-numeric:tabular-nums}
-#pitchForecast{grid-column:2;display:flex;gap:.7em;align-items:center;height:18px;font-size:14px;line-height:18px;white-space:nowrap;color:#a9dce0;font-variant-numeric:tabular-nums}
+/* Keep taller Japanese font bounds clear of the slider within the fixed forecast row. */
+#pitchForecast{grid-column:2;display:flex;gap:.7em;align-items:center;padding-block-start:1px;height:18px;font-size:14px;line-height:18px;white-space:nowrap;color:#a9dce0;font-variant-numeric:tabular-nums}
 #pitchForecast .risk{color:#efbf81}
 @media(max-width:550px){#pitchForecast{grid-column:1/-1;justify-content:flex-end}}
 @media(orientation:landscape) and (max-height:355px){
- body[data-role="defense"][data-live="no"] #controls{height:146px;flex-basis:146px;padding:2px 8px;row-gap:2px}
+ body[data-role="defense"][data-live="no"] #controls{height:146px;flex-basis:146px;padding:2px 8px 1px;row-gap:2px}
  #pitchSettings label,#pitchForecast{font-size:13px;line-height:16px}
  #pitchForecast{height:16px}
  #pitchSettings input{height:20px}
