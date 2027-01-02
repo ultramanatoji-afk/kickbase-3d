@@ -8,8 +8,12 @@ for i,p in enumerate(peers):
     for _ in range(9): p.click('#lessonAction')
     p.click('#lessonEnd')
     p.wait_for_selector('#titleScreen')
+    # Reproduce the pre-lineup RNG state of 2c02c3c. Three.js UUIDs use
+    # Math.random too, so removing a demo ball must not change our rosters.
+    p.evaluate("window.seed=1723447875")
     run(p, "netMode='%s';localSide=%d;netSession={room:'sim',subscriptions:[]};openLineup();settings.innings=3;beginOnline();online.link.lastRx=0;true"%(['host','guest'][i],i))
 
+assert run(peers[0],'teams')==run(peers[1],'teams')
 wire=[None,None]
 for t in range(0,1200000,100):
     results=[]
