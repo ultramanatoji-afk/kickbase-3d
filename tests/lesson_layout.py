@@ -33,6 +33,10 @@ for w,h in [(320,568),(390,844),(568,320),(844,390),(1024,768),(1366,768)]:
     if(focus==='zone'||focus==='shoes'){
      inside(strikeLeft-1,strikeZ);inside(strikeRight+3,strikeZ);
     }
+    if(focus==='pocket'){
+     const {mouth,exit,front,back}=pocketBounds;
+     for(const x of [mouth,exit])for(const z of [front,back])inside(x,z,.06);
+    }
     if(focus==='bounce'){
      inside(strikeCenter,strikeZ,BALL_RADIUS);inside(pitcherPos.x,pitcherPos.z,1.547);
     }
@@ -50,7 +54,7 @@ for w,h in [(320,568),(390,844),(568,320),(844,390),(1024,768),(1366,768)]:
    return problems;
   })()""")
   if errors:failures.append((w,h,n,errors[:4]))
-  if out and n in [6,8,10,13,15,17,20,25,31]:
+  if out and n in [6,7,8,10,13,15,17,20,25,31]:
    run(p,"renderer.render(scene,camera);true")
    p.screenshot(path=Path(out)/f'{w}-{n}.jpg',quality=88)
   p.evaluate("lessonAction.click()")

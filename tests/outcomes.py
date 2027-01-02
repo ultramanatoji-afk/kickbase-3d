@@ -61,6 +61,7 @@ for mode in ('cpu','host'):
  for(const slow of [true,false])for(const flag of ['','error','choice']){
   begin();const prior=spawnRunner(basePoints[1].x,basePoints[1].z,1);
   const p=hit();
+  b.pos.set(46.6,.42,36);
   if(!inSecondPocket(b.pos))throw Error('not in recess');
   if(flag)p[flag]=true;
   if(slow){
@@ -74,7 +75,7 @@ for mode in ('cpu','host'):
   settle();expect('pocket '+flag+' '+slow,'HIT!',1);
  }
  for(const height of [.42,2]){
-  begin();hit();b.pos.y=height;b.vel.set(-18,0,0);
+  begin();hit();b.pos.set(46.6,height,36);b.vel.set(-18,0,0);
   updateBall(1/60,gameTime());
   if(!b.active||hits[0]||b.pocketSlowTime)throw Error('passing ball');
  }

@@ -97,7 +97,7 @@ try:
  verify('OUT!',1)
  exchange('rtc','pocket',"""
   resetBall();ballState.phase='hit';ballState.active=ballState.passedMinimum=true;
-  ballState.pos.set(40,.42,34);beginRunning();runningPlay.error=true;finishStoppedHit();
+  ballState.pos.set(46.6,.42,36);beginRunning();runningPlay.error=true;finishStoppedHit();
   for(let i=1;i<=900&&runningPlay;i++)updateRunning(1/60,gameTime()+i*1000/60);
   emit('boundary',checkpoint())""")
  verify('HIT!',2)

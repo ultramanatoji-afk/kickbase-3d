@@ -30,7 +30,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':844,'height':390},has_touch=True)
  errors=[]
  p.on('pageerror',lambda e: errors.append(e.name))
- for version,tag in [(old,'4.7.3'),(new,'4.8.0-dev')]:
+ for version,tag in [(old,'4.7.3'),(new,'4.8.1-dev')]:
   p.goto(url)
   p.wait_for_function("navigator.serviceWorker.controller!==null")
   p.wait_for_function("tag=>caches.keys().then(keys=>keys.length===1 && keys[0]==='kickbase-shell-'+tag+'-icon7')",arg=tag)
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
   assert len(p.evaluate('async key=>(await (await caches.open(key)).keys()).map(x=>x.url)',keys[0]))>=10
  p.context.set_offline(True)
  p.goto(url+'index.html')
- assert p.title().endswith('v4.8.0-dev')
+ assert p.title().endswith('v4.8.1-dev')
  # Traverse the complete course from the upgraded, disconnected app shell.
  p.tap('#titleLearn')
  for step,size in enumerate((5,7,9,10),1):

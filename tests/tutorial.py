@@ -86,7 +86,11 @@ def demo(kind):
    }
   }
   if(kind==='tag'&&(!last.held||dist(last.guard,last.runner)>=.72||dist(prev.guard,prev.runner)<.72))return false;
-  if(kind==='pocket'&&(!inSecondPocket(last.ball)||last.runner[0]!==basePoints[1].x||frames.some(f=>f.text==='HIT!'&&!inSecondPocket(f.ball))))return false;
+  if(kind==='pocket'){
+   const enter=frames.findIndex(f=>inSecondPocket(f.ball)),award=frames.findIndex(f=>f.text==='HIT!');
+   if(enter<1||award-enter<11||last.runner[0]!==basePoints[1].x)return false;
+   if(frames.some((f,j)=>j>=award&&(!inSecondPocket(f.ball)||f.text!=='HIT!')))return false;
+  }
   if(kind==='throw'){
    const clearance=f=>Math.hypot(f.ball.x-f.runner[0],f.ball.z-f.runner[2]);
    if(!i)return clearance(last)<=.75&&clearance(prev)>.75;
@@ -138,21 +142,52 @@ def maps(step):
     return clogs.shoes.length===2&&clogs.shoes.every((m,j)=>m.visible&&m.position.z===strikeZ&&
      m.position.x===(j?strikeRight:strikeLeft)&&m.material.color.getHex()===(fieldGuide.dataset.focus==='shoes'?0x39edff:0xffffff))&&
      zone.material.transparent&&zone.material.opacity<1&&Math.abs(box.min.x-strikeLeft)<1e-5&&Math.abs(box.max.x-strikeRight)<1e-5&&
-     demo.cycles.every(c=>{
+     (fieldGuide.dataset.focus==='zone'
+      ? !demo.prop&&!demo.cycles&&!ball.visible&&camera.getWorldDirection(new THREE.Vector3()).y<-.99999
+      : demo.cycles.every(c=>{
       if(c.contact){
        const end=c.path.at(-1),a=c.path.at(-2);
        return touchesClog(a.x,a.y,a.z,end)&&!touchesClog(a.x,a.y,a.z,a.clone().lerp(end,.999));
       }
       return c.path.every(v=>!touchesClog(v.x,v.y,v.z,v)&&(c.result!=='STRIKE'||Math.abs(v.x-strikeCenter)+BALL_RADIUS<strikeWidth/2))&&
        c.path.at(-1).z===strikeZ&&c.impacts.every(k=>c.path[k].y===BALL_RADIUS);
-     });
+     }));
    })()""")
-   for i,(call,count) in enumerate({'zone':[('STRIKE',3)],'shoes':[('STRIKE',3),('BALL',4),('BALL',None)],'bounce':[('BALL',2),('STRIKE',3)]}[kind]):
+   if kind=='zone':
+    play(330)
+    assert run(p,"!fieldGuide.dataset.example&&!fieldGuide.dataset.pitch&&!fieldGuide.dataset.bounces&&!ball.visible")
+   for i,(call,count) in enumerate({'zone':[],'shoes':[('STRIKE',3),('BALL',4),('BALL',None)],'bounce':[('BALL',2),('STRIKE',3)]}[kind]):
     play((170 if not i else 252) if kind=='bounce' else (77 if not i else 150))
     assert p.get_attribute('#fieldGuide','data-example')==call
     if count:assert int(p.get_attribute('#fieldGuide','data-bounces'))==count
+   if kind=='bounce':
+    # Sample both sides of every impact in the second loop. The count is
+    # tied to actual floor samples. No result until the plane crossing.
+    assert run(p,"""(()=>{
+     const {cycles,start,prop}=lessonInspect().demo;
+     return cycles.every((clip,idx)=>{
+      const end=clip.path.length-1,base=start+8400+idx*4200+180;
+      const check=(sample,count,call='approach')=>{
+       window.t=base+2850*sample/end;
+       updatePlayCamera(1/60);
+       return Number(fieldGuide.dataset.bounces)===count&&fieldGuide.dataset.example===call;
+      };
+      return clip.impacts.every((k,i)=>check(k-.25,i)&&check(k+.001,i+1)&&
+       Math.abs(prop.position.y-BALL_RADIUS)<.001)&&check(end-.25,idx+2)&&
+       check(end+.01,idx+2,idx?'STRIKE':'BALL')&&Math.abs(prop.position.z-strikeZ)<1e-6;
+     })
+    })()""")
   if kind=='fair':assert run(p,"clogs.shoes.every(m=>m.material.color.getHex()===0xffffff)")
-  if kind=='grass':assert run(p,'resultGrass.material.color.getHex()===0x53daef')
+  if kind=='pocket':
+   assert run(p,"""(()=>{
+    const mark=world.children.flatMap(g=>g.children).find(m=>m.material?.color?.getHex()===0x43d6ff);
+    const q=new THREE.Box3().setFromObject(mark);
+    return Math.abs(q.min.x-46.44)<1e-5&&Math.abs(q.max.x-47.26)<1e-5&&
+      Math.abs(q.min.z-32.02)<1e-5&&Math.abs(q.max.z-43.95)<1e-5&&q.min.x>Math.max(...tilePoly.map(v=>v.x));
+   })()""")
+  if kind=='grass':
+   assert not run(p,'world.children.flatMap(g=>g.children).some(m=>m.material?.color?.getHex()===0x43d6ff)')
+   assert run(p,'resultGrass.material.color.getHex()===0x53daef')
   if kind=='hr':assert run(p,"""!hrMarker.visible&&hrLeaves.length===hrPlantBoxes.length&&hrLeaves.length>0&&hrLeaves.every((m,i)=>{
    const a=new THREE.Box3().setFromObject(m),q=hrPlantBoxes[i];
    return a.min.distanceTo(q.min)<1e-5&&a.max.distanceTo(q.max)<1e-5&&m.material[2].color.getHex()===0x43d6ff})""")

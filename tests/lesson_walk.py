@@ -74,7 +74,7 @@ def practice(n):
  if n in (12,21,29,30,31):shot('result'+str(n))
 
 # Require the full ordered series on the rendered canvas, then let it wrap.
-cycles={6:['STRIKE','approach'],7:['STRIKE','approach','BALL','approach','BALL','approach'],
+cycles={7:['STRIKE','approach','BALL','approach','BALL','approach'],
  8:['BALL','approach','STRIKE','approach'],14:['short','rolling','passed','rolling'],
  15:['HIT!','空洞へ'],18:['pillar','ceiling','wall'],23:['二塁に到達','進塁中'],
  24:['帰塁中','一塁に帰塁','進塁中'],25:['OUT!','進塁中'],26:['フライ捕球','帰塁中','OUT!','フライ'],
@@ -90,6 +90,12 @@ for step,size in enumerate([5,7,9,10],1):
   assert p.get_attribute('body','data-lesson')==str(step)
   idle(560 if n not in [26,28] else 320)
   shot('%02d'%n)
+  if n==6:
+   for _ in range(6):
+    idle(500)
+    for key in ('pitch','example','bounces'):
+     assert p.get_attribute('#fieldGuide','data-'+key) is None
+   shot('06-static')
   for j,value in enumerate(cycles.get(n,[])):
    prop='focus' if n==18 else 'example'
    p.wait_for_selector(f'#fieldGuide[data-{prop}="{value}"]')
